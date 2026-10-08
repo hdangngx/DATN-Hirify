@@ -1,0 +1,168 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --color-jade-50: #f6f8f4;
+  --color-jade-100: #edf1e9;
+  --color-jade-200: #dce3d5;
+  --color-jade-300: #c7d0bd;
+  --color-jade-400: #aeb8a0;
+  --color-jade-500: #929f86;
+  --color-jade-600: #76846b;
+  --color-jade-700: #5e6b55;
+  --color-jade-800: #475142;
+  --color-jade-900: #323a2f;
+  --color-canvas: #f6f7f4;
+  --color-paper: #ffffff;
+  --color-ink: #20241f;
+  --color-muted: #667064;
+}
+
+:root {
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #20241f;
+  background: #f6f7f4;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; min-width: 320px; background: #f6f7f4; color: #20241f; }
+button, input, textarea, select { font: inherit; }
+a { color: inherit; text-decoration: none; }
+button { cursor: pointer; }
+::selection { background: #dce3d5; color: #20241f; }
+
+/* Keep legacy class names compatible while moving the whole product to one serious sans-serif family. */
+.display-font { font-family: "Inter", ui-sans-serif, system-ui, sans-serif; }
+
+@layer components {
+  .container-page {
+    width: min(100%, 1920px);
+    margin-inline: auto;
+    padding-inline: clamp(20px, 3.6vw, 72px);
+  }
+
+  .card {
+    @apply rounded-xl border border-[#e1e5de] bg-white shadow-[0_1px_2px_rgba(31,41,31,0.04)];
+  }
+  .card-hover {
+    @apply transition duration-200 hover:border-[#cbd3c5] hover:shadow-[0_8px_24px_rgba(31,41,31,0.06)];
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-jade-700 px-6 py-3.5 text-base font-semibold text-white transition duration-200 hover:bg-jade-800 focus:outline-none focus:ring-4 focus:ring-jade-100 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-dark {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-[#20241f] px-6 py-3.5 text-base font-semibold text-white transition duration-200 hover:bg-[#343b31] focus:outline-none focus:ring-4 focus:ring-[#e7eae4];
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-[#d8ddd4] bg-white px-6 py-3.5 text-base font-semibold text-[#30362e] transition duration-200 hover:border-[#b8c0b3] hover:bg-[#fafbf9];
+  }
+
+  .input {
+    @apply w-full rounded-lg border border-[#d9ded5] bg-white px-5 py-4 text-base text-ink outline-none transition placeholder:text-[#9aa198] focus:border-jade-600 focus:ring-4 focus:ring-jade-100;
+  }
+  .label { @apply mb-2.5 block text-base font-semibold text-[#3e463b]; }
+
+  .section-title { @apply text-4xl font-semibold leading-[1.14] tracking-[-0.03em] text-ink sm:text-[48px]; }
+  .section-subtitle { @apply mt-4 max-w-3xl text-lg leading-8 text-muted; }
+
+  .surface { @apply rounded-2xl border border-[#e1e5de] bg-white; }
+  .soft-surface { @apply rounded-2xl border border-[#dce3d5] bg-jade-50; }
+}
+
+
+/* Readability scale: deliberately larger for desktop recruitment workflows. */
+body { font-size: 18px; line-height: 1.65; }
+.text-xs { font-size: 0.9375rem !important; line-height: 1.4rem !important; }
+.text-sm { font-size: 1rem !important; line-height: 1.55rem !important; }
+.text-base { font-size: 1.125rem !important; line-height: 1.75rem !important; }
+.text-lg { font-size: 1.25rem !important; line-height: 1.85rem !important; }
+.text-xl { font-size: 1.375rem !important; line-height: 1.9rem !important; }
+.text-2xl { font-size: 1.75rem !important; line-height: 2.15rem !important; }
+.text-3xl { font-size: 2.25rem !important; line-height: 2.6rem !important; }
+.text-4xl { font-size: 2.625rem !important; line-height: 3rem !important; }
+
+@media (max-width: 639px) {
+  body { font-size: 16px; }
+  .text-base { font-size: 1rem !important; line-height: 1.6rem !important; }
+  .text-lg { font-size: 1.125rem !important; line-height: 1.7rem !important; }
+  .text-xl { font-size: 1.25rem !important; line-height: 1.8rem !important; }
+  .text-2xl { font-size: 1.5rem !important; line-height: 1.95rem !important; }
+  .text-3xl { font-size: 1.875rem !important; line-height: 2.25rem !important; }
+  .text-4xl { font-size: 2.15rem !important; line-height: 2.5rem !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* Navigation polish: subtle, professional motion between route changes. */
+.route-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 9999;
+  height: 3px;
+  background: #76846b;
+  transform-origin: left center;
+  pointer-events: none;
+  animation: hirify-route-progress 420ms cubic-bezier(.2,.75,.25,1) both;
+}
+
+@keyframes hirify-route-progress {
+  0% { transform: scaleX(0); opacity: 0; }
+  14% { opacity: 1; }
+  68% { transform: scaleX(.76); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.no-view-transitions .route-content {
+    animation: hirify-page-enter 230ms cubic-bezier(.22,.75,.24,1) both;
+  }
+
+  @keyframes hirify-page-enter {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  ::view-transition-old(root) {
+    animation: hirify-view-old 150ms ease-out both;
+  }
+
+  ::view-transition-new(root) {
+    animation: hirify-view-new 230ms cubic-bezier(.22,.75,.24,1) both;
+  }
+
+  @keyframes hirify-view-old {
+    from { opacity: 1; }
+    to { opacity: .72; }
+  }
+
+  @keyframes hirify-view-new {
+    from { opacity: .68; }
+    to { opacity: 1; }
+  }
+}
+
+.btn-primary,
+.btn-secondary,
+.btn-dark,
+.card-hover,
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn-primary:active,
+.btn-secondary:active,
+.btn-dark:active {
+  transform: translateY(1px);
+}

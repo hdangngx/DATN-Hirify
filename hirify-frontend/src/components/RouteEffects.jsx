@@ -1,0 +1,41 @@
+import { useEffect, useLayoutEffect } from 'react'
+import { useLocation } from 'react-router'
+
+const routeTitles = [
+  ['/candidate/recommendations', 'Gợi ý việc làm'],
+  ['/candidate/applications', 'Đã ứng tuyển'],
+  ['/candidate/saved', 'Việc đã lưu'],
+  ['/candidate/profile', 'Hồ sơ cá nhân'],
+  ['/candidate/cv', 'CV của tôi'],
+  ['/candidate/ai', 'Trợ lý nghề nghiệp'],
+  ['/candidate', 'Không gian ứng viên'],
+  ['/recruiter/applications', 'Hồ sơ ứng viên'],
+  ['/recruiter/statistics', 'Thống kê tuyển dụng'],
+  ['/recruiter/company', 'Hồ sơ công ty'],
+  ['/recruiter/jobs', 'Tin tuyển dụng'],
+  ['/recruiter', 'Không gian nhà tuyển dụng'],
+  ['/admin/companies', 'Quản lý công ty'],
+  ['/admin/categories', 'Quản lý ngành nghề'],
+  ['/admin/chat-logs', 'Lịch sử trò chuyện'],
+  ['/admin/users', 'Quản lý người dùng'],
+  ['/admin/jobs', 'Quản lý tin tuyển dụng'],
+  ['/admin', 'Không gian quản trị'],
+  ['/companies', 'Công ty'],
+  ['/jobs', 'Việc làm'],
+  ['/', 'Trang chủ'],
+]
+
+export default function RouteEffects() {
+  const { pathname } = useLocation()
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
+
+  useEffect(() => {
+    const match = routeTitles.find(([path]) => path === '/' ? pathname === '/' : pathname.startsWith(path))
+    document.title = `${match?.[1] || 'Tuyển dụng'} · Hirify`
+  }, [pathname])
+
+  return <div key={pathname} className="route-progress" aria-hidden="true" />
+}

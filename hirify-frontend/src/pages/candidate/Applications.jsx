@@ -1,0 +1,8 @@
+import { ChevronRight, FileText, Search } from 'lucide-react'
+import PageHeader from '../../components/PageHeader'
+import StatusBadge from '../../components/StatusBadge'
+import { applications } from '../../data/mockData'
+
+export default function CandidateApplications() {
+  return <div><PageHeader eyebrow="Theo dõi hồ sơ" title="Việc làm đã ứng tuyển" description="Theo dõi tiến trình tuyển dụng từ lúc nộp hồ sơ đến phỏng vấn và kết quả." /><div className="card p-4"><div className="flex flex-col gap-3 sm:flex-row"><div className="relative flex-1"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input className="input pl-10" placeholder="Tìm theo vị trí hoặc công ty..." /></div><select className="input sm:w-52"><option>Tất cả trạng thái</option><option>Chờ xử lý</option><option>Đang xem xét</option><option>Phỏng vấn</option></select></div></div><div className="mt-5 space-y-4">{applications.map((app) => <article key={app.id} className="card card-hover p-5"><div className="flex flex-col gap-5 sm:flex-row sm:items-center"><div className="grid h-12 w-12 place-items-center rounded-xl bg-jade-50 text-jade-700"><FileText size={21} /></div><div className="min-w-0 flex-1"><h2 className="text-lg font-semibold">{app.title}</h2><p className="mt-1 text-base text-slate-500">{app.company} • Nộp ngày {app.appliedAt}</p><p className="mt-2 text-sm text-slate-400">CV: {app.cv}</p></div><div className="flex items-center gap-4"><StatusBadge status={app.status} /><button className="grid h-9 w-9 place-items-center rounded-lg bg-slate-50 text-slate-400 hover:text-jade-800"><ChevronRight size={18} /></button></div></div></article>)}</div></div>
+}

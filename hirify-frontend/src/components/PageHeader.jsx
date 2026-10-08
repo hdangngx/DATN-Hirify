@@ -1,0 +1,12 @@
+export default function PageHeader({ eyebrow, title, description, action }) {
+  return (
+    <div className="mb-9 flex flex-col gap-6 border-b border-[#e1e5de] pb-7 sm:flex-row sm:items-end sm:justify-between">
+      <div className="max-w-4xl">
+        {eyebrow && <p className="mb-2 text-base font-semibold text-jade-700">{eyebrow}</p>}
+        <h1 className="text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">{title}</h1>
+        {description && <p className="mt-3 max-w-4xl text-lg leading-8 text-muted">{description}</p>}
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
+    </div>
+  )
+}
