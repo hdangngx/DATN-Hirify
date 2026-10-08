@@ -2,7 +2,7 @@
 
 > **Hirify** là giao diện website tuyển dụng trực tuyến, hướng đến ba nhóm người dùng: **Ứng viên (Candidate)**, **Nhà tuyển dụng (Recruiter)** và **Quản trị viên (Admin)**. Dự án có các màn hình tìm việc, quản lý tuyển dụng và mô phỏng trợ lý nghề nghiệp AI.
 
-**Trạng thái hiện tại:** Frontend demo (V7, phiên bản ứng dụng `1.2.0`). Dự án chạy độc lập bằng dữ liệu mẫu; **chưa kết nối backend, cơ sở dữ liệu hay mô hình AI thực tế**.
+**Trạng thái hiện tại:** Frontend demo . Dự án chạy độc lập bằng dữ liệu mẫu; **chưa kết nối backend, cơ sở dữ liệu hay mô hình AI thực tế**.
 
 ## 1. Công nghệ sử dụng
 
