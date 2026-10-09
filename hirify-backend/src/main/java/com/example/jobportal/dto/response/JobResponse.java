@@ -1,0 +1,33 @@
+package com.example.jobportal.dto.response;
+
+import com.example.jobportal.dto.request.CompanyDTO; 
+import com.example.jobportal.entity.JobStatus;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Set;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class JobResponse {
+    private Long id;
+    private String title;
+    private String description;
+    private String requirements;
+    private String location;
+    private BigDecimal minSalary;
+    private BigDecimal maxSalary;
+    private JobStatus status;
+    private LocalDate deadline;
+    private CompanyDTO company;
+    private Set<SkillResponse> skills;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+}
