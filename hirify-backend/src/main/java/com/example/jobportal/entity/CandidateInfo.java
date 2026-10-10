@@ -2,7 +2,6 @@ package com.example.jobportal.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-
 import java.util.HashSet;
 import java.util.Set;
 
@@ -29,6 +28,9 @@ public class CandidateInfo extends BaseEntity {
 
     @Column(name = "experience_years")
     private Integer experienceYears;
+
+    @Column(name = "location", length = 150) // 👈 BỔ SUNG TRƯỜNG NÀY
+    private String location;
 
     @Column(name = "resume_url")
     private String resumeUrl;

@@ -15,4 +15,6 @@ public class RegisterRequest {
 
     @NotBlank(message = "Họ và tên không được để trống")
     private String fullName;
+
+    private String role; // 👈 Bổ sung trường role (VD: ROLE_ADMIN, ROLE_RECRUITER, ROLE_CANDIDATE)
 }

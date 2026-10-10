@@ -65,19 +65,25 @@ public class CandidateServiceImpl implements CandidateService {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
 
-        // 1. Cập nhật các thông tin cơ bản
+        // 1. Cập nhật SĐT vào User
+        if (request.getPhoneNumber() != null) {
+            user.setPhoneNumber(request.getPhoneNumber());
+            userRepository.save(user);
+        }
+
+        // 2. Cập nhật các thông tin cơ bản của Profile
         profile.setHeadline(request.getHeadline());
         profile.setSummary(request.getSummary());
         profile.setExperienceYears(request.getExperienceYears());
         profile.setResumeUrl(request.getResumeUrl());
         profile.setPortfolioUrl(request.getPortfolioUrl());
+        profile.setLocation(request.getLocation());
 
-        // 2. Cập nhật danh sách Kỹ năng (Skills)
+        // 3. Cập nhật danh sách Kỹ năng (Skills)
         if (request.getSkillIds() != null && !request.getSkillIds().isEmpty()) {
             List<Skill> existingSkills = skillRepository.findAllById(request.getSkillIds());
             profile.setSkills(new HashSet<>(existingSkills));
         } else {
-            // Nếu gửi null hoặc mảng rỗng thì xóa toàn bộ kỹ năng gán cho profile
             if (profile.getSkills() != null) {
                 profile.getSkills().clear();
             } else {
@@ -85,9 +91,7 @@ public class CandidateServiceImpl implements CandidateService {
             }
         }
 
-        // 3. Lưu lại vào CSDL
         CandidateInfo updatedProfile = candidateProfileRepository.save(profile);
-        
         return mapToProfileResponse(updatedProfile, user);
     }
 
@@ -96,14 +100,12 @@ public class CandidateServiceImpl implements CandidateService {
     public ResumeResponse createResume(String userEmail, ResumeRequest request) {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
-
         Resume resume = Resume.builder()
                 .title(request.getTitle())
                 .fileUrl(request.getFileUrl())
                 .isDefault(request.getIsDefault() != null ? request.getIsDefault() : false)
                 .candidateInfo(profile)
                 .build();
-
         Resume savedResume = resumeRepository.save(resume);
         return mapToResumeResponse(savedResume);
     }
@@ -113,7 +115,6 @@ public class CandidateServiceImpl implements CandidateService {
     public List<ResumeResponse> getMyResumes(String userEmail) {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
-
         return resumeRepository.findByCandidateInfoId(profile.getId())
                 .stream()
                 .map(this::mapToResumeResponse)
@@ -125,20 +126,16 @@ public class CandidateServiceImpl implements CandidateService {
     public ResumeResponse updateResume(String userEmail, Long resumeId, ResumeRequest request) {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
-
         Resume resume = resumeRepository.findById(resumeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Resume", "id", resumeId));
-
         if (!resume.getCandidateInfo().getId().equals(profile.getId())) {
             throw new UnauthorizedException("Bạn không có quyền sửa CV này!");
         }
-
         resume.setTitle(request.getTitle());
         resume.setFileUrl(request.getFileUrl());
         if (request.getIsDefault() != null) {
             resume.setIsDefault(request.getIsDefault());
         }
-
         Resume updatedResume = resumeRepository.save(resume);
         return mapToResumeResponse(updatedResume);
     }
@@ -148,14 +145,11 @@ public class CandidateServiceImpl implements CandidateService {
     public void deleteResume(String userEmail, Long resumeId) {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
-
         Resume resume = resumeRepository.findById(resumeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Resume", "id", resumeId));
-
         if (!resume.getCandidateInfo().getId().equals(profile.getId())) {
             throw new UnauthorizedException("Bạn không có quyền xóa CV này!");
         }
-
         resumeRepository.delete(resume);
     }
 
@@ -172,29 +166,31 @@ public class CandidateServiceImpl implements CandidateService {
     }
 
     private CandidateProfileResponse mapToProfileResponse(CandidateInfo profile, User user) {
-        Set<SkillResponse> skillResponses = (profile.getSkills() != null && !profile.getSkills().isEmpty())
-                ? profile.getSkills().stream()
-                .map(s -> SkillResponse.builder()
-                        .id(s.getId())
-                        .name(s.getName())
-                        .category(s.getCategory())
-                        .build())
-                .collect(Collectors.toSet())
-                : new HashSet<>();
+    Set<SkillResponse> skillResponses = (profile.getSkills() != null && !profile.getSkills().isEmpty())
+            ? profile.getSkills().stream()
+            .map(s -> SkillResponse.builder()
+                    .id(s.getId())
+                    .name(s.getName())
+                    .category(s.getCategory())
+                    .build())
+            .collect(Collectors.toSet())
+            : new HashSet<>();
 
-        return CandidateProfileResponse.builder()
-                .id(profile.getId())
-                .userId(user.getId())
-                .fullName(user.getFullName())
-                .email(user.getEmail())
-                .headline(profile.getHeadline())
-                .summary(profile.getSummary())
-                .experienceYears(profile.getExperienceYears())
-                .resumeUrl(profile.getResumeUrl())
-                .portfolioUrl(profile.getPortfolioUrl())
-                .skills(skillResponses)
-                .build();
-    }
+    return CandidateProfileResponse.builder()
+            .id(profile.getId())
+            .userId(user.getId())
+            .fullName(user.getFullName())
+            .email(user.getEmail())
+            .phoneNumber(user.getPhoneNumber())
+            .location(profile.getLocation()) // 👈 BỔ SUNG DÒNG NÀY ĐỂ MAP ĐỊA CHỈ
+            .headline(profile.getHeadline())
+            .summary(profile.getSummary())
+            .experienceYears(profile.getExperienceYears())
+            .resumeUrl(profile.getResumeUrl())
+            .portfolioUrl(profile.getPortfolioUrl())
+            .skills(skillResponses)
+            .build();
+}
 
     private ResumeResponse mapToResumeResponse(Resume resume) {
         return ResumeResponse.builder()

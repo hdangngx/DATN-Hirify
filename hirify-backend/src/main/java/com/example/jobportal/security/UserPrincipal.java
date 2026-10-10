@@ -17,20 +17,18 @@ import java.util.List;
 @AllArgsConstructor
 @Builder
 public class UserPrincipal implements UserDetails {
-
     private Long id;
     private String email;
-
     @JsonIgnore
     private String password;
-
     private boolean isActive;
     private Collection<? extends GrantedAuthority> authorities;
 
     public static UserPrincipal create(User user) {
+        String roleName = user.getRole().getName().name();
         List<GrantedAuthority> authorities = Collections.singletonList(
-            new SimpleGrantedAuthority(user.getRole().getName().name()) // Vì enum đã có sẵn tiền tố ROLE_
-    );
+                new SimpleGrantedAuthority(roleName)
+        );
 
         return UserPrincipal.builder()
                 .id(user.getId())

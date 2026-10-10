@@ -15,6 +15,8 @@ public class CandidateProfileResponse {
     private Long userId;
     private String fullName;
     private String email;
+    private String phoneNumber;  // 👈 Bổ sung SĐT
+    private String location;     // 👈 Bổ sung Địa chỉ
     private String headline;
     private String summary;
     private Integer experienceYears;

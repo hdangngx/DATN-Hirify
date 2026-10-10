@@ -30,6 +30,7 @@ public class AuthController {
     private final JwtTokenProvider tokenProvider;
 
     // 1. Đăng ký tài khoản (Tự động gán ROLE_CANDIDATE mặc định)
+    // 1. Đăng ký tài khoản (Cho phép chọn Role hoặc mặc định là ROLE_CANDIDATE)
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> registerUser(@Valid @RequestBody RegisterRequest registerRequest) {
         if (userRepository.existsByEmail(registerRequest.getEmail())) {
@@ -38,21 +39,30 @@ public class AuthController {
             );
         }
 
-        // Lấy Role CANDIDATE mặc định từ CSDL
-        Role userRole = roleRepository.findByName(RoleName.ROLE_CANDIDATE)
-                .orElseThrow(() -> new RuntimeException("Lỗi: Không tìm thấy quyền ROLE_CANDIDATE trong hệ thống!"));
+        // Xác định RoleName trực tiếp
+        RoleName roleName = RoleName.ROLE_CANDIDATE;
+        if (registerRequest.getRole() != null && !registerRequest.getRole().isBlank()) {
+            try {
+                roleName = RoleName.valueOf(registerRequest.getRole().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                roleName = RoleName.ROLE_CANDIDATE;
+            }
+        }
+
+        // Lấy Role từ CSDL
+        Role userRole = roleRepository.findByName(roleName)
+                .orElseThrow(() -> new RuntimeException("Lỗi: Không tìm thấy quyền trong hệ thống!"));
 
         User user = new User();
         user.setEmail(registerRequest.getEmail());
         user.setPassword(passwordEncoder.encode(registerRequest.getPassword()));
         user.setFullName(registerRequest.getFullName());
-        user.setRole(userRole); // Gán role tránh lỗi NOT NULL constraint
-
+        user.setRole(userRole);
         userRepository.save(user);
 
         return ResponseEntity.ok(
             AuthResponse.builder()
-                .message("Đăng ký tài khoản thành công!")
+                .message("Đăng ký tài khoản thành công với quyền " + userRole.getName().name() + "!")
                 .email(user.getEmail())
                 .build()
         );

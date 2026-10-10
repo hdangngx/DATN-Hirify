@@ -21,7 +21,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-    private final JwtAuthenticationFilter jwtAuthenticationFilter; // 👈 1. Inject Filter
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -34,16 +34,22 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
+                // 1. Công khai (Public Access)
                 .requestMatchers(
                     "/v3/api-docs", "/v3/api-docs/**",
                     "/swagger-ui/**", "/swagger-ui.html",
                     "/swagger-resources/**", "/webjars/**",
                     "/api/v1/auth/**", "/api/v1/jobs/**"
                 ).permitAll()
-                .requestMatchers("/api/v1/candidate/**").hasAuthority("ROLE_CANDIDATE") // 👈 Phân quyền cho candidate
+
+                // 2. Phân quyền chặt chẽ từng nhóm API
+                .requestMatchers("/api/v1/admin/**").hasAuthority("ROLE_ADMIN")
+                .requestMatchers("/api/v1/recruiter/**").hasAuthority("ROLE_RECRUITER")
+                .requestMatchers("/api/v1/candidate/**").hasAuthority("ROLE_CANDIDATE")
+                .requestMatchers("/api/v1/applications/**").hasAnyAuthority("ROLE_CANDIDATE", "ROLE_RECRUITER")
+
                 .anyRequest().authenticated()
             )
-            // 👈 2. Bắt buộc thêm Filter JWT đứng trước UsernamePasswordAuthenticationFilter
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

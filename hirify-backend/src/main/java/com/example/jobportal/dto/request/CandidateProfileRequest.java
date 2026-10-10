@@ -8,7 +8,9 @@ public class CandidateProfileRequest {
     private String headline;
     private String summary;
     private Integer experienceYears;
+    private String location;     // 👈 Bổ sung Địa chỉ
+    private String phoneNumber;  // 👈 Bổ sung SĐT
     private String resumeUrl;
     private String portfolioUrl;
-    private Set<Long> skillIds; // Danh sách ID kỹ năng gán cho hồ sơ
+    private Set<Long> skillIds;
 }
