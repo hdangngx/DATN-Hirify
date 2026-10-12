@@ -1,7 +1,5 @@
 server:
   port: 8080
-  servlet:
-    context-path: /api/v1
 
 spring:
   # --- CẤU HÌNH DATABASE (Mặc định dùng H2 In-Memory để test local nhanh không cần bật PostgreSQL) ---

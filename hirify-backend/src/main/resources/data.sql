@@ -17,10 +17,10 @@ INSERT INTO skills (id, name, category) VALUES
 -- 3. Thêm Tài khoản Mẫu (Mật khẩu mặc định là Password123! đã mã hóa BCrypt)
 -- Hash BCrypt: $2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xD0m1bC.I8S/2C46
 INSERT INTO users (id, email, password, full_name, phone_number, role_id, is_active) VALUES
-(1, 'admin@gmail.com', '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xD0m1bC.I8S/2C46', 'Hệ Thống Admin', '0901111111', 1, TRUE),
-(2, 'recruiter@gmail.com', '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xD0m1bC.I8S/2C46', 'Nguyễn Văn Tuyển', '0902222222', 2, TRUE),
-(3, 'candidate@gmail.com', '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xD0m1bC.I8S/2C46', 'Trần Văn Ứng', '0903333333', 3, TRUE);
-
+(1, 'admin@gmail.com', '$2y$10$jjPuiRsMVJZpMg.tCA1NDuQqLTxES37e.yTVHlOQnnKatIt9nHxq.', 'Hệ Thống Admin', '0901111111', 1, TRUE),
+(2, 'recruiter@gmail.com', '$2y$10$jjPuiRsMVJZpMg.tCA1NDuQqLTxES37e.yTVHlOQnnKatIt9nHxq.', 'Nguyễn Văn Tuyển', '0902222222', 2, TRUE),
+(3, 'candidate@gmail.com', '$2y$10$jjPuiRsMVJZpMg.tCA1NDuQqLTxES37e.yTVHlOQnnKatIt9nHxq.', 'Trần Văn Ứng', '0903333333', 3, TRUE);
+ALTER TABLE users ALTER COLUMN id RESTART WITH 4;
 -- 4. Thêm Công ty mẫu
 INSERT INTO companies (id, name, website, address, description, company_size) VALUES
 (1, 'Công ty Công nghệ FPT', 'https://fpt.com.vn', 'Hòa Lạc, Hà Nội', 'Tập đoàn công nghệ hàng đầu Việt Nam', '1000+ nhân viên');
