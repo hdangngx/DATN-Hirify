@@ -1,0 +1,65 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /api/v1
+
+spring:
+  # --- CẤU HÌNH DATABASE (Mặc định dùng H2 In-Memory để test local nhanh không cần bật PostgreSQL) ---
+  datasource:
+    url: jdbc:h2:mem:recruitment_db;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=PostgreSQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: 
+    
+    # --- Cấu hình sẵn PostgreSQL (Bỏ comment nếu muốn dùng PostgreSQL thật) ---
+    # url: jdbc:postgresql://localhost:5432/recruitment_db
+    # driver-class-name: org.postgresql.Driver
+    # username: postgres
+    # password: postgres
+
+  # --- CẤU HÌNH H2 CONSOLE ---
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+      settings:
+        web-allow-others: true
+
+  # --- CẤU HÌNH JPA / HIBERNATE ---
+  jpa:
+    hibernate:
+      ddl-auto: none # Sử dụng schema.sql và data.sql để kiểm soát bảng
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+    database-platform: org.hibernate.dialect.H2Dialect # Đổi thành org.hibernate.dialect.PostgreSQLDialect khi dùng PostgreSQL
+
+  # --- TỰ ĐỘNG CHẠY SCHEMA VÀ SEED DATA ---
+  sql:
+    init:
+      mode: always
+
+# --- CẤU HÌNH JWT (SECURITY) ---
+jwt:
+  secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+  expiration: 86400000 # 24 giờ (tính bằng millisecond)
+  refresh-token:
+    expiration: 604800000 # 7 ngày
+
+# --- CẤU HÌNH AI API KEYS (CHATBOT & RECOMMENDATIONS) ---
+ai:
+  openai:
+    api-key: ${OPENAI_API_KEY:your-openai-api-key-here}
+    model: gpt-3.5-turbo
+  gemini:
+    api-key: ${GEMINI_API_KEY:your-gemini-api-key-here}
+    model: gemini-pro
+
+# --- CẤU HÌNH LOGGING ---
+logging:
+  level:
+    root: INFO
+    com.example.jobportal: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.springframework.security: INFO
