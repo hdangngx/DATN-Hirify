@@ -21,7 +21,7 @@ const menus = {
   ],
   recruiter: [
     { to: '/recruiter', label: 'Tổng quan', icon: LayoutDashboard, end: true },
-    { to: '/recruiter/company', label: 'Hồ sơ công ty', icon: Building2 },
+    { to: '/recruiter/company', label: 'Công ty của tôi', icon: Building2 },
     { to: '/recruiter/jobs', label: 'Tin tuyển dụng', icon: BriefcaseBusiness },
     { to: '/recruiter/applications', label: 'Hồ sơ ứng viên', icon: UsersRound },
     { to: '/recruiter/statistics', label: 'Thống kê', icon: BarChart3 },

@@ -1,31 +1,39 @@
 -- =============================================================================
--- CƠ SỞ DỮ LIỆU NỀN TẢNG TUYỂN DỤNG TRỰC TUYẾN TÍCH HỢP CHATBOT AI (14 BẢNG CHUẨN 3NF)
+-- HIRIFY - DATABASE SCHEMA
+-- Dùng cho profile dev với H2 PostgreSQL Mode
 -- =============================================================================
 
--- Xóa bảng cũ nếu tồn tại (theo thứ tự phụ thuộc khóa ngoại)
-DROP TABLE IF EXISTS chat_messages CASCADE;
-DROP TABLE IF EXISTS chat_sessions CASCADE;
+-- Xóa bảng theo thứ tự phụ thuộc khóa ngoại
 DROP TABLE IF EXISTS applications CASCADE;
-DROP TABLE IF EXISTS resume_skills CASCADE;
 DROP TABLE IF EXISTS resumes CASCADE;
 DROP TABLE IF EXISTS job_skills CASCADE;
 DROP TABLE IF EXISTS jobs CASCADE;
+DROP TABLE IF EXISTS company_recruiters CASCADE;
 DROP TABLE IF EXISTS candidate_skills CASCADE;
 DROP TABLE IF EXISTS skills CASCADE;
+
+-- Bảng cũ, giữ DROP để dọn schema legacy
 DROP TABLE IF EXISTS recruiter_profiles CASCADE;
+
 DROP TABLE IF EXISTS candidate_profiles CASCADE;
+DROP TABLE IF EXISTS chat_sessions CASCADE;
 DROP TABLE IF EXISTS companies CASCADE;
 DROP TABLE IF EXISTS users CASCADE;
 DROP TABLE IF EXISTS roles CASCADE;
 
--- -----------------------------------------------------------------------------
--- 1. NHÓM BẢNG NGƯỜI DÙNG & PHÂN QUYỀN (roles, users)
--- -----------------------------------------------------------------------------
+-- =============================================================================
+-- 1. ROLES
+-- =============================================================================
+
 CREATE TABLE roles (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(50) NOT NULL UNIQUE,
     description VARCHAR(255)
 );
+
+-- =============================================================================
+-- 2. USERS
+-- =============================================================================
 
 CREATE TABLE users (
     id BIGSERIAL PRIMARY KEY,
@@ -34,16 +42,22 @@ CREATE TABLE users (
     full_name VARCHAR(100) NOT NULL,
     phone_number VARCHAR(20),
     avatar_url VARCHAR(255),
-    role_id BIGINT NOT NULL REFERENCES roles(id) ON DELETE RESTRICT,
+    role_id BIGINT NOT NULL,
     is_active BOOLEAN DEFAULT TRUE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    refresh_token VARCHAR(500),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    refresh_token VARCHAR(500)
+
+    CONSTRAINT fk_users_role
+        FOREIGN KEY (role_id)
+        REFERENCES roles(id)
+        ON DELETE RESTRICT
 );
 
--- -----------------------------------------------------------------------------
--- 2. NHÓM BẢNG HỒ SƠ & CÔNG TY (companies, candidate_profiles, recruiter_profiles, skills, candidate_skills)
--- -----------------------------------------------------------------------------
+-- =============================================================================
+-- 3. COMPANIES
+-- =============================================================================
+
 CREATE TABLE companies (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(150) NOT NULL,
@@ -52,129 +66,234 @@ CREATE TABLE companies (
     address VARCHAR(255),
     description TEXT,
     company_size VARCHAR(50),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- =============================================================================
+-- 4. CANDIDATE PROFILES
+-- =============================================================================
 
 CREATE TABLE candidate_profiles (
     id BIGSERIAL PRIMARY KEY,
-    user_id BIGINT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
-    title VARCHAR(100), -- Ví dụ: Fullstack Java Developer
-    experience_years INT DEFAULT 0,
-    education VARCHAR(255),
-    bio TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    user_id BIGINT NOT NULL UNIQUE,
+    headline VARCHAR(255),
+    summary TEXT,
+    experience_years INT,
+    location VARCHAR(150),
+    resume_url VARCHAR(255),
+    portfolio_url VARCHAR(255),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_candidate_profiles_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE
 );
 
-CREATE TABLE recruiter_profiles (
-    id BIGSERIAL PRIMARY KEY,
-    user_id BIGINT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
-    company_id BIGINT REFERENCES companies(id) ON DELETE SET NULL,
-    position VARCHAR(100), -- Ví dụ: HR Manager, Tech Recruiter
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+-- =============================================================================
+-- 5. SKILLS
+-- =============================================================================
 
 CREATE TABLE skills (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL UNIQUE,
-    category VARCHAR(50) -- Ví dụ: Backend, Frontend, DevOps, Soft Skills
+    category VARCHAR(50)
 );
+
+-- =============================================================================
+-- 6. CANDIDATE SKILLS
+-- =============================================================================
 
 CREATE TABLE candidate_skills (
-    candidate_profile_id BIGINT NOT NULL REFERENCES candidate_profiles(id) ON DELETE CASCADE,
-    skill_id BIGINT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
-    PRIMARY KEY (candidate_profile_id, skill_id)
+    candidate_id BIGINT NOT NULL,
+    skill_id BIGINT NOT NULL,
+
+    PRIMARY KEY (candidate_id, skill_id),
+
+    CONSTRAINT fk_candidate_skills_candidate
+        FOREIGN KEY (candidate_id)
+        REFERENCES candidate_profiles(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_candidate_skills_skill
+        FOREIGN KEY (skill_id)
+        REFERENCES skills(id)
+        ON DELETE CASCADE
 );
 
--- -----------------------------------------------------------------------------
--- 3. NHÓM BẢNG TUYỂN DỤNG & CV (jobs, job_skills, resumes, resume_skills)
--- -----------------------------------------------------------------------------
+-- =============================================================================
+-- 7. COMPANY RECRUITERS
+--
+-- Một HR có thể thuộc nhiều công ty.
+-- Một công ty có thể có nhiều HR.
+-- Vai trò của HR được xác định riêng trong từng công ty.
+-- =============================================================================
+
+CREATE TABLE company_recruiters (
+    id BIGSERIAL PRIMARY KEY,
+    recruiter_id BIGINT NOT NULL,
+    company_id BIGINT NOT NULL,
+    role VARCHAR(20) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uk_company_recruiter
+        UNIQUE (company_id, recruiter_id),
+
+    CONSTRAINT fk_company_recruiters_user
+        FOREIGN KEY (recruiter_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_company_recruiters_company
+        FOREIGN KEY (company_id)
+        REFERENCES companies(id)
+        ON DELETE CASCADE
+);
+
+-- =============================================================================
+-- 8. JOBS
+-- =============================================================================
+
 CREATE TABLE jobs (
     id BIGSERIAL PRIMARY KEY,
     title VARCHAR(200) NOT NULL,
     description TEXT NOT NULL,
     requirements TEXT,
-    benefits TEXT,
-    location VARCHAR(150) NOT NULL,
-    salary_min NUMERIC(12, 2),
-    salary_max NUMERIC(12, 2),
-    job_type VARCHAR(50) NOT NULL, -- FULL_TIME, PART_TIME, REMOTE, INTERNSHIP
-    experience_level VARCHAR(50),  -- INTERN, JUNIOR, MIDDLE, SENIOR
-    status VARCHAR(50) DEFAULT 'OPEN', -- OPEN, CLOSED, EXPIRED
-    recruiter_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    company_id BIGINT REFERENCES companies(id) ON DELETE SET NULL,
-    deadline TIMESTAMP,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    location VARCHAR(100),
+    min_salary NUMERIC(15, 2),
+    max_salary NUMERIC(15, 2),
+    status VARCHAR(20) NOT NULL DEFAULT 'DRAFT',
+    deadline DATE,
+    company_id BIGINT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_jobs_company
+        FOREIGN KEY (company_id)
+        REFERENCES companies(id)
+        ON DELETE CASCADE
 );
 
+-- =============================================================================
+-- 9. JOB SKILLS
+-- =============================================================================
+
 CREATE TABLE job_skills (
-    job_id BIGINT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
-    skill_id BIGINT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
-    PRIMARY KEY (job_id, skill_id)
+    job_id BIGINT NOT NULL,
+    skill_id BIGINT NOT NULL,
+
+    PRIMARY KEY (job_id, skill_id),
+
+    CONSTRAINT fk_job_skills_job
+        FOREIGN KEY (job_id)
+        REFERENCES jobs(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_job_skills_skill
+        FOREIGN KEY (skill_id)
+        REFERENCES skills(id)
+        ON DELETE CASCADE
 );
+
+-- =============================================================================
+-- 10. RESUMES
+-- =============================================================================
 
 CREATE TABLE resumes (
     id BIGSERIAL PRIMARY KEY,
-    candidate_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     title VARCHAR(150) NOT NULL,
-    file_url VARCHAR(255), -- Đường dẫn file PDF/Docx
-    summary TEXT,
+    file_url VARCHAR(255) NOT NULL,
     is_default BOOLEAN DEFAULT FALSE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    candidate_id BIGINT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_resumes_candidate
+        FOREIGN KEY (candidate_id)
+        REFERENCES candidate_profiles(id)
+        ON DELETE CASCADE
 );
 
-CREATE TABLE resume_skills (
-    resume_id BIGINT NOT NULL REFERENCES resumes(id) ON DELETE CASCADE,
-    skill_id BIGINT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
-    PRIMARY KEY (resume_id, skill_id)
-);
+-- =============================================================================
+-- 11. APPLICATIONS
+-- =============================================================================
 
--- -----------------------------------------------------------------------------
--- 4. NHÓM BẢNG NGHIỆP VỤ ỨNG TUYỂN (applications)
--- -----------------------------------------------------------------------------
 CREATE TABLE applications (
     id BIGSERIAL PRIMARY KEY,
-    job_id BIGINT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
-    candidate_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    resume_id BIGINT NOT NULL REFERENCES resumes(id) ON DELETE CASCADE,
+    job_id BIGINT NOT NULL,
+    candidate_id BIGINT NOT NULL,
     cover_letter TEXT,
-    status VARCHAR(50) DEFAULT 'PENDING', -- PENDING, REVIEWING, SHORTLISTED, REJECTED, ACCEPTED
-    ai_match_score INT, -- Điểm phù hợp đánh giá bởi AI (0 - 100)
-    ai_feedback TEXT,   -- Nhận xét chi tiết từ AI
-    applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    resume_url VARCHAR(255),
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT unique_job_candidate UNIQUE (job_id, candidate_id)
+
+    CONSTRAINT fk_applications_job
+        FOREIGN KEY (job_id)
+        REFERENCES jobs(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_applications_candidate
+        FOREIGN KEY (candidate_id)
+        REFERENCES candidate_profiles(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT uk_application_job_candidate
+        UNIQUE (job_id, candidate_id)
 );
 
--- -----------------------------------------------------------------------------
--- 5. NHÓM BẢNG AI & CHATBOT (chat_sessions, chat_messages)
--- -----------------------------------------------------------------------------
+-- =============================================================================
+-- 12. CHAT SESSIONS
+-- =============================================================================
+
 CREATE TABLE chat_sessions (
     id BIGSERIAL PRIMARY KEY,
-    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    title VARCHAR(150) DEFAULT 'Trò chuyện mới',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    user_id BIGINT NOT NULL,
+    title VARCHAR(200),
+    messages TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_chat_sessions_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE
 );
 
-CREATE TABLE chat_messages (
-    id BIGSERIAL PRIMARY KEY,
-    session_id BIGINT NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
-    sender VARCHAR(20) NOT NULL, -- USER, AI
-    content TEXT NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+-- =============================================================================
+-- INDEXES
+-- =============================================================================
 
--- -----------------------------------------------------------------------------
--- INDEXES HỖ TRỢ TRUY VẤN NHANH
--- -----------------------------------------------------------------------------
-CREATE INDEX idx_users_email ON users(email);
-CREATE INDEX idx_jobs_status ON jobs(status);
-CREATE INDEX idx_jobs_location ON jobs(location);
-CREATE INDEX idx_applications_job ON applications(job_id);
-CREATE INDEX idx_applications_candidate ON applications(candidate_id);
-CREATE INDEX idx_chat_messages_session ON chat_messages(session_id);
+CREATE INDEX idx_users_email
+ON users(email);
+
+CREATE INDEX idx_company_recruiters_company
+ON company_recruiters(company_id);
+
+CREATE INDEX idx_company_recruiters_recruiter
+ON company_recruiters(recruiter_id);
+
+CREATE INDEX idx_company_recruiters_status
+ON company_recruiters(status);
+
+CREATE INDEX idx_jobs_company
+ON jobs(company_id);
+
+CREATE INDEX idx_jobs_status
+ON jobs(status);
+
+CREATE INDEX idx_jobs_location
+ON jobs(location);
+
+CREATE INDEX idx_applications_job
+ON applications(job_id);
+
+CREATE INDEX idx_applications_candidate
+ON applications(candidate_id);
+
+CREATE INDEX idx_chat_sessions_user
+ON chat_sessions(user_id);

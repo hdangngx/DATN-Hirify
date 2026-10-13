@@ -20,43 +20,85 @@ public class ApplicationController {
 
     private final ApplicationService applicationService;
 
-    // 1. Ứng viên nộp CV (Validation chống trùng)
     @PostMapping("/apply")
     public ResponseEntity<ApiResponse<ApplicationHistoryResponse>> applyJob(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
-            @Valid @RequestBody ApplyJobRequest request) {
-        ApplicationHistoryResponse response = applicationService.applyJob(userPrincipal.getUsername(), request);
-        return ResponseEntity.ok(ApiResponse.success("Nộp CV ứng tuyển thành công!", response));
+            @Valid @RequestBody ApplyJobRequest request
+    ) {
+        ApplicationHistoryResponse response =
+                applicationService.applyJob(
+                        userPrincipal.getUsername(),
+                        request
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "Nộp CV ứng tuyển thành công!",
+                        response
+                )
+        );
     }
 
-    // 2. Ứng viên xem Lịch sử ứng tuyển
     @GetMapping("/my-applications")
     public ResponseEntity<ApiResponse<Page<ApplicationHistoryResponse>>> getMyApplications(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        Page<ApplicationHistoryResponse> applications = applicationService.getMyApplications(userPrincipal.getUsername(), page, size);
-        return ResponseEntity.ok(ApiResponse.success(applications));
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        Page<ApplicationHistoryResponse> applications =
+                applicationService.getMyApplications(
+                        userPrincipal.getUsername(),
+                        page,
+                        size
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(applications)
+        );
     }
 
-    // 3. Nhà tuyển dụng xem ứng viên nộp theo Job ID
-    @GetMapping("/job/{jobId}")
+    @GetMapping("/companies/{companyId}/jobs/{jobId}")
     public ResponseEntity<ApiResponse<Page<ApplicationHistoryResponse>>> getApplicationsByJob(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @PathVariable Long companyId,
             @PathVariable Long jobId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        Page<ApplicationHistoryResponse> applications = applicationService.getApplicationsByJob(userPrincipal.getUsername(), jobId, page, size);
-        return ResponseEntity.ok(ApiResponse.success(applications));
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        Page<ApplicationHistoryResponse> applications =
+                applicationService.getApplicationsByJob(
+                        userPrincipal.getUsername(),
+                        companyId,
+                        jobId,
+                        page,
+                        size
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(applications)
+        );
     }
 
-    // 4. Nhà tuyển dụng cập nhật trạng thái hồ sơ (PENDING -> REVIEWING -> INTERVIEW -> ACCEPTED/REJECTED)
-    @PutMapping("/{id}/status")
+    @PutMapping("/companies/{companyId}/{applicationId}/status")
     public ResponseEntity<ApiResponse<ApplicationHistoryResponse>> updateApplicationStatus(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
-            @PathVariable Long id,
-            @Valid @RequestBody ApplicationStatusUpdateRequest request) {
-        ApplicationHistoryResponse response = applicationService.updateApplicationStatus(userPrincipal.getUsername(), id, request);
-        return ResponseEntity.ok(ApiResponse.success("Cập nhật trạng thái hồ sơ thành công!", response));
+            @PathVariable Long companyId,
+            @PathVariable Long applicationId,
+            @Valid @RequestBody ApplicationStatusUpdateRequest request
+    ) {
+        ApplicationHistoryResponse response =
+                applicationService.updateApplicationStatus(
+                        userPrincipal.getUsername(),
+                        companyId,
+                        applicationId,
+                        request
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "Cập nhật trạng thái hồ sơ thành công!",
+                        response
+                )
+        );
     }
 }
