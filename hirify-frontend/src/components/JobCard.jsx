@@ -6,12 +6,34 @@ import {
   MapPin,
   WalletCards,
 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { getSavedJobIds, SAVED_JOBS_KEY } from '../utils/candidateData'
 
 export default function JobCard({
   job,
   showMatch = false,
 }) {
+  const [saved, setSaved] = useState(false)
+
+  useEffect(() => {
+    setSaved(getSavedJobIds().includes(Number(job.id)))
+  }, [job.id])
+
+  function toggleSaved() {
+    const id = Number(job.id)
+    if (!Number.isFinite(id)) return
+
+    const ids = getSavedJobIds()
+    const next = ids.includes(id)
+      ? ids.filter((item) => item !== id)
+      : [...ids, id]
+
+    localStorage.setItem(SAVED_JOBS_KEY, JSON.stringify(next))
+    setSaved(next.includes(id))
+    window.dispatchEvent(new Event('hirify:saved-jobs-changed'))
+  }
+
   const company =
     typeof job.company === 'object'
       ? job.company
@@ -176,10 +198,11 @@ export default function JobCard({
           <div className="mt-6 flex flex-col gap-3 border-t border-[#edf0eb] pt-5 sm:flex-row sm:items-center sm:justify-between">
             <button
               type="button"
-              className="inline-flex items-center gap-2 text-base font-medium text-muted transition hover:text-ink"
+              onClick={toggleSaved}
+              className={`inline-flex items-center gap-2 text-base font-medium transition ${saved ? 'text-jade-700' : 'text-muted hover:text-ink'}`}
             >
-              <Bookmark size={18} />
-              Lưu việc
+              <Bookmark size={18} fill={saved ? 'currentColor' : 'none'} />
+              {saved ? 'Đã lưu' : 'Lưu việc'}
             </button>
 
             <div className="flex items-center gap-5">
