@@ -5,6 +5,7 @@ import candidateApi from '../../services/candidateApi'
 import { getProfileCompletion } from '../../utils/candidateData'
 
 const emptyForm = {
+  fullName: '',
   phoneNumber: '',
   location: '',
   headline: '',
@@ -35,6 +36,7 @@ export default function CandidateProfile() {
 
       setProfile(profileData)
       setForm({
+        fullName: profileData?.fullName || '',
         phoneNumber: profileData?.phoneNumber || '',
         location: profileData?.location || '',
         headline: profileData?.headline || '',
@@ -62,6 +64,7 @@ export default function CandidateProfile() {
       setError('')
       setMessage('')
       const updated = await candidateApi.updateProfile({
+        fullName: form.fullName.trim(),
         phoneNumber: form.phoneNumber.trim() || null,
         location: form.location.trim() || null,
         headline: form.headline.trim() || null,
@@ -73,6 +76,11 @@ export default function CandidateProfile() {
         skillIds: form.skillIds,
       })
       setProfile(updated)
+      setForm((current) => ({
+        ...current,
+        fullName: updated?.fullName || '',
+        phoneNumber: updated?.phoneNumber || '',
+      }))
       setMessage('Đã lưu hồ sơ.')
     } catch (err) {
       setError(err?.response?.data?.message || 'Không thể lưu hồ sơ.')
@@ -104,9 +112,9 @@ export default function CandidateProfile() {
       <div className="grid gap-6 xl:grid-cols-[320px_1fr]">
         <aside className="card h-fit p-6">
           <div className="mx-auto grid h-24 w-24 place-items-center rounded-xl bg-jade-400 text-2xl font-semibold text-white">
-            {(profile?.fullName || 'U').split(' ').filter(Boolean).map((x) => x[0]).slice(-2).join('').toUpperCase()}
+            {(form.fullName || profile?.fullName || 'U').split(' ').filter(Boolean).map((x) => x[0]).slice(-2).join('').toUpperCase()}
           </div>
-          <h2 className="mt-4 text-center text-xl font-semibold">{profile?.fullName || 'Ứng viên'}</h2>
+          <h2 className="mt-4 text-center text-xl font-semibold">{form.fullName || profile?.fullName || 'Ứng viên'}</h2>
           <p className="mt-1 text-center text-base text-slate-500">{form.headline || 'Chưa cập nhật vị trí mong muốn'}</p>
 
           <div className="mt-5 rounded-xl bg-emerald-50 p-4">
@@ -128,7 +136,7 @@ export default function CandidateProfile() {
           <section className="card p-6">
             <h2 className="text-lg font-semibold">Thông tin cơ bản</h2>
             <div className="mt-5 grid gap-5 sm:grid-cols-2">
-              <Field label="Họ và tên" value={profile?.fullName || ''} readOnly />
+              <Field label="Họ và tên" name="fullName" value={form.fullName} onChange={handleChange} required />
               <Field label="Email" value={profile?.email || ''} readOnly />
               <Field label="Số điện thoại" name="phoneNumber" value={form.phoneNumber} onChange={handleChange} />
               <Field label="Địa điểm" name="location" value={form.location} onChange={handleChange} />
