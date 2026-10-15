@@ -12,6 +12,14 @@ const applicationApi = {
 
     return unwrap(response)
   },
+
+  async getMyApplications(page = 0, size = 20) {
+    return unwrap(
+      await api.get('/applications/my-applications', {
+        params: { page, size },
+      }),
+    )
+  },
 }
 
 export default applicationApi
