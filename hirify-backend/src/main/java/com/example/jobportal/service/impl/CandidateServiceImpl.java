@@ -65,11 +65,18 @@ public class CandidateServiceImpl implements CandidateService {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
 
-        // 1. Cập nhật SĐT vào User
-        if (request.getPhoneNumber() != null) {
-            user.setPhoneNumber(request.getPhoneNumber());
-            userRepository.save(user);
+        // 1. Cập nhật thông tin tài khoản
+        if (request.getFullName() != null && !request.getFullName().trim().isEmpty()) {
+            user.setFullName(request.getFullName().trim());
         }
+
+        user.setPhoneNumber(
+                request.getPhoneNumber() == null || request.getPhoneNumber().trim().isEmpty()
+                        ? null
+                        : request.getPhoneNumber().trim()
+        );
+
+        userRepository.save(user);
 
         // 2. Cập nhật các thông tin cơ bản của Profile
         profile.setHeadline(request.getHeadline());
