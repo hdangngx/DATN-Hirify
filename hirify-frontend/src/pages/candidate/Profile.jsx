@@ -17,7 +17,6 @@ const emptyForm = {
 
 export default function CandidateProfile() {
   const [profile, setProfile] = useState(null)
-  const [skills, setSkills] = useState([])
   const [form, setForm] = useState(emptyForm)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -32,13 +31,9 @@ export default function CandidateProfile() {
     try {
       setLoading(true)
       setError('')
-      const [profileData, skillData] = await Promise.all([
-        candidateApi.getProfile(),
-        candidateApi.getSkills(),
-      ])
+      const profileData = await candidateApi.getProfile()
 
       setProfile(profileData)
-      setSkills(Array.isArray(skillData) ? skillData : [])
       setForm({
         phoneNumber: profileData?.phoneNumber || '',
         location: profileData?.location || '',
@@ -59,15 +54,6 @@ export default function CandidateProfile() {
   function handleChange(event) {
     const { name, value } = event.target
     setForm((current) => ({ ...current, [name]: value }))
-  }
-
-  function toggleSkill(id) {
-    setForm((current) => ({
-      ...current,
-      skillIds: current.skillIds.includes(id)
-        ? current.skillIds.filter((item) => item !== id)
-        : [...current.skillIds, id],
-    }))
   }
 
   async function save() {
@@ -157,26 +143,6 @@ export default function CandidateProfile() {
             </div>
           </section>
 
-          <section className="card p-6">
-            <h2 className="text-lg font-semibold">Kỹ năng</h2>
-            <p className="mt-1 text-sm text-muted">Chọn từ danh sách kỹ năng đang có trong hệ thống.</p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              {skills.map((skill) => {
-                const active = form.skillIds.includes(skill.id)
-                return (
-                  <button
-                    key={skill.id}
-                    type="button"
-                    onClick={() => toggleSkill(skill.id)}
-                    className={`rounded-lg border px-3 py-2 text-sm font-semibold transition ${active ? 'border-jade-300 bg-jade-50 text-jade-800' : 'border-slate-200 bg-white text-slate-600'}`}
-                  >
-                    {skill.name}
-                  </button>
-                )
-              })}
-              {skills.length === 0 && <p className="text-muted">Chưa có kỹ năng trong hệ thống.</p>}
-            </div>
-          </section>
         </main>
       </div>
     </div>
