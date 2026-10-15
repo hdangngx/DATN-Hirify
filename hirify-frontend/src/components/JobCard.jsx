@@ -31,6 +31,7 @@ export default function JobCard({
 
     localStorage.setItem(SAVED_JOBS_KEY, JSON.stringify(next))
     setSaved(next.includes(id))
+    window.dispatchEvent(new Event('hirify:saved-jobs-changed'))
   }
 
   const company =
