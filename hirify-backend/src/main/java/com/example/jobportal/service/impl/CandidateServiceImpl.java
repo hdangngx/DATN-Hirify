@@ -52,7 +52,7 @@ public class CandidateServiceImpl implements CandidateService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public CandidateProfileResponse getMyProfile(String userEmail) {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
@@ -111,7 +111,7 @@ public class CandidateServiceImpl implements CandidateService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public List<ResumeResponse> getMyResumes(String userEmail) {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
