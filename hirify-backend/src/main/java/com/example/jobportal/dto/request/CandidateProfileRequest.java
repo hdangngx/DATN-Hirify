@@ -5,6 +5,7 @@ import java.util.Set;
 
 @Data
 public class CandidateProfileRequest {
+    private String fullName;
     private String headline;
     private String summary;
     private Integer experienceYears;
