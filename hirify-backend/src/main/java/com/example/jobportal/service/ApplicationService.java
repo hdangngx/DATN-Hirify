@@ -18,6 +18,13 @@ public interface ApplicationService {
             int size
     );
 
+    Page<ApplicationHistoryResponse> getApplicationsByCompany(
+            String recruiterEmail,
+            Long companyId,
+            int page,
+            int size
+    );
+
     Page<ApplicationHistoryResponse> getApplicationsByJob(
             String recruiterEmail,
             Long companyId,
