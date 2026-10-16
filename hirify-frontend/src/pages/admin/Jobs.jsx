@@ -1,8 +1,98 @@
-import { Eye, Search, ShieldCheck, Trash2 } from 'lucide-react'
-import { Link } from 'react-router'
-import PageHeader from '../../components/PageHeader'
-import { jobs } from '../../data/mockData'
+import React, { useState, useEffect } from 'react'
+import * as jobService from '../../services/jobService'
+import JobCard from '../../components/JobCard'
+import { Search, Loader2 } from 'lucide-react'
 
-export default function AdminJobs() {
-  return <div><PageHeader eyebrow="Kiểm duyệt nội dung" title="Tin tuyển dụng" description="Theo dõi, duyệt và xử lý các tin tuyển dụng không phù hợp quy định." /><div className="card p-4"><div className="grid gap-3 md:grid-cols-[1fr_220px]"><div className="relative"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input className="input pl-10" placeholder="Tên vị trí, công ty..." /></div><select className="input"><option>Tất cả trạng thái</option><option>Đang hoạt động</option><option>Chờ duyệt</option><option>Đã ẩn</option></select></div></div><div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-base"><thead className="bg-slate-50 text-base font-semibold text-slate-500"><tr><th className="px-5 py-3">Tin tuyển dụng</th><th className="px-5 py-3">Công ty</th><th className="px-5 py-3">Trạng thái</th><th className="px-5 py-3">Hạn nộp</th><th className="px-5 py-3">Thao tác</th></tr></thead><tbody>{jobs.map((job, i) => <tr key={job.id} className="border-t border-slate-100"><td className="px-5 py-4"><p className="font-bold">{job.title}</p><p className="mt-1 text-sm text-slate-400">{job.category}</p></td><td className="px-5 py-4 text-slate-600">{job.company}</td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-sm font-bold ${i === 4 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{i === 4 ? 'Chờ duyệt' : 'Đang hoạt động'}</span></td><td className="px-5 py-4 text-slate-500">{job.deadline}</td><td className="px-5 py-4"><div className="flex gap-1"><Link viewTransition to={`/jobs/${job.id}`} className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-jade-100 hover:text-jade-800"><Eye size={16} /></Link><button className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-emerald-50 hover:text-emerald-600"><ShieldCheck size={16} /></button><button className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 size={16} /></button></div></td></tr>)}</tbody></table></div></div></div>
+const AdminJobs = () => {
+  const [jobs, setJobs] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [searchTerm, setSearchTerm] = useState('')
+
+  useEffect(() => {
+    fetchJobs()
+  }, [])
+
+  const fetchJobs = async () => {
+    try {
+      setLoading(true)
+
+      // Kiểm tra linh hoạt các tên hàm có thể xuất hiện trong jobService
+      let response = null
+      if (typeof jobService.searchJobs === 'function') {
+        response = await jobService.searchJobs({})
+      } else if (typeof jobService.getAllJobs === 'function') {
+        response = await jobService.getAllJobs()
+      } else if (typeof jobService.getJobs === 'function') {
+        response = await jobService.getJobs()
+      } else if (typeof jobService.default === 'function') {
+        response = await jobService.default()
+      }
+
+      // Chuẩn hóa dữ liệu trả về thành Mảng (Array)
+      if (Array.isArray(response)) {
+        setJobs(response)
+      } else if (response && Array.isArray(response.content)) {
+        setJobs(response.content)
+      } else if (response && Array.isArray(response.data)) {
+        setJobs(response.data)
+      } else {
+        setJobs([])
+      }
+    } catch (error) {
+      console.error('Lỗi khi lấy danh sách công việc:', error)
+      setJobs([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const filteredJobs = jobs.filter((job) => {
+    const title = job.title || job.jobTitle || ''
+    return title.toLowerCase().includes(searchTerm.toLowerCase())
+  })
+
+  return (
+    <div className="p-6 max-w-7xl mx-auto space-y-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Quản lý Việc làm</h1>
+          <p className="text-sm text-gray-500 mt-1">
+            Danh sách tất cả tin tuyển dụng trong hệ thống
+          </p>
+        </div>
+
+        {/* Thanh tìm kiếm */}
+        <div className="relative w-full sm:w-72">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Tìm kiếm vị trí công việc..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+      </div>
+
+      {/* Danh sách việc làm */}
+      {loading ? (
+        <div className="flex items-center justify-center py-20 text-gray-500">
+          <Loader2 className="w-6 h-6 animate-spin mr-2" />
+          <span>Đang tải danh sách công việc...</span>
+        </div>
+      ) : filteredJobs.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filteredJobs.map((job, index) => (
+            <JobCard key={job.id || index} job={job} />
+          ))}
+        </div>
+      ) : (
+        <div className="bg-white border border-dashed border-gray-300 rounded-xl p-12 text-center text-gray-500">
+          Không tìm thấy công việc nào phù hợp.
+        </div>
+      )}
+    </div>
+  )
 }
+
+export default AdminJobs
