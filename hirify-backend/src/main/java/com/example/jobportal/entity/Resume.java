@@ -24,6 +24,18 @@ public class Resume extends BaseEntity {
     @Column(name = "file_url", nullable = false)
     private String fileUrl;
 
+    @Column(name = "original_file_name", length = 255)
+    private String originalFileName;
+
+    @Column(name = "stored_file_name", length = 255)
+    private String storedFileName;
+
+    @Column(name = "content_type", length = 100)
+    private String contentType;
+
+    @Column(name = "file_size")
+    private Long fileSize;
+
     @Column(name = "is_default")
     @Builder.Default
     private Boolean isDefault = false;
