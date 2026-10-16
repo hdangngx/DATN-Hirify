@@ -6,3 +6,7 @@ dist/
 .DS_Store
 .vscode/
 .idea/
+
+# Local uploaded files
+uploads/
+hirify-backend/uploads/
