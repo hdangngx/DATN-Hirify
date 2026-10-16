@@ -13,12 +13,17 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ApplicationHistoryResponse {
+
     private Long id;
     private Long jobId;
     private String jobTitle;
     private String companyName;
+
     private String candidateName;
     private String candidateEmail;
+    private Integer candidateExperienceYears;
+    private String candidateLocation;
+
     private String resumeUrl;
     private String coverLetter;
     private ApplicationStatus status;

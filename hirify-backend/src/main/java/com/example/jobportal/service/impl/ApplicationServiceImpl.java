@@ -207,6 +207,33 @@ public class ApplicationServiceImpl implements ApplicationService {
 
     @Override
     @Transactional(readOnly = true)
+    public Page<ApplicationHistoryResponse> getApplicationsByCompany(
+            String recruiterEmail,
+            Long companyId,
+            int page,
+            int size
+    ) {
+        requireCompanyMembership(
+                recruiterEmail,
+                companyId
+        );
+
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0),
+                Math.max(size, 1),
+                Sort.by("createdAt").descending()
+        );
+
+        return applicationRepository
+                .findByJob_Company_Id(
+                        companyId,
+                        pageable
+                )
+                .map(this::mapToResponse);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Page<ApplicationHistoryResponse> getApplicationsByJob(
             String recruiterEmail,
             Long companyId,
@@ -317,6 +344,16 @@ public class ApplicationServiceImpl implements ApplicationService {
                 .candidateEmail(
                         candidateUser != null
                                 ? candidateUser.getEmail()
+                                : null
+                )
+                .candidateExperienceYears(
+                        candidate != null
+                                ? candidate.getExperienceYears()
+                                : null
+                )
+                .candidateLocation(
+                        candidate != null
+                                ? candidate.getLocation()
                                 : null
                 )
                 .resumeUrl(application.getResumeUrl())

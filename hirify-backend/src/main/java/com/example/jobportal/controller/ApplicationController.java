@@ -25,11 +25,10 @@ public class ApplicationController {
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @Valid @RequestBody ApplyJobRequest request
     ) {
-        ApplicationHistoryResponse response =
-                applicationService.applyJob(
-                        userPrincipal.getUsername(),
-                        request
-                );
+        ApplicationHistoryResponse response = applicationService.applyJob(
+                userPrincipal.getUsername(),
+                request
+        );
 
         return ResponseEntity.ok(
                 ApiResponse.success(
@@ -45,15 +44,33 @@ public class ApplicationController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
     ) {
-        Page<ApplicationHistoryResponse> applications =
-                applicationService.getMyApplications(
-                        userPrincipal.getUsername(),
-                        page,
-                        size
-                );
-
         return ResponseEntity.ok(
-                ApiResponse.success(applications)
+                ApiResponse.success(
+                        applicationService.getMyApplications(
+                                userPrincipal.getUsername(),
+                                page,
+                                size
+                        )
+                )
+        );
+    }
+
+    @GetMapping("/companies/{companyId}")
+    public ResponseEntity<ApiResponse<Page<ApplicationHistoryResponse>>> getApplicationsByCompany(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @PathVariable Long companyId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size
+    ) {
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        applicationService.getApplicationsByCompany(
+                                userPrincipal.getUsername(),
+                                companyId,
+                                page,
+                                size
+                        )
+                )
         );
     }
 
@@ -65,17 +82,16 @@ public class ApplicationController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
     ) {
-        Page<ApplicationHistoryResponse> applications =
-                applicationService.getApplicationsByJob(
-                        userPrincipal.getUsername(),
-                        companyId,
-                        jobId,
-                        page,
-                        size
-                );
-
         return ResponseEntity.ok(
-                ApiResponse.success(applications)
+                ApiResponse.success(
+                        applicationService.getApplicationsByJob(
+                                userPrincipal.getUsername(),
+                                companyId,
+                                jobId,
+                                page,
+                                size
+                        )
+                )
         );
     }
 
@@ -86,13 +102,12 @@ public class ApplicationController {
             @PathVariable Long applicationId,
             @Valid @RequestBody ApplicationStatusUpdateRequest request
     ) {
-        ApplicationHistoryResponse response =
-                applicationService.updateApplicationStatus(
-                        userPrincipal.getUsername(),
-                        companyId,
-                        applicationId,
-                        request
-                );
+        ApplicationHistoryResponse response = applicationService.updateApplicationStatus(
+                userPrincipal.getUsername(),
+                companyId,
+                applicationId,
+                request
+        );
 
         return ResponseEntity.ok(
                 ApiResponse.success(
