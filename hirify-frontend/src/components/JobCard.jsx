@@ -342,3 +342,29 @@ function formatStatus(status) {
 
   return labels[status] || status
 }
+
+function formatJobType(value) {
+  const labels = {
+    FULL_TIME: 'Toàn thời gian',
+    PART_TIME: 'Bán thời gian',
+    INTERNSHIP: 'Thực tập',
+    REMOTE: 'Làm từ xa',
+  }
+
+  return labels[value] || value
+}
+
+function formatJobCategory(value) {
+  const labels = {
+    INFORMATION_TECHNOLOGY:
+      'Công nghệ thông tin',
+    BUSINESS: 'Kinh doanh',
+    MARKETING: 'Marketing',
+    FINANCE: 'Tài chính',
+    DESIGN: 'Thiết kế',
+    HUMAN_RESOURCES: 'Nhân sự',
+    OTHER: 'Khác',
+  }
+
+  return labels[value] || value
+}

@@ -35,6 +35,14 @@ public class Job extends BaseEntity {
     @Column(length = 100)
     private String location;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "category", length = 50)
+    private JobCategory category;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "job_type", length = 30)
+    private JobType jobType;
+
     @Column(name = "min_salary", precision = 15, scale = 2)
     private BigDecimal minSalary;
 
@@ -56,9 +64,9 @@ public class Job extends BaseEntity {
     @Builder.Default
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
-        name = "job_skills",
-        joinColumns = @JoinColumn(name = "job_id"),
-        inverseJoinColumns = @JoinColumn(name = "skill_id")
+            name = "job_skills",
+            joinColumns = @JoinColumn(name = "job_id"),
+            inverseJoinColumns = @JoinColumn(name = "skill_id")
     )
     private Set<Skill> skills = new HashSet<>();
 }

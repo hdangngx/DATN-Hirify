@@ -29,41 +29,113 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(
+            HttpSecurity http
+    ) throws Exception {
+
         http
-            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            .csrf(csrf -> csrf.disable())
-            .authorizeHttpRequests(auth -> auth
-                // 1. Công khai (Public Access)
-                .requestMatchers(
-                    "/v3/api-docs", "/v3/api-docs/**",
-                    "/swagger-ui/**", "/swagger-ui.html",
-                    "/swagger-resources/**", "/webjars/**",
-                    "/api/v1/auth/**", "/api/v1/jobs/**"
-                ).permitAll()
+                .cors(cors ->
+                        cors.configurationSource(
+                                corsConfigurationSource()
+                        )
+                )
+                .csrf(csrf -> csrf.disable())
+                .authorizeHttpRequests(auth -> auth
 
-                // 2. Phân quyền chặt chẽ từng nhóm API
-                .requestMatchers("/api/v1/admin/**").hasAuthority("ROLE_ADMIN")
-                .requestMatchers("/api/v1/recruiter/**").hasAuthority("ROLE_RECRUITER")
-                .requestMatchers("/api/v1/candidate/**").hasAuthority("ROLE_CANDIDATE")
-                .requestMatchers("/api/v1/applications/**").hasAnyAuthority("ROLE_CANDIDATE", "ROLE_RECRUITER")
+                        .requestMatchers(
+                                "/v3/api-docs",
+                                "/v3/api-docs/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html",
+                                "/swagger-resources/**",
+                                "/webjars/**",
+                                "/api/v1/auth/**",
+                                "/api/v1/jobs/**",
+                                "/api/v1/companies/**",
+                                "/api/v1/home/**"
+                        )
+                        .permitAll()
 
-                .anyRequest().authenticated()
-            )
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                        .requestMatchers(
+                                "/api/v1/admin/**"
+                        )
+                        .hasAuthority(
+                                "ROLE_ADMIN"
+                        )
+
+                        .requestMatchers(
+                                "/api/v1/recruiter/**"
+                        )
+                        .hasAuthority(
+                                "ROLE_RECRUITER"
+                        )
+
+                        .requestMatchers(
+                                "/api/v1/candidate/**"
+                        )
+                        .hasAuthority(
+                                "ROLE_CANDIDATE"
+                        )
+
+                        .requestMatchers(
+                                "/api/v1/applications/**"
+                        )
+                        .hasAnyAuthority(
+                                "ROLE_CANDIDATE",
+                                "ROLE_RECRUITER"
+                        )
+
+                        .anyRequest()
+                        .authenticated()
+                )
+                .addFilterBefore(
+                        jwtAuthenticationFilter,
+                        UsernamePasswordAuthenticationFilter.class
+                );
 
         return http.build();
     }
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
-        CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of("http://localhost:5173"));
-        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+
+        CorsConfiguration configuration =
+                new CorsConfiguration();
+
+        configuration.setAllowedOrigins(
+                List.of(
+                        "http://localhost:5173"
+                )
+        );
+
+        configuration.setAllowedMethods(
+                List.of(
+                        "GET",
+                        "POST",
+                        "PUT",
+                        "DELETE",
+                        "PATCH",
+                        "OPTIONS"
+                )
+        );
+
+        configuration.setAllowedHeaders(
+                List.of(
+                        "Authorization",
+                        "Content-Type"
+                )
+        );
+
         configuration.setAllowCredentials(true);
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", configuration);
+
+        UrlBasedCorsConfigurationSource source =
+                new UrlBasedCorsConfigurationSource();
+
+        source.registerCorsConfiguration(
+                "/**",
+                configuration
+        );
+
         return source;
     }
 }

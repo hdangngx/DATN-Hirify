@@ -6,6 +6,8 @@ const publicJobService = {
   async getJobs({
     keyword = '',
     location = '',
+    category = '',
+    jobTypes = [],
     minSalary = '',
     maxSalary = '',
     page = 0,
@@ -13,17 +15,36 @@ const publicJobService = {
     sortBy = 'createdAt',
     sortDir = 'desc',
   } = {}) {
-    const params = {
-      page,
-      size,
-      sortBy,
-      sortDir,
+    const params = new URLSearchParams()
+
+    params.set('page', String(page))
+    params.set('size', String(size))
+    params.set('sortBy', sortBy)
+    params.set('sortDir', sortDir)
+
+    if (keyword.trim()) {
+      params.set('keyword', keyword.trim())
     }
 
-    if (keyword.trim()) params.keyword = keyword.trim()
-    if (location.trim()) params.location = location.trim()
-    if (minSalary) params.minSalary = minSalary
-    if (maxSalary) params.maxSalary = maxSalary
+    if (location.trim()) {
+      params.set('location', location.trim())
+    }
+
+    if (category) {
+      params.set('category', category)
+    }
+
+    jobTypes.forEach((type) => {
+      params.append('jobTypes', type)
+    })
+
+    if (minSalary !== '' && minSalary != null) {
+      params.set('minSalary', String(minSalary))
+    }
+
+    if (maxSalary !== '' && maxSalary != null) {
+      params.set('maxSalary', String(maxSalary))
+    }
 
     return unwrap(
       await api.get('/jobs', { params }),
