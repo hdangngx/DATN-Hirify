@@ -19,6 +19,18 @@ const candidateApi = {
     return unwrap(await api.get('/candidate/resumes'))
   },
 
+  async uploadResume({ title, isDefault, file }) {
+    const formData = new FormData()
+    formData.append('title', title)
+    formData.append('isDefault', String(Boolean(isDefault)))
+    formData.append('file', file)
+
+    return unwrap(
+      await api.post('/candidate/resumes/upload', formData),
+    )
+  },
+
+
   async createResume(data) {
     return unwrap(await api.post('/candidate/resumes', data))
   },
