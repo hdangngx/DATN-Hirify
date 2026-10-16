@@ -41,6 +41,7 @@ const labels = { candidate: 'Ứng viên', recruiter: 'Nhà tuyển dụng', adm
 export default function DashboardLayout() {
   const { user, logout } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
   const menu = menus[user?.role] || []
@@ -48,6 +49,18 @@ export default function DashboardLayout() {
     .sort((a, b) => b.to.length - a.to.length)
     .find((item) => item.end ? location.pathname === item.to : location.pathname.startsWith(item.to))
   const currentLabel = currentItem?.label || 'Không gian làm việc'
+  const accountPath =
+    user?.role === 'candidate'
+      ? '/candidate/profile'
+      : user?.role === 'recruiter'
+        ? '/recruiter/company'
+        : '/admin/users'
+
+  async function handleLogout() {
+    setAccountOpen(false)
+    await logout()
+    navigate('/', { viewTransition: true })
+  }
 
   const sidebar = (
     <>
@@ -77,7 +90,14 @@ export default function DashboardLayout() {
 
       <div className="mt-auto border-t border-[#e3e7e0] p-4">
         <Link viewTransition to="/" className="flex items-center gap-3.5 rounded-xl px-4 py-3 text-base font-semibold text-[#5f685c] transition-colors hover:bg-[#f4f6f2] hover:text-ink"><BriefcaseBusiness size={18} /> Trở về Hirify</Link>
-        <button className="mt-1 flex w-full items-center gap-3.5 rounded-xl px-4 py-3 text-base font-semibold text-[#5f685c] transition-colors hover:bg-[#f4f6f2] hover:text-ink"><Settings size={18} /> Cài đặt</button>
+        <Link
+          viewTransition
+          to={accountPath}
+          className="mt-1 flex w-full items-center gap-3.5 rounded-xl px-4 py-3 text-base font-semibold text-[#5f685c] transition-colors hover:bg-[#f4f6f2] hover:text-ink"
+        >
+          <Settings size={18} />
+          {user?.role === 'candidate' ? 'Cài đặt hồ sơ' : user?.role === 'recruiter' ? 'Cài đặt công ty' : 'Quản lý tài khoản'}
+        </Link>
         <button onClick={() => { logout(); navigate('/', { viewTransition: true }) }} className="mt-1 flex w-full items-center gap-3.5 rounded-xl px-4 py-3 text-base font-semibold text-[#9a5548] transition-colors hover:bg-[#fbf3f0]"><LogOut size={18} /> Đăng xuất</button>
       </div>
     </>
@@ -106,10 +126,70 @@ export default function DashboardLayout() {
               <p className="mt-0.5 text-xl font-semibold tracking-[-0.02em] text-ink">{currentLabel}</p>
             </div>
           </div>
-          <button className="flex items-center gap-2 rounded-xl border border-[#e1e5de] bg-white px-2.5 py-2 transition-colors hover:bg-[#f8f9f7]" aria-label="Tài khoản">
-            <span className="grid h-9 w-9 place-items-center rounded-lg bg-jade-200 text-sm font-semibold text-jade-900">{user?.avatar}</span>
-            <ChevronDown size={15} className="text-muted" />
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setAccountOpen((value) => !value)}
+              className="flex items-center gap-2 rounded-xl border border-[#e1e5de] bg-white px-2.5 py-2 transition-colors hover:bg-[#f8f9f7]"
+              aria-label="Tài khoản"
+              aria-expanded={accountOpen}
+            >
+              <span className="grid h-9 w-9 place-items-center rounded-lg bg-jade-200 text-sm font-semibold text-jade-900">
+                {user?.avatar}
+              </span>
+              <ChevronDown
+                size={15}
+                className={`text-muted transition-transform ${accountOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {accountOpen && (
+              <>
+                <button
+                  type="button"
+                  className="fixed inset-0 z-30 cursor-default"
+                  aria-label="Đóng menu tài khoản"
+                  onClick={() => setAccountOpen(false)}
+                />
+
+                <div className="absolute right-0 top-[calc(100%+10px)] z-40 w-64 overflow-hidden rounded-xl border border-[#e1e5de] bg-white shadow-lg">
+                  <div className="border-b border-[#edf0eb] px-4 py-3">
+                    <p className="truncate font-semibold text-ink">
+                      {user?.name || 'Tài khoản Hirify'}
+                    </p>
+                    <p className="mt-1 truncate text-sm text-muted">
+                      {user?.email}
+                    </p>
+                  </div>
+
+                  <div className="p-2">
+                    <Link
+                      to={accountPath}
+                      viewTransition
+                      onClick={() => setAccountOpen(false)}
+                      className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-[#5f685c] transition-colors hover:bg-[#f4f6f2] hover:text-ink"
+                    >
+                      <UserRound size={17} />
+                      {user?.role === 'candidate'
+                        ? 'Hồ sơ cá nhân'
+                        : user?.role === 'recruiter'
+                          ? 'Công ty của tôi'
+                          : 'Quản lý người dùng'}
+                    </Link>
+
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#9a5548] transition-colors hover:bg-[#fbf3f0]"
+                    >
+                      <LogOut size={17} />
+                      Đăng xuất
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
         </header>
         <main className="p-6 sm:p-8 lg:p-10 xl:p-12">
           <div key={location.pathname} className="route-content"><Outlet /></div>
