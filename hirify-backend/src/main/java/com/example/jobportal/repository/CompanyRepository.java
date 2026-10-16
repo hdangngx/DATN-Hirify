@@ -12,4 +12,8 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
     List<Company> findTop10ByNameContainingIgnoreCaseOrderByNameAsc(
             String name
     );
+
+    List<Company> findByNameContainingIgnoreCaseOrderByNameAsc(
+            String name
+    );
 }

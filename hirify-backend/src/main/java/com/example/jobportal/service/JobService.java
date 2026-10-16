@@ -39,6 +39,12 @@ public interface JobService {
             int size
     );
 
+    Page<JobResponse> getPublishedJobsByCompany(
+            Long companyId,
+            int page,
+            int size
+    );
+
     Page<JobResponse> filterJobs(
             JobFilterParams params
     );

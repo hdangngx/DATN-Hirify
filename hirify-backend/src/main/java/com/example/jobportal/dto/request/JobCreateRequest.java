@@ -1,6 +1,9 @@
 package com.example.jobportal.dto.request;
 
+import com.example.jobportal.entity.JobCategory;
+import com.example.jobportal.entity.JobType;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -9,6 +12,7 @@ import java.util.Set;
 
 @Data
 public class JobCreateRequest {
+
     @NotBlank(message = "Tiêu đề công việc không được để trống")
     private String title;
 
@@ -20,6 +24,12 @@ public class JobCreateRequest {
 
     @NotBlank(message = "Địa điểm không được để trống")
     private String location;
+
+    @NotNull(message = "Ngành nghề không được để trống")
+    private JobCategory category;
+
+    @NotNull(message = "Hình thức làm việc không được để trống")
+    private JobType jobType;
 
     private BigDecimal minSalary;
     private BigDecimal maxSalary;

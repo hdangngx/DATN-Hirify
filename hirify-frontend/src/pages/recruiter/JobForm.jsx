@@ -13,9 +13,61 @@ import PageHeader from '../../components/PageHeader'
 import companyService from '../../services/companyService'
 import jobService from '../../services/jobService'
 
+const categoryOptions = [
+  {
+    value: 'INFORMATION_TECHNOLOGY',
+    label: 'Công nghệ thông tin',
+  },
+  {
+    value: 'BUSINESS',
+    label: 'Kinh doanh',
+  },
+  {
+    value: 'MARKETING',
+    label: 'Marketing',
+  },
+  {
+    value: 'FINANCE',
+    label: 'Tài chính',
+  },
+  {
+    value: 'DESIGN',
+    label: 'Thiết kế',
+  },
+  {
+    value: 'HUMAN_RESOURCES',
+    label: 'Nhân sự',
+  },
+  {
+    value: 'OTHER',
+    label: 'Khác',
+  },
+]
+
+const jobTypeOptions = [
+  {
+    value: 'FULL_TIME',
+    label: 'Toàn thời gian',
+  },
+  {
+    value: 'PART_TIME',
+    label: 'Bán thời gian',
+  },
+  {
+    value: 'INTERNSHIP',
+    label: 'Thực tập',
+  },
+  {
+    value: 'REMOTE',
+    label: 'Làm từ xa',
+  },
+]
+
 const emptyForm = {
   title: '',
   location: '',
+  category: '',
+  jobType: '',
   minSalary: '',
   maxSalary: '',
   deadline: '',
@@ -35,11 +87,20 @@ export default function RecruiterJobForm() {
   const navigate = useNavigate()
   const editing = Boolean(id)
 
-  const [company, setCompany] = useState(null)
-  const [form, setForm] = useState(emptyForm)
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+  const [company, setCompany] =
+    useState(null)
+
+  const [form, setForm] =
+    useState(emptyForm)
+
+  const [loading, setLoading] =
+    useState(true)
+
+  const [saving, setSaving] =
+    useState(false)
+
+  const [error, setError] =
+    useState('')
 
   useEffect(() => {
     loadData()
@@ -59,7 +120,8 @@ export default function RecruiterJobForm() {
       const selectedCompany =
         companies.find(
           (item) =>
-            item.companyId === currentCompanyId,
+            item.companyId ===
+            currentCompanyId,
         ) || null
 
       setCompany(selectedCompany)
@@ -84,12 +146,18 @@ export default function RecruiterJobForm() {
 
         setForm({
           title: job.title || '',
-          location: job.location || '',
+          location:
+            job.location || '',
+          category:
+            job.category || '',
+          jobType:
+            job.jobType || '',
           minSalary:
             job.minSalary ?? '',
           maxSalary:
             job.maxSalary ?? '',
-          deadline: job.deadline || '',
+          deadline:
+            job.deadline || '',
           description:
             job.description || '',
           requirements:
@@ -97,14 +165,17 @@ export default function RecruiterJobForm() {
         })
       }
     } catch (err) {
-      setError(getErrorMessage(err))
+      setError(
+        getErrorMessage(err),
+      )
     } finally {
       setLoading(false)
     }
   }
 
   function handleChange(event) {
-    const { name, value } = event.target
+    const { name, value } =
+      event.target
 
     setForm((current) => ({
       ...current,
@@ -122,23 +193,42 @@ export default function RecruiterJobForm() {
       setError('')
 
       const payload = {
-        title: form.title.trim(),
+        title:
+          form.title.trim(),
+
         description:
           form.description.trim(),
+
         requirements:
           form.requirements.trim() ||
           null,
-        location: form.location.trim(),
+
+        location:
+          form.location.trim(),
+
+        category:
+          form.category,
+
+        jobType:
+          form.jobType,
+
         minSalary:
           form.minSalary === ''
             ? null
-            : Number(form.minSalary),
+            : Number(
+                form.minSalary,
+              ),
+
         maxSalary:
           form.maxSalary === ''
             ? null
-            : Number(form.maxSalary),
+            : Number(
+                form.maxSalary,
+              ),
+
         deadline:
           form.deadline || null,
+
         skillIds: [],
       }
 
@@ -155,11 +245,16 @@ export default function RecruiterJobForm() {
         )
       }
 
-      navigate('/recruiter/jobs', {
-        viewTransition: true,
-      })
+      navigate(
+        '/recruiter/jobs',
+        {
+          viewTransition: true,
+        },
+      )
     } catch (err) {
-      setError(getErrorMessage(err))
+      setError(
+        getErrorMessage(err),
+      )
     } finally {
       setSaving(false)
     }
@@ -297,6 +392,30 @@ export default function RecruiterJobForm() {
               onChange={handleChange}
             />
 
+            <SelectField
+              label="Ngành nghề"
+              name="category"
+              value={form.category}
+              onChange={handleChange}
+              options={
+                categoryOptions
+              }
+              placeholder="Chọn ngành nghề"
+              required
+            />
+
+            <SelectField
+              label="Hình thức làm việc"
+              name="jobType"
+              value={form.jobType}
+              onChange={handleChange}
+              options={
+                jobTypeOptions
+              }
+              placeholder="Chọn hình thức"
+              required
+            />
+
             <Field
               label="Lương tối thiểu"
               type="number"
@@ -356,7 +475,7 @@ export default function RecruiterJobForm() {
           <button
             type="submit"
             className="btn-primary"
-            disabled={saving || Boolean(error)}
+            disabled={saving}
           >
             <Send size={17} />
 
@@ -398,6 +517,45 @@ function Field({
         required={required}
         min={min}
       />
+    </div>
+  )
+}
+
+function SelectField({
+  label,
+  name,
+  value,
+  onChange,
+  options,
+  placeholder,
+  required = false,
+}) {
+  return (
+    <div>
+      <label className="label">
+        {label}
+      </label>
+
+      <select
+        className="input"
+        name={name}
+        value={value}
+        onChange={onChange}
+        required={required}
+      >
+        <option value="">
+          {placeholder}
+        </option>
+
+        {options.map((option) => (
+          <option
+            key={option.value}
+            value={option.value}
+          >
+            {option.label}
+          </option>
+        ))}
+      </select>
     </div>
   )
 }

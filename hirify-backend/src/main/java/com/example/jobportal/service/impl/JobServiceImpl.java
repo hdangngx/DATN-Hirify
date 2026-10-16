@@ -5,13 +5,7 @@ import com.example.jobportal.dto.request.JobCreateRequest;
 import com.example.jobportal.dto.request.JobFilterParams;
 import com.example.jobportal.dto.response.JobResponse;
 import com.example.jobportal.dto.response.SkillResponse;
-import com.example.jobportal.entity.Company;
-import com.example.jobportal.entity.CompanyRecruiter;
-import com.example.jobportal.entity.CompanyRecruiterStatus;
-import com.example.jobportal.entity.Job;
-import com.example.jobportal.entity.JobStatus;
-import com.example.jobportal.entity.Skill;
-import com.example.jobportal.entity.User;
+import com.example.jobportal.entity.*;
 import com.example.jobportal.exception.ResourceNotFoundException;
 import com.example.jobportal.exception.UnauthorizedException;
 import com.example.jobportal.repository.CompanyRecruiterRepository;
@@ -28,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -38,7 +33,6 @@ import java.util.stream.Collectors;
 public class JobServiceImpl implements JobService {
 
     private static final BigDecimal DEFAULT_MIN_SALARY = BigDecimal.ZERO;
-
     private static final BigDecimal DEFAULT_MAX_SALARY =
             new BigDecimal("999999999999999");
 
@@ -77,8 +71,7 @@ public class JobServiceImpl implements JobService {
                                 )
                         );
 
-        if (membership.getStatus()
-                != CompanyRecruiterStatus.APPROVED) {
+        if (membership.getStatus() != CompanyRecruiterStatus.APPROVED) {
             throw new UnauthorizedException(
                     "Bạn chưa được cấp quyền quản lý công ty này!"
             );
@@ -101,10 +94,10 @@ public class JobServiceImpl implements JobService {
                         )
                 );
 
-        if (job.getCompany() == null
-                || !job.getCompany()
-                .getId()
-                .equals(companyId)) {
+        if (
+                job.getCompany() == null
+                        || !job.getCompany().getId().equals(companyId)
+        ) {
             throw new UnauthorizedException(
                     "Tin tuyển dụng không thuộc công ty này!"
             );
@@ -126,8 +119,7 @@ public class JobServiceImpl implements JobService {
                         companyId
                 );
 
-        Company company =
-                membership.getCompany();
+        Company company = membership.getCompany();
 
         Set<Skill> skills =
                 resolveSkills(
@@ -136,33 +128,20 @@ public class JobServiceImpl implements JobService {
 
         Job job = Job.builder()
                 .title(request.getTitle())
-                .description(
-                        request.getDescription()
-                )
-                .requirements(
-                        request.getRequirements()
-                )
-                .location(
-                        request.getLocation()
-                )
-                .minSalary(
-                        request.getMinSalary()
-                )
-                .maxSalary(
-                        request.getMaxSalary()
-                )
-                .deadline(
-                        request.getDeadline()
-                )
-                .status(
-                        JobStatus.PUBLISHED
-                )
+                .description(request.getDescription())
+                .requirements(request.getRequirements())
+                .location(request.getLocation())
+                .category(request.getCategory())
+                .jobType(request.getJobType())
+                .minSalary(request.getMinSalary())
+                .maxSalary(request.getMaxSalary())
+                .deadline(request.getDeadline())
+                .status(JobStatus.PUBLISHED)
                 .company(company)
                 .skills(skills)
                 .build();
 
-        Job savedJob =
-                jobRepository.save(job);
+        Job savedJob = jobRepository.save(job);
 
         return mapToJobResponse(savedJob);
     }
@@ -186,36 +165,19 @@ public class JobServiceImpl implements JobService {
                         jobId
                 );
 
-        job.setTitle(
-                request.getTitle()
-        );
+        job.setTitle(request.getTitle());
+        job.setDescription(request.getDescription());
+        job.setRequirements(request.getRequirements());
+        job.setLocation(request.getLocation());
 
-        job.setDescription(
-                request.getDescription()
-        );
+        job.setCategory(request.getCategory());
+        job.setJobType(request.getJobType());
 
-        job.setRequirements(
-                request.getRequirements()
-        );
+        job.setMinSalary(request.getMinSalary());
+        job.setMaxSalary(request.getMaxSalary());
+        job.setDeadline(request.getDeadline());
 
-        job.setLocation(
-                request.getLocation()
-        );
-
-        job.setMinSalary(
-                request.getMinSalary()
-        );
-
-        job.setMaxSalary(
-                request.getMaxSalary()
-        );
-
-        job.setDeadline(
-                request.getDeadline()
-        );
-
-        if (request.getSkillIds()
-                != null) {
+        if (request.getSkillIds() != null) {
             job.setSkills(
                     resolveSkills(
                             request.getSkillIds()
@@ -226,9 +188,7 @@ public class JobServiceImpl implements JobService {
         Job updatedJob =
                 jobRepository.save(job);
 
-        return mapToJobResponse(
-                updatedJob
-        );
+        return mapToJobResponse(updatedJob);
     }
 
     @Override
@@ -283,9 +243,7 @@ public class JobServiceImpl implements JobService {
         Job updatedJob =
                 jobRepository.save(job);
 
-        return mapToJobResponse(
-                updatedJob
-        );
+        return mapToJobResponse(updatedJob);
     }
 
     @Override
@@ -315,10 +273,36 @@ public class JobServiceImpl implements JobService {
                         companyId,
                         pageable
                 )
-                .map(
-                        this::mapToJobResponse
-                );
+                .map(this::mapToJobResponse);
     }
+
+    @Override
+@Transactional(readOnly = true)
+public Page<JobResponse> getPublishedJobsByCompany(
+        Long companyId,
+        int page,
+        int size
+) {
+    int safePage = Math.max(page, 0);
+    int safeSize = size <= 0 ? 10 : size;
+
+    Pageable pageable =
+            PageRequest.of(
+                    safePage,
+                    safeSize,
+                    Sort.by(
+                            "createdAt"
+                    ).descending()
+            );
+
+    return jobRepository
+            .findByCompanyIdAndStatus(
+                    companyId,
+                    JobStatus.PUBLISHED,
+                    pageable
+            )
+            .map(this::mapToJobResponse);
+}
 
     @Override
     @Transactional(readOnly = true)
@@ -335,28 +319,43 @@ public class JobServiceImpl implements JobService {
                         params.getLocation()
                 );
 
+        boolean filterMinSalary =
+                params.getMinSalary() != null;
+
+        boolean filterMaxSalary =
+                params.getMaxSalary() != null;
+
         BigDecimal minSalary =
-                params.getMinSalary()
-                        != null
+                filterMinSalary
                         ? params.getMinSalary()
                         : DEFAULT_MIN_SALARY;
 
         BigDecimal maxSalary =
-                params.getMaxSalary()
-                        != null
+                filterMaxSalary
                         ? params.getMaxSalary()
                         : DEFAULT_MAX_SALARY;
 
+        boolean filterJobTypes =
+                params.getJobTypes() != null
+                        && !params.getJobTypes().isEmpty();
+
+        Set<JobType> jobTypes =
+                filterJobTypes
+                        ? EnumSet.copyOf(
+                                params.getJobTypes()
+                        )
+                        : EnumSet.allOf(
+                                JobType.class
+                        );
+
         int page =
-                params.getPage()
-                        == null
+                params.getPage() == null
                         || params.getPage() < 0
                         ? 0
                         : params.getPage();
 
         int size =
-                params.getSize()
-                        == null
+                params.getSize() == null
                         || params.getSize() <= 0
                         ? 10
                         : params.getSize();
@@ -373,22 +372,30 @@ public class JobServiceImpl implements JobService {
                         ? Sort.Direction.ASC
                         : Sort.Direction.DESC;
 
+        Sort.Order order =
+                new Sort.Order(
+                        direction,
+                        sortBy
+                ).nullsLast();
+
         Pageable pageable =
                 PageRequest.of(
                         page,
                         size,
-                        Sort.by(
-                                direction,
-                                sortBy
-                        )
+                        Sort.by(order)
                 );
 
         Page<Job> jobs =
                 jobRepository.filterJobs(
                         keyword,
                         location,
+                        params.getCategory(),
+                        jobTypes,
+                        filterJobTypes,
                         minSalary,
                         maxSalary,
+                        filterMinSalary,
+                        filterMaxSalary,
                         JobStatus.PUBLISHED,
                         pageable
                 );
@@ -400,9 +407,7 @@ public class JobServiceImpl implements JobService {
 
     @Override
     @Transactional(readOnly = true)
-    public JobResponse getJobById(
-            Long id
-    ) {
+    public JobResponse getJobById(Long id) {
         Job job =
                 jobRepository
                         .findById(id)
@@ -420,8 +425,10 @@ public class JobServiceImpl implements JobService {
     private Set<Skill> resolveSkills(
             Set<Long> skillIds
     ) {
-        if (skillIds == null
-                || skillIds.isEmpty()) {
+        if (
+                skillIds == null
+                        || skillIds.isEmpty()
+        ) {
             return new HashSet<>();
         }
 
@@ -443,8 +450,10 @@ public class JobServiceImpl implements JobService {
     private String normalizeSortBy(
             String sortBy
     ) {
-        if (sortBy == null
-                || sortBy.isBlank()) {
+        if (
+                sortBy == null
+                        || sortBy.isBlank()
+        ) {
             return "createdAt";
         }
 
@@ -470,21 +479,11 @@ public class JobServiceImpl implements JobService {
         return CompanyDTO.builder()
                 .id(company.getId())
                 .name(company.getName())
-                .logoUrl(
-                        company.getLogoUrl()
-                )
-                .website(
-                        company.getWebsite()
-                )
-                .address(
-                        company.getAddress()
-                )
-                .description(
-                        company.getDescription()
-                )
-                .companySize(
-                        company.getCompanySize()
-                )
+                .logoUrl(company.getLogoUrl())
+                .website(company.getWebsite())
+                .address(company.getAddress())
+                .description(company.getDescription())
+                .companySize(company.getCompanySize())
                 .build();
     }
 
@@ -499,15 +498,9 @@ public class JobServiceImpl implements JobService {
                         .map(skill ->
                                 SkillResponse
                                         .builder()
-                                        .id(
-                                                skill.getId()
-                                        )
-                                        .name(
-                                                skill.getName()
-                                        )
-                                        .category(
-                                                skill.getCategory()
-                                        )
+                                        .id(skill.getId())
+                                        .name(skill.getName())
+                                        .category(skill.getCategory())
                                         .build()
                         )
                         .collect(
@@ -516,42 +509,24 @@ public class JobServiceImpl implements JobService {
 
         return JobResponse.builder()
                 .id(job.getId())
-                .title(
-                        job.getTitle()
-                )
-                .description(
-                        job.getDescription()
-                )
-                .requirements(
-                        job.getRequirements()
-                )
-                .location(
-                        job.getLocation()
-                )
-                .minSalary(
-                        job.getMinSalary()
-                )
-                .maxSalary(
-                        job.getMaxSalary()
-                )
-                .status(
-                        job.getStatus()
-                )
-                .deadline(
-                        job.getDeadline()
-                )
+                .title(job.getTitle())
+                .description(job.getDescription())
+                .requirements(job.getRequirements())
+                .location(job.getLocation())
+                .category(job.getCategory())
+                .jobType(job.getJobType())
+                .minSalary(job.getMinSalary())
+                .maxSalary(job.getMaxSalary())
+                .status(job.getStatus())
+                .deadline(job.getDeadline())
                 .company(
                         mapToCompanyDTO(
                                 job.getCompany()
                         )
                 )
                 .skills(skills)
-                .createdAt(
-                        job.getCreatedAt()
-                )
-                .updatedAt(
-                        job.getUpdatedAt()
-                )
+                .createdAt(job.getCreatedAt())
+                .updatedAt(job.getUpdatedAt())
                 .build();
     }
 }

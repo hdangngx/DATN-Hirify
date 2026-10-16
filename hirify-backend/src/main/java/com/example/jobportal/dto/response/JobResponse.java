@@ -1,7 +1,9 @@
 package com.example.jobportal.dto.response;
 
-import com.example.jobportal.dto.request.CompanyDTO; 
+import com.example.jobportal.dto.request.CompanyDTO;
+import com.example.jobportal.entity.JobCategory;
 import com.example.jobportal.entity.JobStatus;
+import com.example.jobportal.entity.JobType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -17,17 +19,25 @@ import java.util.Set;
 @NoArgsConstructor
 @AllArgsConstructor
 public class JobResponse {
+
     private Long id;
     private String title;
     private String description;
     private String requirements;
     private String location;
+
+    private JobCategory category;
+    private JobType jobType;
+
     private BigDecimal minSalary;
     private BigDecimal maxSalary;
+
     private JobStatus status;
     private LocalDate deadline;
+
     private CompanyDTO company;
     private Set<SkillResponse> skills;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

@@ -12,6 +12,60 @@ import { useSearchParams } from 'react-router'
 import JobCard from '../../components/JobCard'
 import publicJobService from '../../services/publicJobService'
 
+const categoryOptions = [
+  {
+    value: '',
+    label: 'Tất cả ngành nghề',
+  },
+  {
+    value: 'INFORMATION_TECHNOLOGY',
+    label: 'Công nghệ thông tin',
+  },
+  {
+    value: 'BUSINESS',
+    label: 'Kinh doanh',
+  },
+  {
+    value: 'MARKETING',
+    label: 'Marketing',
+  },
+  {
+    value: 'FINANCE',
+    label: 'Tài chính',
+  },
+  {
+    value: 'DESIGN',
+    label: 'Thiết kế',
+  },
+  {
+    value: 'HUMAN_RESOURCES',
+    label: 'Nhân sự',
+  },
+  {
+    value: 'OTHER',
+    label: 'Khác',
+  },
+]
+
+const jobTypeOptions = [
+  {
+    value: 'FULL_TIME',
+    label: 'Toàn thời gian',
+  },
+  {
+    value: 'PART_TIME',
+    label: 'Bán thời gian',
+  },
+  {
+    value: 'INTERNSHIP',
+    label: 'Thực tập',
+  },
+  {
+    value: 'REMOTE',
+    label: 'Làm từ xa',
+  },
+]
+
 const salaryOptions = [
   {
     value: '',
@@ -45,6 +99,22 @@ const salaryOptions = [
   },
 ]
 
+const legacyCategoryMap = {
+  'Công nghệ thông tin': 'INFORMATION_TECHNOLOGY',
+  'Kinh doanh': 'BUSINESS',
+  Marketing: 'MARKETING',
+  'Tài chính': 'FINANCE',
+  'Thiết kế': 'DESIGN',
+  'Nhân sự': 'HUMAN_RESOURCES',
+  Khác: 'OTHER',
+}
+
+function normalizeCategory(value) {
+  if (!value) return ''
+
+  return legacyCategoryMap[value] || value
+}
+
 export default function Jobs() {
   const [params, setParams] =
     useSearchParams()
@@ -75,6 +145,14 @@ export default function Jobs() {
       first: true,
       last: true,
     })
+
+  const category =
+    normalizeCategory(
+      params.get('category') || '',
+    )
+
+  const selectedJobTypes =
+    params.getAll('type')
 
   const salary =
     params.get('salary') || ''
@@ -117,6 +195,11 @@ export default function Jobs() {
           location:
             params.get('location') ||
             '',
+
+          category,
+
+          jobTypes:
+            selectedJobTypes,
 
           minSalary:
             selectedSalary.minSalary,
@@ -184,6 +267,50 @@ export default function Jobs() {
       'location',
       location.trim(),
     )
+
+    next.set('page', '0')
+
+    setParams(next)
+  }
+
+  function handleCategory(value) {
+    const next =
+      new URLSearchParams(params)
+
+    setOrDelete(
+      next,
+      'category',
+      value,
+    )
+
+    next.set('page', '0')
+
+    setParams(next)
+  }
+
+  function handleJobType(value) {
+    const next =
+      new URLSearchParams(params)
+
+    const current =
+      next.getAll('type')
+
+    next.delete('type')
+
+    if (current.includes(value)) {
+      current
+        .filter(
+          (item) => item !== value,
+        )
+        .forEach((item) =>
+          next.append('type', item),
+        )
+    } else {
+      ;[...current, value].forEach(
+        (item) =>
+          next.append('type', item),
+      )
+    }
 
     next.set('page', '0')
 
@@ -283,7 +410,7 @@ export default function Jobs() {
                     event.target.value,
                   )
                 }
-                placeholder="Vị trí, kỹ năng..."
+                placeholder="Vị trí, kỹ năng, công ty..."
               />
             </label>
 
@@ -319,6 +446,7 @@ export default function Jobs() {
               <SlidersHorizontal
                 size={19}
               />
+
               Bộ lọc
             </div>
 
@@ -336,18 +464,26 @@ export default function Jobs() {
               Ngành nghề
             </label>
 
-            <button
-              type="button"
-              disabled
-              className="input cursor-not-allowed text-left text-muted opacity-70"
+            <select
+              className="input"
+              value={category}
+              onChange={(event) =>
+                handleCategory(
+                  event.target.value,
+                )
+              }
             >
-              Tất cả ngành nghề
-            </button>
-
-            <p className="mt-2 text-sm text-muted">
-              Dữ liệu ngành nghề sẽ được kết
-              nối sau.
-            </p>
+              {categoryOptions.map(
+                (option) => (
+                  <option
+                    key={option.value}
+                    value={option.value}
+                  >
+                    {option.label}
+                  </option>
+                ),
+              )}
+            </select>
           </div>
 
           <div className="mt-6 border-t border-[#e9ece6] pt-5">
@@ -356,31 +492,30 @@ export default function Jobs() {
             </label>
 
             <div className="grid gap-3">
-              {[
-                'Toàn thời gian',
-                'Bán thời gian',
-                'Thực tập',
-                'Làm từ xa',
-              ].map((type) => (
-                <label
-                  key={type}
-                  className="flex items-center gap-3 text-base text-muted opacity-60"
-                >
-                  <input
-                    type="checkbox"
-                    disabled
-                    className="h-5 w-5"
-                  />
+              {jobTypeOptions.map(
+                (type) => (
+                  <label
+                    key={type.value}
+                    className="flex cursor-pointer items-center gap-3 text-base text-[#60695d]"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedJobTypes.includes(
+                        type.value,
+                      )}
+                      onChange={() =>
+                        handleJobType(
+                          type.value,
+                        )
+                      }
+                      className="h-5 w-5"
+                    />
 
-                  {type}
-                </label>
-              ))}
+                    {type.label}
+                  </label>
+                ),
+              )}
             </div>
-
-            <p className="mt-3 text-sm text-muted">
-              Bộ lọc này sẽ hoạt động khi có
-              dữ liệu hình thức làm việc.
-            </p>
           </div>
 
           <div className="mt-6 border-t border-[#e9ece6] pt-5">
@@ -594,7 +729,8 @@ export default function Jobs() {
 
                 <p className="mx-auto mt-2 max-w-md text-base text-muted">
                   Thử thay đổi từ khóa, địa
-                  điểm hoặc mức lương.
+                  điểm, ngành nghề, hình thức
+                  làm việc hoặc mức lương.
                 </p>
 
                 <button

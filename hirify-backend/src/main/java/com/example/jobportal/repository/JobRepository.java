@@ -1,7 +1,9 @@
 package com.example.jobportal.repository;
 
 import com.example.jobportal.entity.Job;
+import com.example.jobportal.entity.JobCategory;
 import com.example.jobportal.entity.JobStatus;
+import com.example.jobportal.entity.JobType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.util.Set;
 
 @Repository
 public interface JobRepository extends JpaRepository<Job, Long> {
@@ -35,33 +38,66 @@ public interface JobRepository extends JpaRepository<Job, Long> {
             FROM Job j
             LEFT JOIN j.skills s
             WHERE j.status = :status
+
             AND (
                 :keyword = ''
                 OR LOWER(j.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
                 OR LOWER(j.description) LIKE LOWER(CONCAT('%', :keyword, '%'))
                 OR LOWER(s.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR LOWER(j.company.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
             )
+
             AND (
                 :location = ''
                 OR LOWER(j.location) LIKE LOWER(CONCAT('%', :location, '%'))
             )
+
             AND (
-                j.maxSalary IS NULL
-                OR j.maxSalary >= :minSalary
+                :category IS NULL
+                OR j.category = :category
             )
+
             AND (
-                j.minSalary IS NULL
-                OR j.minSalary <= :maxSalary
+                :filterJobTypes = false
+                OR j.jobType IN (:jobTypes)
+            )
+
+            AND (
+                :filterMinSalary = false
+                OR (
+                    j.maxSalary IS NOT NULL
+                    AND j.maxSalary >= :minSalary
+                )
+            )
+
+            AND (
+                :filterMaxSalary = false
+                OR (
+                    j.minSalary IS NOT NULL
+                    AND j.minSalary <= :maxSalary
+                )
             )
             """)
     Page<Job> filterJobs(
             @Param("keyword") String keyword,
             @Param("location") String location,
+            @Param("category") JobCategory category,
+            @Param("jobTypes") Set<JobType> jobTypes,
+            @Param("filterJobTypes") boolean filterJobTypes,
             @Param("minSalary") BigDecimal minSalary,
             @Param("maxSalary") BigDecimal maxSalary,
+            @Param("filterMinSalary") boolean filterMinSalary,
+            @Param("filterMaxSalary") boolean filterMaxSalary,
             @Param("status") JobStatus status,
             Pageable pageable
     );
 
-    long countByStatus(JobStatus status);
+    long countByStatus(
+            JobStatus status
+    );
+
+    long countByStatusAndCategory(
+            JobStatus status,
+            JobCategory category
+    );
 }
