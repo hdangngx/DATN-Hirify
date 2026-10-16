@@ -9,6 +9,11 @@ spring:
     password: ${POSTGRES_PASSWORD:root} # Bạn và đồng đội chỉ cần đổi chữ 'root' thành mật khẩu postgres trên máy mình
     driver-class-name: org.postgresql.Driver
 
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
+
   jpa:
     hibernate:
       ddl-auto: update
@@ -19,6 +24,9 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
 app:
+  upload:
+    resume-dir: ${RESUME_UPLOAD_DIR:uploads/resumes}
+
   jwt:
     # Chuỗi secret cũng lấy từ biến môi trường JWT_SECRET, có sẵn giá trị mặc định để ứng dụng tự chạy
     secret: ${JWT_SECRET:9a2f8c4e7b1d3f6a8c0e2b4d6f8a1c3e5b7d9f0a2c4e6b8d0e2f4a6c8b0d2e4f}
