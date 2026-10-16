@@ -1,167 +1,333 @@
-import { CheckCircle2, MapPin, Save, UserRound } from 'lucide-react'
+import { Briefcase, CheckCircle2, Globe, Mail, MapPin, Phone, Plus, User, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
 import candidateApi from '../../services/candidateApi'
-import { getProfileCompletion } from '../../utils/candidateData'
-
-const emptyForm = {
-  fullName: '',
-  phoneNumber: '',
-  location: '',
-  headline: '',
-  summary: '',
-  experienceYears: '',
-  resumeUrl: '',
-  portfolioUrl: '',
-  skillIds: [],
-}
 
 export default function CandidateProfile() {
   const [profile, setProfile] = useState(null)
-  const [form, setForm] = useState(emptyForm)
+  const [skillsList, setSkillsList] = useState([])
+  const [isEditing, setIsEditing] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState({ type: '', text: '' })
+
+  // Form state
+  const [formData, setFormData] = useState({
+    fullName: '',
+    headline: '',
+    summary: '',
+    experienceYears: 0,
+    location: '',
+    phoneNumber: '',
+    portfolioUrl: '',
+    skillIds: [],
+  })
 
   useEffect(() => {
-    loadData()
+    fetchProfileAndSkills()
   }, [])
 
-  async function loadData() {
+  async function fetchProfileAndSkills() {
     try {
       setLoading(true)
-      setError('')
-      const profileData = await candidateApi.getProfile()
+      const [profileRes, skillsRes] = await Promise.all([
+        candidateApi.getProfile(),
+        candidateApi.getAllSkills(),
+      ])
 
-      setProfile(profileData)
-      setForm({
-        fullName: profileData?.fullName || '',
-        phoneNumber: profileData?.phoneNumber || '',
-        location: profileData?.location || '',
-        headline: profileData?.headline || '',
-        summary: profileData?.summary || '',
-        experienceYears: profileData?.experienceYears ?? '',
-        resumeUrl: profileData?.resumeUrl || '',
-        portfolioUrl: profileData?.portfolioUrl || '',
-        skillIds: (profileData?.skills || []).map((skill) => skill.id),
+      const data = profileRes
+      setProfile(data)
+      setSkillsList(skillsRes || [])
+
+      setFormData({
+        fullName: data.fullName || '',
+        headline: data.headline || '',
+        summary: data.summary || '',
+        experienceYears: data.experienceYears ?? 0,
+        location: data.location || '',
+        phoneNumber: data.phoneNumber || '',
+        portfolioUrl: data.portfolioUrl || '',
+        skillIds: data.skills ? data.skills.map((s) => s.id) : [],
       })
     } catch (err) {
-      setError(err?.response?.data?.message || 'Không thể tải hồ sơ ứng viên.')
+      setMessage({
+        type: 'error',
+        text: err?.response?.data?.message || 'Không thể tải thông tin hồ sơ từ server.',
+      })
     } finally {
       setLoading(false)
     }
   }
 
-  function handleChange(event) {
-    const { name, value } = event.target
-    setForm((current) => ({ ...current, [name]: value }))
+  const handleSkillToggle = (skillId) => {
+    setFormData((prev) => {
+      const exists = prev.skillIds.includes(skillId)
+      return {
+        ...prev,
+        skillIds: exists
+          ? prev.skillIds.filter((id) => id !== skillId)
+          : [...prev.skillIds, skillId],
+      }
+    })
   }
 
-  async function save() {
+  const handleSubmit = async (e) => {
+    e.preventDefault()
     try {
       setSaving(true)
-      setError('')
-      setMessage('')
-      const updated = await candidateApi.updateProfile({
-        fullName: form.fullName.trim(),
-        phoneNumber: form.phoneNumber.trim() || null,
-        location: form.location.trim() || null,
-        headline: form.headline.trim() || null,
-        summary: form.summary.trim() || null,
-        experienceYears:
-          form.experienceYears === '' ? null : Number(form.experienceYears),
-        resumeUrl: form.resumeUrl.trim() || null,
-        portfolioUrl: form.portfolioUrl.trim() || null,
-        skillIds: form.skillIds,
-      })
+      setMessage({ type: '', text: '' })
+
+      const updated = await candidateApi.updateProfile(formData)
       setProfile(updated)
-      setForm((current) => ({
-        ...current,
-        fullName: updated?.fullName || '',
-        phoneNumber: updated?.phoneNumber || '',
-      }))
-      setMessage('Đã lưu hồ sơ.')
+      setIsEditing(false)
+      setMessage({ type: 'success', text: 'Cập nhật hồ sơ thành công vào cơ sở dữ liệu!' })
     } catch (err) {
-      setError(err?.response?.data?.message || 'Không thể lưu hồ sơ.')
+      setMessage({
+        type: 'error',
+        text: err?.response?.data?.message || 'Lỗi khi cập nhật hồ sơ.',
+      })
     } finally {
       setSaving(false)
     }
   }
 
-  if (loading) return <div className="card p-8 text-muted">Đang tải hồ sơ...</div>
-
-  const completion = getProfileCompletion(profile)
+  if (loading) {
+    return (
+      <div className="card p-8 text-center text-slate-500">
+        Đang tải hồ sơ từ máy chủ...
+      </div>
+    )
+  }
 
   return (
     <div>
       <PageHeader
-        eyebrow="Hồ sơ cá nhân"
-        title="Thông tin ứng viên"
-        description="Dữ liệu này được lấy trực tiếp từ tài khoản và hồ sơ ứng viên của bạn."
+        eyebrow="Thông tin cá nhân"
+        title="Hồ sơ ứng viên"
+        description="Quản lý thông tin cá nhân, kỹ năng và kinh nghiệm làm việc thực tế được đồng bộ với hệ thống Backend."
         action={
-          <button className="btn-primary" onClick={save} disabled={saving}>
-            <Save size={17} /> {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
-          </button>
+          !isEditing && (
+            <button className="btn-primary" onClick={() => setIsEditing(true)}>
+              Chỉnh sửa hồ sơ
+            </button>
+          )
         }
       />
 
-      {error && <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">{error}</div>}
-      {message && <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-700">{message}</div>}
+      {message.text && (
+        <div
+          className={`mb-6 rounded-xl border p-4 text-base font-medium ${
+            message.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-rose-200 bg-rose-50 text-rose-800'
+          }`}
+        >
+          {message.text}
+        </div>
+      )}
 
-      <div className="grid gap-6 xl:grid-cols-[320px_1fr]">
-        <aside className="card h-fit p-6">
-          <div className="mx-auto grid h-24 w-24 place-items-center rounded-xl bg-jade-400 text-2xl font-semibold text-white">
-            {(form.fullName || profile?.fullName || 'U').split(' ').filter(Boolean).map((x) => x[0]).slice(-2).join('').toUpperCase()}
-          </div>
-          <h2 className="mt-4 text-center text-xl font-semibold">{form.fullName || profile?.fullName || 'Ứng viên'}</h2>
-          <p className="mt-1 text-center text-base text-slate-500">{form.headline || 'Chưa cập nhật vị trí mong muốn'}</p>
+      {isEditing ? (
+        <form onSubmit={handleSubmit} className="card p-6 space-y-6">
+          <h2 className="text-xl font-bold text-ink border-b pb-3">Chỉnh sửa hồ sơ</h2>
 
-          <div className="mt-5 rounded-xl bg-emerald-50 p-4">
-            <div className="flex items-center gap-2 text-base font-bold text-emerald-700">
-              <CheckCircle2 size={17} /> Hồ sơ hoàn thiện {completion}%
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label className="label">Họ và tên</label>
+              <input
+                className="input"
+                value={formData.fullName}
+                onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                placeholder="Nhập họ và tên"
+                required
+              />
             </div>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-emerald-100">
-              <div className="h-full rounded-full bg-emerald-500" style={{ width: `${completion}%` }} />
+            <div>
+              <label className="label">Chức danh / Tiêu đề nghề nghiệp</label>
+              <input
+                className="input"
+                value={formData.headline}
+                onChange={(e) => setFormData({ ...formData, headline: e.target.value })}
+                placeholder="Ví dụ: Java Backend Developer"
+              />
+            </div>
+            <div>
+              <label className="label">Số điện thoại</label>
+              <input
+                className="input"
+                value={formData.phoneNumber}
+                onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
+                placeholder="0912345678"
+              />
+            </div>
+            <div>
+              <label className="label">Địa điểm làm việc</label>
+              <input
+                className="input"
+                value={formData.location}
+                onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                placeholder="Hà Nội, TP.HCM..."
+              />
+            </div>
+            <div>
+              <label className="label">Số năm kinh nghiệm</label>
+              <input
+                type="number"
+                min="0"
+                className="input"
+                value={formData.experienceYears}
+                onChange={(e) =>
+                  setFormData({ ...formData, experienceYears: parseInt(e.target.value) || 0 })
+                }
+              />
+            </div>
+            <div>
+              <label className="label">Liên kết Portfolio / GitHub</label>
+              <input
+                className="input"
+                value={formData.portfolioUrl}
+                onChange={(e) => setFormData({ ...formData, portfolioUrl: e.target.value })}
+                placeholder="https://github.com/username"
+              />
             </div>
           </div>
 
-          <div className="mt-5 space-y-3 text-base text-slate-600">
-            <p className="flex items-center gap-2"><MapPin size={16} /> {form.location || 'Chưa cập nhật địa điểm'}</p>
-            <p className="flex items-center gap-2"><UserRound size={16} /> {profile?.email}</p>
+          <div>
+            <label className="label">Giới thiệu bản thân (Summary)</label>
+            <textarea
+              rows={4}
+              className="input resize-none"
+              value={formData.summary}
+              onChange={(e) => setFormData({ ...formData, summary: e.target.value })}
+              placeholder="Tóm tắt kinh nghiệm, mục tiêu nghề nghiệp..."
+            />
           </div>
-        </aside>
 
-        <main className="space-y-6">
-          <section className="card p-6">
-            <h2 className="text-lg font-semibold">Thông tin cơ bản</h2>
-            <div className="mt-5 grid gap-5 sm:grid-cols-2">
-              <Field label="Họ và tên" name="fullName" value={form.fullName} onChange={handleChange} required />
-              <Field label="Email" value={profile?.email || ''} readOnly />
-              <Field label="Số điện thoại" name="phoneNumber" value={form.phoneNumber} onChange={handleChange} />
-              <Field label="Địa điểm" name="location" value={form.location} onChange={handleChange} />
-              <Field label="Vị trí / tiêu đề nghề nghiệp" name="headline" value={form.headline} onChange={handleChange} />
-              <Field label="Số năm kinh nghiệm" type="number" min="0" name="experienceYears" value={form.experienceYears} onChange={handleChange} />
-              <Field label="URL CV chính" name="resumeUrl" value={form.resumeUrl} onChange={handleChange} />
-              <Field label="Portfolio URL" name="portfolioUrl" value={form.portfolioUrl} onChange={handleChange} />
-              <div className="sm:col-span-2">
-                <label className="label">Giới thiệu bản thân</label>
-                <textarea className="input min-h-32 resize-y" name="summary" value={form.summary} onChange={handleChange} />
+          <div>
+            <label className="label mb-3">Kỹ năng chuyên môn (Chọn từ hệ thống)</label>
+            <div className="flex flex-wrap gap-2.5">
+              {skillsList.map((skill) => {
+                const selected = formData.skillIds.includes(skill.id)
+                return (
+                  <button
+                    type="button"
+                    key={skill.id}
+                    onClick={() => handleSkillToggle(skill.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
+                      selected
+                        ? 'bg-jade-700 text-white'
+                        : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {skill.name}
+                    {selected ? <X size={14} /> : <Plus size={14} />}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 border-t pt-5">
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setIsEditing(false)}
+              disabled={saving}
+            >
+              Hủy
+            </button>
+            <button type="submit" className="btn-primary" disabled={saving}>
+              {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+          <div className="space-y-6">
+            <section className="card p-6">
+              <div className="flex items-start gap-5">
+                <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-jade-100 text-2xl font-bold text-jade-800">
+                  {profile?.fullName?.charAt(0)?.toUpperCase() || 'U'}
+                </div>
+                <div>
+                  <h2 className="text-2xl font-bold text-ink">{profile?.fullName}</h2>
+                  <p className="mt-1 text-lg font-medium text-jade-700">
+                    {profile?.headline || 'Chưa cập nhật tiêu đề nghề nghiệp'}
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-4 text-base text-slate-600">
+                    <span className="flex items-center gap-1.5">
+                      <Mail size={16} /> {profile?.email}
+                    </span>
+                    {profile?.phoneNumber && (
+                      <span className="flex items-center gap-1.5">
+                        <Phone size={16} /> {profile.phoneNumber}
+                      </span>
+                    )}
+                    {profile?.location && (
+                      <span className="flex items-center gap-1.5">
+                        <MapPin size={16} /> {profile.location}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className="card p-6">
+              <h3 className="text-lg font-bold text-ink mb-3">Giới thiệu bản thân</h3>
+              <p className="text-base leading-7 text-slate-600 whitespace-pre-line">
+                {profile?.summary || 'Chưa có thông tin giới thiệu.'}
+              </p>
+            </section>
+
+            <section className="card p-6">
+              <h3 className="text-lg font-bold text-ink mb-4">Kỹ năng đã xác nhận</h3>
+              <div className="flex flex-wrap gap-2">
+                {profile?.skills && profile.skills.length > 0 ? (
+                  profile.skills.map((skill) => (
+                    <span
+                      key={skill.id}
+                      className="rounded-lg bg-jade-50 border border-jade-200 px-3.5 py-2 text-sm font-semibold text-jade-800"
+                    >
+                      {skill.name}
+                    </span>
+                  ))
+                ) : (
+                  <p className="text-slate-500">Chưa chọn kỹ năng nào.</p>
+                )}
+              </div>
+            </section>
+          </div>
+
+          <aside className="space-y-6">
+            <div className="card p-5">
+              <h3 className="text-lg font-bold text-ink mb-4">Thông tin bổ sung</h3>
+              <div className="space-y-4 text-base">
+                <div>
+                  <p className="text-slate-500 text-sm">Kinh nghiệm</p>
+                  <p className="font-semibold text-ink">
+                    {profile?.experienceYears != null
+                      ? `${profile.experienceYears} năm`
+                      : 'Chưa cập nhật'}
+                  </p>
+                </div>
+                {profile?.portfolioUrl && (
+                  <div>
+                    <p className="text-slate-500 text-sm">Portfolio / Website</p>
+                    <a
+                      href={profile.portfolioUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-semibold text-jade-700 hover:underline truncate block"
+                    >
+                      {profile.portfolioUrl}
+                    </a>
+                  </div>
+                )}
               </div>
             </div>
-          </section>
-
-        </main>
-      </div>
-    </div>
-  )
-}
-
-function Field({ label, readOnly = false, ...props }) {
-  return (
-    <div>
-      <label className="label">{label}</label>
-      <input className="input" readOnly={readOnly} {...props} />
+          </aside>
+        </div>
+      )}
     </div>
   )
 }

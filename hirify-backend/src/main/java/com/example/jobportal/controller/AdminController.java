@@ -3,6 +3,8 @@ package com.example.jobportal.controller;
 import com.example.jobportal.dto.request.SkillRequest;
 import com.example.jobportal.dto.response.AdminDashboardResponse;
 import com.example.jobportal.dto.response.ApiResponse;
+import com.example.jobportal.dto.response.CompanyPublicResponse;
+import com.example.jobportal.dto.response.JobResponse;
 import com.example.jobportal.dto.response.SkillResponse;
 import com.example.jobportal.dto.response.UserAdminResponse;
 import com.example.jobportal.service.AdminService;
@@ -42,7 +44,25 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success(message, user));
     }
 
-    // 3. Quản lý Danh mục Ngành nghề / Kỹ năng (Skills)
+    // 3. Quản lý Tin tuyển dụng cho Admin
+    @GetMapping("/jobs")
+    public ResponseEntity<ApiResponse<Page<JobResponse>>> getJobs(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        Page<JobResponse> jobs = adminService.getJobs(page, size);
+        return ResponseEntity.ok(ApiResponse.success(jobs));
+    }
+
+    // 4. Quản lý Công ty cho Admin
+    @GetMapping("/companies")
+    public ResponseEntity<ApiResponse<Page<CompanyPublicResponse>>> getCompanies(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        Page<CompanyPublicResponse> companies = adminService.getAllCompanies(page, size);
+        return ResponseEntity.ok(ApiResponse.success(companies));
+    }
+
+    // 5. Quản lý Danh mục Ngành nghề / Kỹ năng (Skills)
     @PostMapping("/skills")
     public ResponseEntity<ApiResponse<SkillResponse>> createSkill(@Valid @RequestBody SkillRequest request) {
         SkillResponse skill = adminService.createSkill(request);

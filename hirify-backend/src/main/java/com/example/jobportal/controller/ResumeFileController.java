@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 @RestController
 @RequestMapping("/api/v1/resumes")
 @RequiredArgsConstructor
+@SuppressWarnings("null")
 public class ResumeFileController {
 
     private final CandidateService candidateService;

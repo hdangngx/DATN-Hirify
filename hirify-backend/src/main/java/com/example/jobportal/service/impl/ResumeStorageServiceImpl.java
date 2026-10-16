@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 @Service
+@SuppressWarnings("null")
 public class ResumeStorageServiceImpl implements ResumeStorageService {
 
     private static final long MAX_FILE_SIZE = 5L * 1024 * 1024;
