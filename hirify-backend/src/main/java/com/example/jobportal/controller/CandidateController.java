@@ -10,9 +10,11 @@ import com.example.jobportal.security.UserPrincipal;
 import com.example.jobportal.service.CandidateService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -46,6 +48,31 @@ public class CandidateController {
             @Valid @RequestBody ResumeRequest request) {
         ResumeResponse resume = candidateService.createResume(userPrincipal.getUsername(), request);
         return ResponseEntity.ok(ApiResponse.success("Thêm CV thành công", resume));
+    }
+
+    @PostMapping(
+            value = "/resumes/upload",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    public ResponseEntity<ApiResponse<ResumeResponse>> uploadResume(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @RequestParam String title,
+            @RequestParam(defaultValue = "false") Boolean isDefault,
+            @RequestPart("file") MultipartFile file
+    ) {
+        ResumeResponse resume = candidateService.uploadResume(
+                userPrincipal.getUsername(),
+                title,
+                isDefault,
+                file
+        );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "Tải CV lên thành công",
+                        resume
+                )
+        );
     }
 
     @GetMapping("/resumes")

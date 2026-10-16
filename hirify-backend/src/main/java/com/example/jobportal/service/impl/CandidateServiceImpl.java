@@ -3,6 +3,7 @@ package com.example.jobportal.service.impl;
 import com.example.jobportal.dto.request.CandidateProfileRequest;
 import com.example.jobportal.dto.request.ResumeRequest;
 import com.example.jobportal.dto.response.CandidateProfileResponse;
+import com.example.jobportal.dto.response.ResumeFileResponse;
 import com.example.jobportal.dto.response.ResumeResponse;
 import com.example.jobportal.dto.response.SkillResponse;
 import com.example.jobportal.entity.CandidateInfo;
@@ -16,9 +17,11 @@ import com.example.jobportal.repository.ResumeRepository;
 import com.example.jobportal.repository.SkillRepository;
 import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.service.CandidateService;
+import com.example.jobportal.service.ResumeStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.HashSet;
 import java.util.List;
@@ -34,6 +37,7 @@ public class CandidateServiceImpl implements CandidateService {
     private final CandidateProfileRepository candidateProfileRepository;
     private final ResumeRepository resumeRepository;
     private final SkillRepository skillRepository;
+    private final ResumeStorageService resumeStorageService;
 
     private User getUserByEmail(String email) {
         return userRepository.findByEmail(email)
@@ -107,14 +111,71 @@ public class CandidateServiceImpl implements CandidateService {
     public ResumeResponse createResume(String userEmail, ResumeRequest request) {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
+
+        if (Boolean.TRUE.equals(request.getIsDefault())) {
+            clearDefaultResumes(profile.getId());
+        }
+
         Resume resume = Resume.builder()
                 .title(request.getTitle())
                 .fileUrl(request.getFileUrl())
                 .isDefault(request.getIsDefault() != null ? request.getIsDefault() : false)
                 .candidateInfo(profile)
                 .build();
+
         Resume savedResume = resumeRepository.save(resume);
         return mapToResumeResponse(savedResume);
+    }
+
+    @Override
+    @Transactional
+    public ResumeResponse uploadResume(
+            String userEmail,
+            String title,
+            Boolean isDefault,
+            MultipartFile file
+    ) {
+        User user = getUserByEmail(userEmail);
+        CandidateInfo profile = getOrCreateCandidateProfile(user);
+
+        String cleanTitle = title == null ? "" : title.trim();
+
+        if (cleanTitle.isEmpty()) {
+            throw new com.example.jobportal.exception.BadRequestException(
+                    "Tiêu đề CV không được để trống"
+            );
+        }
+
+        String storedFileName = resumeStorageService.store(file);
+        boolean defaultResume = Boolean.TRUE.equals(isDefault);
+
+        try {
+            if (defaultResume) {
+                clearDefaultResumes(profile.getId());
+            }
+
+            Resume resume = Resume.builder()
+                    .title(cleanTitle)
+                    .fileUrl("/api/v1/resumes/files/" + storedFileName)
+                    .originalFileName(file.getOriginalFilename())
+                    .storedFileName(storedFileName)
+                    .contentType(
+                            file.getContentType() == null
+                                    ? "application/pdf"
+                                    : file.getContentType()
+                    )
+                    .fileSize(file.getSize())
+                    .isDefault(defaultResume)
+                    .candidateInfo(profile)
+                    .build();
+
+            return mapToResumeResponse(
+                    resumeRepository.save(resume)
+            );
+        } catch (RuntimeException exception) {
+            resumeStorageService.delete(storedFileName);
+            throw exception;
+        }
     }
 
     @Override
@@ -140,8 +201,12 @@ public class CandidateServiceImpl implements CandidateService {
         }
         resume.setTitle(request.getTitle());
         resume.setFileUrl(request.getFileUrl());
-        if (request.getIsDefault() != null) {
-            resume.setIsDefault(request.getIsDefault());
+
+        if (Boolean.TRUE.equals(request.getIsDefault())) {
+            clearDefaultResumes(profile.getId());
+            resume.setIsDefault(true);
+        } else if (request.getIsDefault() != null) {
+            resume.setIsDefault(false);
         }
         Resume updatedResume = resumeRepository.save(resume);
         return mapToResumeResponse(updatedResume);
@@ -157,7 +222,47 @@ public class CandidateServiceImpl implements CandidateService {
         if (!resume.getCandidateInfo().getId().equals(profile.getId())) {
             throw new UnauthorizedException("Bạn không có quyền xóa CV này!");
         }
+        String storedFileName = resume.getStoredFileName();
+
         resumeRepository.delete(resume);
+
+        if (storedFileName != null) {
+            resumeStorageService.delete(storedFileName);
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResumeFileResponse getResumeFile(
+            String storedFileName
+    ) {
+        Resume resume = resumeRepository
+                .findByStoredFileName(storedFileName)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "CV",
+                                "file",
+                                storedFileName
+                        )
+                );
+
+        return ResumeFileResponse.builder()
+                .resource(
+                        resumeStorageService.load(
+                                storedFileName
+                        )
+                )
+                .fileName(
+                        resume.getOriginalFileName() != null
+                                ? resume.getOriginalFileName()
+                                : storedFileName
+                )
+                .contentType(
+                        resume.getContentType() != null
+                                ? resume.getContentType()
+                                : "application/pdf"
+                )
+                .build();
     }
 
     @Override
@@ -199,11 +304,30 @@ public class CandidateServiceImpl implements CandidateService {
             .build();
 }
 
+    private void clearDefaultResumes(Long candidateInfoId) {
+        List<Resume> defaults =
+                resumeRepository
+                        .findByCandidateInfoIdAndIsDefaultTrue(
+                                candidateInfoId
+                        );
+
+        for (Resume item : defaults) {
+            item.setIsDefault(false);
+        }
+
+        if (!defaults.isEmpty()) {
+            resumeRepository.saveAll(defaults);
+        }
+    }
+
     private ResumeResponse mapToResumeResponse(Resume resume) {
         return ResumeResponse.builder()
                 .id(resume.getId())
                 .title(resume.getTitle())
                 .fileUrl(resume.getFileUrl())
+                .originalFileName(resume.getOriginalFileName())
+                .contentType(resume.getContentType())
+                .fileSize(resume.getFileSize())
                 .isDefault(resume.getIsDefault())
                 .createdAt(resume.getCreatedAt())
                 .updatedAt(resume.getUpdatedAt())
