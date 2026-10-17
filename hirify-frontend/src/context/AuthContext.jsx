@@ -5,7 +5,6 @@ import {
   useMemo,
   useState,
 } from 'react'
-
 import {
   loginApi,
   getMeApi,
@@ -16,9 +15,7 @@ const AuthContext = createContext(null)
 
 function normalizeUser(data) {
   if (!data) return null
-
   const name = data.fullName || data.name || ''
-
   return {
     ...data,
     name,
@@ -41,7 +38,6 @@ function clearAuthStorage() {
   localStorage.removeItem('hirify_user')
   localStorage.removeItem('hirify_access_token')
   localStorage.removeItem('hirify_refresh_token')
-
   localStorage.removeItem('hirify_token')
   localStorage.removeItem('jobspace_user')
   localStorage.removeItem('jobspace_token')
@@ -53,34 +49,25 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const restoreSession = async () => {
-      const accessToken = localStorage.getItem(
-        'hirify_access_token'
-      )
-
+      const accessToken = localStorage.getItem('hirify_access_token')
       if (!accessToken) {
         clearAuthStorage()
         setIsAuthLoading(false)
         return
       }
-
       try {
         const response = await getMeApi()
         const currentUser = normalizeUser(response.data)
-
         setUser(currentUser)
-
-        localStorage.setItem(
-          'hirify_user',
-          JSON.stringify(currentUser)
-        )
-      } catch {
+        localStorage.setItem('hirify_user', JSON.stringify(currentUser))
+      } catch (err) {
+        // Xóa phiên lặng lẽ không bắn Uncaught Exception
         clearAuthStorage()
         setUser(null)
       } finally {
         setIsAuthLoading(false)
       }
     }
-
     restoreSession()
   }, [])
 
@@ -90,46 +77,22 @@ export function AuthProvider({ children }) {
         email,
         password,
       })
-
-      const { accessToken, refreshToken } =
-        response.data
-
+      const { accessToken, refreshToken } = response.data || {}
       if (!accessToken) {
-        throw new Error(
-          'Backend không trả về access token'
-        )
+        throw new Error('Backend không trả về access token')
       }
-
-      localStorage.setItem(
-        'hirify_access_token',
-        accessToken
-      )
-
+      localStorage.setItem('hirify_access_token', accessToken)
       if (refreshToken) {
-        localStorage.setItem(
-          'hirify_refresh_token',
-          refreshToken
-        )
+        localStorage.setItem('hirify_refresh_token', refreshToken)
       }
-
       const meResponse = await getMeApi()
-
-      const currentUser = normalizeUser(
-        meResponse.data
-      )
-
+      const currentUser = normalizeUser(meResponse.data)
       setUser(currentUser)
-
-      localStorage.setItem(
-        'hirify_user',
-        JSON.stringify(currentUser)
-      )
-
+      localStorage.setItem('hirify_user', JSON.stringify(currentUser))
       return currentUser
     } catch (error) {
       clearAuthStorage()
       setUser(null)
-
       throw error
     }
   }
@@ -138,7 +101,7 @@ export function AuthProvider({ children }) {
     try {
       await logoutApi()
     } catch {
-      // Vẫn logout frontend nếu backend lỗi
+      // Bỏ qua lỗi logout phía backend
     } finally {
       clearAuthStorage()
       setUser(null)
@@ -165,12 +128,8 @@ export function AuthProvider({ children }) {
 
 export function useAuth() {
   const ctx = useContext(AuthContext)
-
   if (!ctx) {
-    throw new Error(
-      'useAuth must be used inside AuthProvider'
-    )
+    throw new Error('useAuth must be used inside AuthProvider')
   }
-
   return ctx
 }

@@ -3,14 +3,19 @@ package com.example.jobportal.controller;
 import com.example.jobportal.dto.request.SkillRequest;
 import com.example.jobportal.dto.response.AdminDashboardResponse;
 import com.example.jobportal.dto.response.ApiResponse;
+import com.example.jobportal.dto.response.CompanyPublicResponse;
+import com.example.jobportal.dto.response.JobResponse;
 import com.example.jobportal.dto.response.SkillResponse;
 import com.example.jobportal.dto.response.UserAdminResponse;
 import com.example.jobportal.service.AdminService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/admin")
@@ -19,40 +24,47 @@ public class AdminController {
 
     private final AdminService adminService;
 
-    // 1. Dashboard Thống kê
-    @GetMapping("/dashboard")
-    public ResponseEntity<ApiResponse<AdminDashboardResponse>> getDashboardStats() {
-        AdminDashboardResponse stats = adminService.getDashboardStats();
-        return ResponseEntity.ok(ApiResponse.success(stats));
-    }
-
-    // 2. Quản lý Người dùng
-    @GetMapping("/users")
-    public ResponseEntity<ApiResponse<Page<UserAdminResponse>>> getAllUsers(
+    @GetMapping("/jobs")
+    public ResponseEntity<ApiResponse<Page<JobResponse>>> getJobs(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        Page<UserAdminResponse> users = adminService.getAllUsers(page, size);
-        return ResponseEntity.ok(ApiResponse.success(users));
+            @RequestParam(defaultValue = "50") int size) {
+        return ResponseEntity.ok(ApiResponse.success(adminService.getJobs(page, size)));
     }
 
-    @PatchMapping("/users/{id}/toggle-status")
-    public ResponseEntity<ApiResponse<UserAdminResponse>> toggleUserActiveStatus(@PathVariable Long id) {
-        UserAdminResponse user = adminService.toggleUserActiveStatus(id);
-        String message = user.getIsActive() ? "Mở khóa tài khoản thành công" : "Khóa tài khoản thành công";
-        return ResponseEntity.ok(ApiResponse.success(message, user));
+    @GetMapping("/companies")
+    public ResponseEntity<ApiResponse<Page<CompanyPublicResponse>>> getAllCompanies(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return ResponseEntity.ok(ApiResponse.success(adminService.getAllCompanies(page, size)));
     }
 
-    // 3. Quản lý Danh mục Ngành nghề / Kỹ năng (Skills)
+    @GetMapping("/users")
+    public ResponseEntity<ApiResponse<Page<UserAdminResponse>>> getUsers(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return ResponseEntity.ok(ApiResponse.success(adminService.getAllUsers(page, size)));
+    }
+
+    @PatchMapping("/users/{userId}/toggle-status")
+    public ResponseEntity<ApiResponse<UserAdminResponse>> toggleUserStatus(@PathVariable Long userId) {
+        return ResponseEntity.ok(ApiResponse.success("Đã thay đổi trạng thái tài khoản thành công", adminService.toggleUserActiveStatus(userId)));
+    }
+
+    @GetMapping("/skills")
+    public ResponseEntity<ApiResponse<List<SkillResponse>>> getAllSkills() {
+        List<SkillResponse> skills = adminService.getAllSkills();
+        return ResponseEntity.ok(ApiResponse.success(skills));
+    }
+
     @PostMapping("/skills")
     public ResponseEntity<ApiResponse<SkillResponse>> createSkill(@Valid @RequestBody SkillRequest request) {
         SkillResponse skill = adminService.createSkill(request);
-        return ResponseEntity.ok(ApiResponse.success("Thêm kỹ năng mới thành công", skill));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Tạo kỹ năng mới thành công", skill));
     }
 
     @PutMapping("/skills/{id}")
-    public ResponseEntity<ApiResponse<SkillResponse>> updateSkill(
-            @PathVariable Long id,
-            @Valid @RequestBody SkillRequest request) {
+    public ResponseEntity<ApiResponse<SkillResponse>> updateSkill(@PathVariable Long id, @Valid @RequestBody SkillRequest request) {
         SkillResponse skill = adminService.updateSkill(id, request);
         return ResponseEntity.ok(ApiResponse.success("Cập nhật kỹ năng thành công", skill));
     }
@@ -61,5 +73,10 @@ public class AdminController {
     public ResponseEntity<ApiResponse<Void>> deleteSkill(@PathVariable Long id) {
         adminService.deleteSkill(id);
         return ResponseEntity.ok(ApiResponse.success("Xóa kỹ năng thành công", null));
+    }
+
+    @GetMapping("/dashboard/stats")
+    public ResponseEntity<ApiResponse<AdminDashboardResponse>> getDashboardStats() {
+        return ResponseEntity.ok(ApiResponse.success(adminService.getDashboardStats()));
     }
 }

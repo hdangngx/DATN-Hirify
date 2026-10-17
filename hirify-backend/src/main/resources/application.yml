@@ -9,6 +9,10 @@ spring:
     password: ${POSTGRES_PASSWORD:root} # Bạn và đồng đội chỉ cần đổi chữ 'root' thành mật khẩu postgres trên máy mình
     driver-class-name: org.postgresql.Driver
 
+  jackson:
+    serialization:
+      fail-on-empty-beans: false
+
   servlet:
     multipart:
       max-file-size: 5MB

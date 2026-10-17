@@ -1,7 +1,77 @@
-import { CheckCircle2, Search, ShieldCheck, XCircle } from 'lucide-react'
+import { Building2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
-import { companies } from '../../data/mockData'
+import adminApi from '../../services/adminApi'
 
 export default function AdminCompanies() {
-  return <div><PageHeader eyebrow="Dữ liệu doanh nghiệp" title="Quản lý công ty" description="Xác minh doanh nghiệp và kiểm soát thông tin công ty trên nền tảng." /><div className="card p-4"><div className="relative"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input className="input pl-10" placeholder="Tìm công ty..." /></div></div><div className="mt-5 grid gap-5 md:grid-cols-2">{companies.map((company, i) => <article key={company.id} className="card p-5"><div className="flex items-start gap-4"><div className="grid h-14 w-14 place-items-center rounded-xl bg-slate-100 text-xl font-semibold text-jade-700">{company.logo}</div><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><h2 className="text-lg font-semibold">{company.name}</h2>{company.verified && <ShieldCheck size={16} className="text-emerald-600" />}</div><p className="mt-1 text-base text-slate-500">{company.industry}</p><p className="mt-2 text-sm text-slate-400">{company.location} • {company.employees} nhân sự</p></div></div><div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4"><span className={`rounded-full px-2.5 py-1 text-sm font-bold ${i === 3 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{i === 3 ? 'Chờ xác minh' : 'Đã xác minh'}</span><div className="flex gap-2"><button className="btn-secondary px-3 py-2"><CheckCircle2 size={15} /></button><button className="btn-secondary px-3 py-2 text-rose-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"><XCircle size={15} /></button></div></div></article>)}</div></div>
+  const [companies, setCompanies] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetchCompanies()
+  }, [])
+
+  async function fetchCompanies() {
+    try {
+      setLoading(true)
+      const res = await adminApi.getCompanies(0, 50)
+      setCompanies(res?.content || (Array.isArray(res) ? res : []))
+    } catch {
+      setCompanies([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Quản trị hệ thống"
+        title="Quản lý Doanh nghiệp"
+        description="Danh sách các công ty/doanh nghiệp đã tạo tài khoản trên hệ thống."
+      />
+
+      <div className="card overflow-hidden">
+        {loading ? (
+          <div className="p-8 text-center text-slate-500">Đang tải danh sách công ty...</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50 border-b text-slate-700 font-semibold">
+                <tr>
+                  <th className="p-4">ID</th>
+                  <th className="p-4">Tên công ty</th>
+                  <th className="p-4">Website</th>
+                  <th className="p-4">Địa điểm</th>
+                  <th className="p-4">Quy mô</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y text-slate-600">
+                {companies.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="p-6 text-center text-slate-500">
+                      Chưa có doanh nghiệp nào đăng ký trong cơ sở dữ liệu.
+                    </td>
+                  </tr>
+                ) : (
+                  companies.map((c) => (
+                    <tr key={c.id} className="hover:bg-slate-50">
+                      <td className="p-4 font-medium">{c.id}</td>
+                      <td className="p-4 font-semibold text-ink flex items-center gap-2">
+                        <Building2 size={16} className="text-slate-400" />
+                        {c.name}
+                      </td>
+                      <td className="p-4">{c.website || '—'}</td>
+                      <td className="p-4">{c.address || '—'}</td>
+                      <td className="p-4">{c.companySize || '—'}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  )
 }

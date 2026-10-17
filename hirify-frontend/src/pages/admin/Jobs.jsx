@@ -1,8 +1,128 @@
-import { Eye, Search, ShieldCheck, Trash2 } from 'lucide-react'
-import { Link } from 'react-router'
+import { CheckCircle2, XCircle } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
-import { jobs } from '../../data/mockData'
+import adminApi from '../../services/adminApi'
 
 export default function AdminJobs() {
-  return <div><PageHeader eyebrow="Kiểm duyệt nội dung" title="Tin tuyển dụng" description="Theo dõi, duyệt và xử lý các tin tuyển dụng không phù hợp quy định." /><div className="card p-4"><div className="grid gap-3 md:grid-cols-[1fr_220px]"><div className="relative"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input className="input pl-10" placeholder="Tên vị trí, công ty..." /></div><select className="input"><option>Tất cả trạng thái</option><option>Đang hoạt động</option><option>Chờ duyệt</option><option>Đã ẩn</option></select></div></div><div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-base"><thead className="bg-slate-50 text-base font-semibold text-slate-500"><tr><th className="px-5 py-3">Tin tuyển dụng</th><th className="px-5 py-3">Công ty</th><th className="px-5 py-3">Trạng thái</th><th className="px-5 py-3">Hạn nộp</th><th className="px-5 py-3">Thao tác</th></tr></thead><tbody>{jobs.map((job, i) => <tr key={job.id} className="border-t border-slate-100"><td className="px-5 py-4"><p className="font-bold">{job.title}</p><p className="mt-1 text-sm text-slate-400">{job.category}</p></td><td className="px-5 py-4 text-slate-600">{job.company}</td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-sm font-bold ${i === 4 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{i === 4 ? 'Chờ duyệt' : 'Đang hoạt động'}</span></td><td className="px-5 py-4 text-slate-500">{job.deadline}</td><td className="px-5 py-4"><div className="flex gap-1"><Link viewTransition to={`/jobs/${job.id}`} className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-jade-100 hover:text-jade-800"><Eye size={16} /></Link><button className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-emerald-50 hover:text-emerald-600"><ShieldCheck size={16} /></button><button className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 size={16} /></button></div></td></tr>)}</tbody></table></div></div></div>
+  const [jobs, setJobs] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [message, setMessage] = useState({ type: '', text: '' })
+
+  useEffect(() => {
+    fetchJobs()
+  }, [])
+
+  async function fetchJobs() {
+    try {
+      setLoading(true)
+      const data = await adminApi.getJobs(0, 50)
+      setJobs(data?.content || [])
+    } catch (err) {
+      setMessage({
+        type: 'error',
+        text: err?.response?.data?.message || 'Không thể tải danh sách tin tuyển dụng.',
+      })
+    } finally {      setLoading(false)
+    }
+  }
+
+  const handleApprove = async (id) => {
+    try {
+      await adminApi.approveJob(id)
+      setMessage({ type: 'success', text: 'Đã phê duyệt tin tuyển dụng thành công.' })
+      fetchJobs()
+    } catch (err) {      setMessage({ type: 'error', text: 'Không thể phê duyệt tin này.' })
+    }
+  }
+
+  const handleReject = async (id) => {
+    const reason = prompt('Nhập lý do từ chối tin tuyển dụng này:')
+    if (!reason) return
+    try {
+      await adminApi.rejectJob(id, reason)
+      setMessage({ type: 'success', text: 'Đã từ chối bài đăng tuyển dụng.' })
+      fetchJobs()
+    } catch (err) {      setMessage({ type: 'error', text: 'Không thể từ chối tin này.' })
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Quản trị hệ thống"
+        title="Kiểm duyệt Tin tuyển dụng"
+        description="Thẩm định bài đăng tuyển dụng từ các doanh nghiệp trước khi hiển thị công khai."
+      />
+
+      {message.text && (
+        <div
+          className={`rounded-xl border p-4 text-base font-medium ${
+            message.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-rose-200 bg-rose-50 text-rose-800'
+          }`}
+        >
+          {message.text}
+        </div>
+      )}
+
+      <div className="card overflow-hidden">
+        {loading ? (
+          <div className="p-8 text-center text-slate-500">Đang tải danh sách bài đăng từ Database...</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50 border-b text-slate-700 font-semibold">
+                <tr>
+                  <th className="p-4">ID</th>
+                  <th className="p-4">Tiêu đề bài đăng</th>
+                  <th className="p-4">Doanh nghiệp</th>
+                  <th className="p-4">Địa điểm</th>
+                  <th className="p-4">Trạng thái</th>
+                  <th className="p-4 text-right">Hành động</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y text-slate-600">
+                {jobs.length === 0 ? (
+                  <tr>
+                    <td colSpan="6" className="p-6 text-center text-slate-500">
+                      Chưa có tin tuyển dụng nào trong cơ sở dữ liệu.
+                    </td>
+                  </tr>
+                ) : (
+                  jobs.map((job) => (
+                    <tr key={job.id} className="hover:bg-slate-50">
+                      <td className="p-4 font-medium">{job.id}</td>
+                      <td className="p-4 font-semibold text-ink">{job.title}</td>
+                      <td className="p-4">{job.company?.name || '—'}</td>
+                      <td className="p-4">{job.location || '—'}</td>
+                      <td className="p-4">
+                        <span className="rounded-md bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700 border border-amber-200">
+                          {job.status}
+                        </span>
+                      </td>
+                      <td className="p-4 text-right space-x-2">
+                        <button
+                          onClick={() => handleApprove(job.id)}
+                          className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                        >
+                          <CheckCircle2 size={14} /> Duyệt
+                        </button>
+                        <button
+                          onClick={() => handleReject(job.id)}
+                          className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                        >
+                          <XCircle size={14} /> Từ chối
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  )
 }

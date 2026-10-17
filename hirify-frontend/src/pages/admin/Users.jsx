@@ -1,7 +1,134 @@
-import { LockKeyhole, Search, UserCheck, UserRoundCog } from 'lucide-react'
+import { Shield, UserCheck, UserX } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
-import { adminUsers } from '../../data/mockData'
+import adminApi from '../../services/adminApi'
 
 export default function AdminUsers() {
-  return <div><PageHeader eyebrow="Quản lý tài khoản" title="Người dùng" description="Tra cứu, theo dõi trạng thái và quản lý quyền truy cập của tài khoản trên hệ thống." /><div className="card p-4"><div className="grid gap-3 md:grid-cols-[1fr_200px_200px]"><div className="relative"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input className="input pl-10" placeholder="Tên, email người dùng..." /></div><select className="input"><option>Tất cả vai trò</option><option>Ứng viên</option><option>Nhà tuyển dụng</option></select><select className="input"><option>Tất cả trạng thái</option><option>Hoạt động</option><option>Chờ xác minh</option><option>Đã khóa</option></select></div></div><div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-base"><thead className="bg-slate-50 text-base font-semibold text-slate-500"><tr><th className="px-5 py-3">Người dùng</th><th className="px-5 py-3">Vai trò</th><th className="px-5 py-3">Trạng thái</th><th className="px-5 py-3">Ngày tham gia</th><th className="px-5 py-3">Thao tác</th></tr></thead><tbody>{adminUsers.map((user) => <tr key={user.id} className="border-t border-slate-100"><td className="px-5 py-4"><p className="font-bold">{user.name}</p><p className="mt-1 text-sm text-slate-400">{user.email}</p></td><td className="px-5 py-4"><span className="rounded-full bg-jade-50 px-2.5 py-1 text-sm font-bold text-jade-800">{user.role}</span></td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-sm font-bold ${user.status === 'Hoạt động' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{user.status}</span></td><td className="px-5 py-4 text-slate-500">{user.joined}</td><td className="px-5 py-4"><div className="flex gap-1"><button className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-jade-100 hover:text-jade-800" title="Chi tiết"><UserRoundCog size={16} /></button><button className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-emerald-50 hover:text-emerald-600" title="Xác minh"><UserCheck size={16} /></button><button className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Khóa"><LockKeyhole size={16} /></button></div></td></tr>)}</tbody></table></div></div></div>
+  const [users, setUsers] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [message, setMessage] = useState({ type: '', text: '' })
+
+  useEffect(() => {
+    fetchUsers()
+  }, [])
+
+  async function fetchUsers() {
+    try {
+      setLoading(true)
+      const data = await adminApi.getUsers(0, 50)
+      setUsers(data?.content || [])
+    } catch (err) {
+      setMessage({
+        type: 'error',
+        text: err?.response?.data?.message || 'Không thể lấy danh sách người dùng từ Server.',
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleToggleStatus = async (userId) => {
+    try {
+      setMessage({ type: '', text: '' })
+      await adminApi.toggleUserStatus(userId)
+      setMessage({ type: 'success', text: 'Thao tác thay đổi trạng thái tài khoản thành công.' })
+      fetchUsers()
+    } catch (err) {
+      setMessage({
+        type: 'error',
+        text: err?.response?.data?.message || 'Không thể thay đổi trạng thái tài khoản.',
+      })
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Quản trị hệ thống"
+        title="Quản lý Người dùng"
+        description="Danh sách tài khoản Ứng viên, Nhà tuyển dụng và Quản trị viên lấy trực tiếp từ CSDL."
+      />
+
+      {message.text && (
+        <div
+          className={`rounded-xl border p-4 text-base font-medium ${
+            message.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-rose-200 bg-rose-50 text-rose-800'
+          }`}
+        >
+          {message.text}
+        </div>
+      )}
+
+      <div className="card overflow-hidden">
+        {loading ? (
+          <div className="p-8 text-center text-slate-500">Đang tải danh sách người dùng từ CSDL...</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50 border-b text-slate-700 font-semibold">
+                <tr>
+                  <th className="p-4">ID</th>
+                  <th className="p-4">Họ và tên</th>
+                  <th className="p-4">Email</th>
+                  <th className="p-4">Số điện thoại</th>
+                  <th className="p-4">Vai trò (Role)</th>
+                  <th className="p-4">Trạng thái</th>
+                  <th className="p-4 text-right">Hành động</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y text-slate-600">
+                {users.length === 0 ? (
+                  <tr>
+                    <td colSpan="7" className="p-6 text-center text-slate-500">
+                      Chưa có người dùng nào trong cơ sở dữ liệu.
+                    </td>
+                  </tr>
+                ) : (
+                  users.map((u) => (
+                    <tr key={u.id} className="hover:bg-slate-50">
+                      <td className="p-4 font-medium">{u.id}</td>
+                      <td className="p-4 font-semibold text-ink">{u.fullName || 'Chưa cập nhật'}</td>
+                      <td className="p-4">{u.email}</td>
+                      <td className="p-4">{u.phoneNumber || '—'}</td>
+                      <td className="p-4">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                          <Shield size={12} /> {u.role}
+                        </span>
+                      </td>
+                      <td className="p-4">
+                        {u.isActive ? (
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-md">
+                            Hoạt động
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-50 px-2 py-1 rounded-md">
+                            Bị khóa
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-4 text-right">
+                        <button
+                          onClick={() => handleToggleStatus(u.id)}
+                          className={`inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border transition ${
+                            u.isActive
+                              ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                              : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                          }`}
+                        >
+                          {u.isActive ? <UserX size={14} /> : <UserCheck size={14} />}
+                          {u.isActive ? 'Khóa' : 'Kích hoạt'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  )
 }
