@@ -30,15 +30,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             @NonNull FilterChain filterChain) throws ServletException, IOException {
         try {
             String jwt = getJwtFromRequest(request);
-
             if (StringUtils.hasText(jwt) && tokenProvider.validateToken(jwt)) {
+                String subject = tokenProvider.getEmailFromToken(jwt);
                 UserDetails userDetails;
-                try {
-                    Long userId = tokenProvider.getUserIdFromJWT(jwt);
-                    userDetails = customUserDetailsService.loadUserById(userId);
-                } catch (NumberFormatException e) {
-                    String email = tokenProvider.getEmailFromToken(jwt);
-                    userDetails = customUserDetailsService.loadUserByUsername(email);
+
+                if (subject != null && subject.contains("@")) {
+                    userDetails = customUserDetailsService.loadUserByUsername(subject);
+                } else {
+                    try {
+                        Long userId = Long.parseLong(subject);
+                        userDetails = customUserDetailsService.loadUserById(userId);
+                    } catch (NumberFormatException e) {
+                        userDetails = customUserDetailsService.loadUserByUsername(subject);
+                    }
                 }
 
                 if (userDetails != null) {
@@ -55,7 +59,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         } catch (Exception ex) {
             logger.error("Không thể thiết lập xác thực người dùng trong Security Context", ex);
         }
-
         filterChain.doFilter(request, response);
     }
 

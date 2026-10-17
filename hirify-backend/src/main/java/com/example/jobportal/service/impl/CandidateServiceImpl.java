@@ -73,6 +73,7 @@ public class CandidateServiceImpl implements CandidateService {
         if (request.getFullName() != null && !request.getFullName().trim().isEmpty()) {
             user.setFullName(request.getFullName().trim());
         }
+
         user.setPhoneNumber(
                 request.getPhoneNumber() == null || request.getPhoneNumber().trim().isEmpty()
                         ? null
