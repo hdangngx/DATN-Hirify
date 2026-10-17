@@ -10,6 +10,7 @@ import com.example.jobportal.entity.CandidateInfo;
 import com.example.jobportal.entity.Resume;
 import com.example.jobportal.entity.Skill;
 import com.example.jobportal.entity.User;
+import com.example.jobportal.exception.BadRequestException;
 import com.example.jobportal.exception.ResourceNotFoundException;
 import com.example.jobportal.exception.UnauthorizedException;
 import com.example.jobportal.repository.CandidateProfileRepository;
@@ -69,20 +70,16 @@ public class CandidateServiceImpl implements CandidateService {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
 
-        // 1. Cập nhật thông tin tài khoản
         if (request.getFullName() != null && !request.getFullName().trim().isEmpty()) {
             user.setFullName(request.getFullName().trim());
         }
-
         user.setPhoneNumber(
                 request.getPhoneNumber() == null || request.getPhoneNumber().trim().isEmpty()
                         ? null
                         : request.getPhoneNumber().trim()
         );
-
         userRepository.save(user);
 
-        // 2. Cập nhật các thông tin cơ bản của Profile
         profile.setHeadline(request.getHeadline());
         profile.setSummary(request.getSummary());
         profile.setExperienceYears(request.getExperienceYears());
@@ -90,7 +87,6 @@ public class CandidateServiceImpl implements CandidateService {
         profile.setPortfolioUrl(request.getPortfolioUrl());
         profile.setLocation(request.getLocation());
 
-        // 3. Cập nhật danh sách Kỹ năng (Skills)
         if (request.getSkillIds() != null && !request.getSkillIds().isEmpty()) {
             List<Skill> existingSkills = skillRepository.findAllById(request.getSkillIds());
             profile.setSkills(new HashSet<>(existingSkills));
@@ -119,7 +115,7 @@ public class CandidateServiceImpl implements CandidateService {
         Resume resume = Resume.builder()
                 .title(request.getTitle())
                 .fileUrl(request.getFileUrl())
-                .isDefault(request.getIsDefault() != null ? request.getIsDefault() : false)
+                .isDefault(Boolean.TRUE.equals(request.getIsDefault()))
                 .candidateInfo(profile)
                 .build();
 
@@ -139,11 +135,8 @@ public class CandidateServiceImpl implements CandidateService {
         CandidateInfo profile = getOrCreateCandidateProfile(user);
 
         String cleanTitle = title == null ? "" : title.trim();
-
         if (cleanTitle.isEmpty()) {
-            throw new com.example.jobportal.exception.BadRequestException(
-                    "Tiêu đề CV không được để trống"
-            );
+            throw new BadRequestException("Tiêu đề CV không được để trống");
         }
 
         String storedFileName = resumeStorageService.store(file);
@@ -169,9 +162,7 @@ public class CandidateServiceImpl implements CandidateService {
                     .candidateInfo(profile)
                     .build();
 
-            return mapToResumeResponse(
-                    resumeRepository.save(resume)
-            );
+            return mapToResumeResponse(resumeRepository.save(resume));
         } catch (RuntimeException exception) {
             resumeStorageService.delete(storedFileName);
             throw exception;
@@ -179,7 +170,7 @@ public class CandidateServiceImpl implements CandidateService {
     }
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public List<ResumeResponse> getMyResumes(String userEmail) {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
@@ -194,11 +185,14 @@ public class CandidateServiceImpl implements CandidateService {
     public ResumeResponse updateResume(String userEmail, Long resumeId, ResumeRequest request) {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
+
         Resume resume = resumeRepository.findById(resumeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Resume", "id", resumeId));
+
         if (!resume.getCandidateInfo().getId().equals(profile.getId())) {
             throw new UnauthorizedException("Bạn không có quyền sửa CV này!");
         }
+
         resume.setTitle(request.getTitle());
         resume.setFileUrl(request.getFileUrl());
 
@@ -208,6 +202,7 @@ public class CandidateServiceImpl implements CandidateService {
         } else if (request.getIsDefault() != null) {
             resume.setIsDefault(false);
         }
+
         Resume updatedResume = resumeRepository.save(resume);
         return mapToResumeResponse(updatedResume);
     }
@@ -217,13 +212,15 @@ public class CandidateServiceImpl implements CandidateService {
     public void deleteResume(String userEmail, Long resumeId) {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
+
         Resume resume = resumeRepository.findById(resumeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Resume", "id", resumeId));
+
         if (!resume.getCandidateInfo().getId().equals(profile.getId())) {
             throw new UnauthorizedException("Bạn không có quyền xóa CV này!");
         }
-        String storedFileName = resume.getStoredFileName();
 
+        String storedFileName = resume.getStoredFileName();
         resumeRepository.delete(resume);
 
         if (storedFileName != null) {
@@ -233,25 +230,12 @@ public class CandidateServiceImpl implements CandidateService {
 
     @Override
     @Transactional(readOnly = true)
-    public ResumeFileResponse getResumeFile(
-            String storedFileName
-    ) {
-        Resume resume = resumeRepository
-                .findByStoredFileName(storedFileName)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "CV",
-                                "file",
-                                storedFileName
-                        )
-                );
+    public ResumeFileResponse getResumeFile(String storedFileName) {
+        Resume resume = resumeRepository.findByStoredFileName(storedFileName)
+                .orElseThrow(() -> new ResourceNotFoundException("CV", "file", storedFileName));
 
         return ResumeFileResponse.builder()
-                .resource(
-                        resumeStorageService.load(
-                                storedFileName
-                        )
-                )
+                .resource(resumeStorageService.load(storedFileName))
                 .fileName(
                         resume.getOriginalFileName() != null
                                 ? resume.getOriginalFileName()
@@ -278,43 +262,37 @@ public class CandidateServiceImpl implements CandidateService {
     }
 
     private CandidateProfileResponse mapToProfileResponse(CandidateInfo profile, User user) {
-    Set<SkillResponse> skillResponses = (profile.getSkills() != null && !profile.getSkills().isEmpty())
-            ? profile.getSkills().stream()
-            .map(s -> SkillResponse.builder()
-                    .id(s.getId())
-                    .name(s.getName())
-                    .category(s.getCategory())
-                    .build())
-            .collect(Collectors.toSet())
-            : new HashSet<>();
+        Set<SkillResponse> skillResponses = (profile.getSkills() != null && !profile.getSkills().isEmpty())
+                ? profile.getSkills().stream()
+                .map(s -> SkillResponse.builder()
+                        .id(s.getId())
+                        .name(s.getName())
+                        .category(s.getCategory())
+                        .build())
+                .collect(Collectors.toSet())
+                : new HashSet<>();
 
-    return CandidateProfileResponse.builder()
-            .id(profile.getId())
-            .userId(user.getId())
-            .fullName(user.getFullName())
-            .email(user.getEmail())
-            .phoneNumber(user.getPhoneNumber())
-            .location(profile.getLocation()) // 👈 BỔ SUNG DÒNG NÀY ĐỂ MAP ĐỊA CHỈ
-            .headline(profile.getHeadline())
-            .summary(profile.getSummary())
-            .experienceYears(profile.getExperienceYears())
-            .resumeUrl(profile.getResumeUrl())
-            .portfolioUrl(profile.getPortfolioUrl())
-            .skills(skillResponses)
-            .build();
-}
+        return CandidateProfileResponse.builder()
+                .id(profile.getId())
+                .userId(user.getId())
+                .fullName(user.getFullName())
+                .email(user.getEmail())
+                .phoneNumber(user.getPhoneNumber())
+                .location(profile.getLocation())
+                .headline(profile.getHeadline())
+                .summary(profile.getSummary())
+                .experienceYears(profile.getExperienceYears())
+                .resumeUrl(profile.getResumeUrl())
+                .portfolioUrl(profile.getPortfolioUrl())
+                .skills(skillResponses)
+                .build();
+    }
 
     private void clearDefaultResumes(Long candidateInfoId) {
-        List<Resume> defaults =
-                resumeRepository
-                        .findByCandidateInfoIdAndIsDefaultTrue(
-                                candidateInfoId
-                        );
-
+        List<Resume> defaults = resumeRepository.findByCandidateInfoIdAndIsDefaultTrue(candidateInfoId);
         for (Resume item : defaults) {
             item.setIsDefault(false);
         }
-
         if (!defaults.isEmpty()) {
             resumeRepository.saveAll(defaults);
         }

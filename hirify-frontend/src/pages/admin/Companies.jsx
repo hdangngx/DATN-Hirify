@@ -1,7 +1,7 @@
 import { Building2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
-import adminAxios from '../../services/adminApi'
+import adminApi from '../../services/adminApi'
 
 export default function AdminCompanies() {
   const [companies, setCompanies] = useState([])
@@ -14,9 +14,8 @@ export default function AdminCompanies() {
   async function fetchCompanies() {
     try {
       setLoading(true)
-      // Gọi API lấy danh sách doanh nghiệp thực tế từ DB
-      const res = await adminAxios.getCompanies ? adminAxios.getCompanies() : []
-      setCompanies(Array.isArray(res) ? res : res?.content || [])
+      const res = await adminApi.getCompanies(0, 50)
+      setCompanies(res?.content || (Array.isArray(res) ? res : []))
     } catch {
       setCompanies([])
     } finally {
@@ -63,7 +62,7 @@ export default function AdminCompanies() {
                         {c.name}
                       </td>
                       <td className="p-4">{c.website || '—'}</td>
-                      <td className="p-4">{c.location || '—'}</td>
+                      <td className="p-4">{c.address || '—'}</td>
                       <td className="p-4">{c.companySize || '—'}</td>
                     </tr>
                   ))

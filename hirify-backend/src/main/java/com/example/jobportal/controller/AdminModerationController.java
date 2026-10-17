@@ -15,24 +15,26 @@ public class AdminModerationController {
 
     private final AdminService adminService;
 
-    // Duyệt / Từ chối bài đăng tuyển dụng (Sức khỏe, Ngành nghề đặc biệt...)
+    // Lấy danh sách tin tuyển dụng cần kiểm duyệt
+    @GetMapping("/jobs")
+    public ResponseEntity<ApiResponse<Page<JobResponse>>> getModerationJobs(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        Page<JobResponse> jobs = adminService.getJobs(page, size);
+        return ResponseEntity.ok(ApiResponse.success(jobs));
+    }
+
+    // Duyệt bài đăng
     @PatchMapping("/jobs/{jobId}/approve")
     public ResponseEntity<ApiResponse<JobResponse>> approveJob(@PathVariable Long jobId) {
         JobResponse job = adminService.approveJob(jobId);
         return ResponseEntity.ok(ApiResponse.success("Đã duyệt bài đăng tuyển dụng", job));
     }
 
+    // Từ chối bài đăng
     @PatchMapping("/jobs/{jobId}/reject")
     public ResponseEntity<ApiResponse<JobResponse>> rejectJob(@PathVariable Long jobId, @RequestParam String reason) {
         JobResponse job = adminService.rejectJob(jobId, reason);
         return ResponseEntity.ok(ApiResponse.success("Đã từ chối bài đăng", job));
-    }
-
-    // Kiểm soát & Khóa các CV giả mạo / chứa mã độc tự động
-    @GetMapping("/cv-security-alerts")
-    public ResponseEntity<ApiResponse<Page<Object>>> getCvSecurityAlerts(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        return ResponseEntity.ok(ApiResponse.success(adminService.getSecurityAlerts(page, size)));
     }
 }

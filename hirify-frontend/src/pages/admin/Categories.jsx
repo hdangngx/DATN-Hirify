@@ -1,4 +1,4 @@
-import { Plus, Trash2, Edit3 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
 import adminApi from '../../services/adminApi'
@@ -16,13 +16,12 @@ export default function AdminCategories() {
   async function fetchSkills() {
     try {
       setLoading(true)
-      setMessage({ type: '', text: '' })
       const data = await adminApi.getSkills()
       setSkills(Array.isArray(data) ? data : [])
     } catch (err) {
       setMessage({
         type: 'error',
-        text: err?.response?.data?.message || 'Không thể tải danh sách kỹ năng / danh mục.',
+        text: err?.response?.data?.message || 'Không thể tải danh sách kỹ năng / danh mục từ hệ thống.',
       })
     } finally {
       setLoading(false)
@@ -32,11 +31,10 @@ export default function AdminCategories() {
   const handleCreateSkill = async (e) => {
     e.preventDefault()
     if (!newSkillName.trim()) return
-
     try {
       await adminApi.createSkill({ name: newSkillName.trim() })
       setNewSkillName('')
-      setMessage({ type: 'success', text: 'Thêm kỹ năng thành công.' })
+      setMessage({ type: 'success', text: 'Thêm kỹ năng mới thành công.' })
       fetchSkills()
     } catch (err) {
       setMessage({
@@ -113,7 +111,7 @@ export default function AdminCategories() {
                 {skills.length === 0 ? (
                   <tr>
                     <td colSpan="3" className="p-6 text-center text-slate-500">
-                      Chưa có kỹ năng nào trong hệ thống.
+                      Chưa có kỹ năng nào trong cơ sở dữ liệu.
                     </td>
                   </tr>
                 ) : (

@@ -7,7 +7,6 @@ export default function AdminChatLogs() {
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    // Nếu có API lấy chat log thực tế thì gọi tại đây. Mặc định khởi tạo rỗng để không hiện data giả.
     setLogs([])
   }, [])
 

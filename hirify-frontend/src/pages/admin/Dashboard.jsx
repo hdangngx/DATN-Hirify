@@ -37,7 +37,6 @@ export default function AdminDashboard() {
         title="Tổng quan hệ thống"
         description="Theo dõi người dùng, doanh nghiệp, tin tuyển dụng và hoạt động trên nền tảng từ CSDL."
       />
-
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           icon={UsersRound}

@@ -8,6 +8,7 @@ import com.example.jobportal.dto.response.SkillResponse;
 import com.example.jobportal.dto.response.UserAdminResponse;
 import com.example.jobportal.dto.response.UserResponse;
 import org.springframework.data.domain.Page;
+import java.util.List;
 
 public interface AdminService {
     AdminDashboardResponse getDashboardStats();
@@ -25,4 +26,5 @@ public interface AdminService {
     JobResponse approveJob(Long jobId);
     JobResponse rejectJob(Long jobId, String reason);
     Page<Object> getSecurityAlerts(int page, int size);
+    List<SkillResponse> getAllSkills();
 }

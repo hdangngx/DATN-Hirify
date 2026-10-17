@@ -33,13 +33,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             if (StringUtils.hasText(jwt) && tokenProvider.validateToken(jwt)) {
                 UserDetails userDetails;
-
                 try {
-                    // Ưu tiên lấy userId nếu token mã hóa id
                     Long userId = tokenProvider.getUserIdFromJWT(jwt);
                     userDetails = customUserDetailsService.loadUserById(userId);
                 } catch (NumberFormatException e) {
-                    // Nếu token mã hóa theo email
                     String email = tokenProvider.getEmailFromToken(jwt);
                     userDetails = customUserDetailsService.loadUserByUsername(email);
                 }
@@ -52,12 +49,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     userDetails.getAuthorities()
                             );
                     authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                 }
             }
         } catch (Exception ex) {
-            logger.error("Không thể xác thực người dùng trong Security Context", ex);
+            logger.error("Không thể thiết lập xác thực người dùng trong Security Context", ex);
         }
 
         filterChain.doFilter(request, response);

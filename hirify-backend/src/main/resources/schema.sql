@@ -164,6 +164,8 @@ CREATE TABLE jobs (
     description TEXT NOT NULL,
     requirements TEXT,
     location VARCHAR(100),
+    category VARCHAR(50),
+    job_type VARCHAR(30),
     min_salary NUMERIC(15, 2),
     max_salary NUMERIC(15, 2),
     status VARCHAR(20) NOT NULL DEFAULT 'DRAFT',
@@ -171,7 +173,6 @@ CREATE TABLE jobs (
     company_id BIGINT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
     CONSTRAINT fk_jobs_company
         FOREIGN KEY (company_id)
         REFERENCES companies(id)

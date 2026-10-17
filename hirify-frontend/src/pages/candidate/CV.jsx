@@ -1,4 +1,4 @@
-import { CheckCircle2, Download, FileText, Plus, Trash2, Upload, Star } from 'lucide-react'
+import { CheckCircle, FileText, Trash2, Upload } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
 import candidateApi from '../../services/candidateApi'
@@ -13,15 +13,19 @@ export default function CandidateCV() {
   const [message, setMessage] = useState({ type: '', text: '' })
 
   useEffect(() => {
-    loadResumes()
+    fetchResumes()
   }, [])
 
-  async function loadResumes() {      try {
+  async function fetchResumes() {
+    try {
       setLoading(true)
       const data = await candidateApi.getResumes()
       setResumes(Array.isArray(data) ? data : [])
     } catch (err) {
-      setMessage({ type: 'error', text: 'Không thể tải danh sách CV từ hệ thống.' })
+      setMessage({
+        type: 'error',
+        text: err?.response?.data?.message || 'Không thể tải danh sách CV.',
+      })
     } finally {
       setLoading(false)
     }
@@ -29,28 +33,29 @@ export default function CandidateCV() {
 
   const handleUpload = async (e) => {
     e.preventDefault()
-    if (!file) {
-      setMessage({ type: 'error', text: 'Vui lòng chọn tệp CV định dạng PDF.' })
-      return
-    }
-    if (!title.trim()) {
-      setMessage({ type: 'error', text: 'Vui lòng nhập tiêu đề gợi nhớ cho CV.' })
+    if (!title.trim() || !file) {
+      setMessage({ type: 'error', text: 'Vui lòng điền tiêu đề và chọn file PDF.' })
       return
     }
 
     try {
       setUploading(true)
       setMessage({ type: '', text: '' })
-      await candidateApi.uploadResume(title, file, isDefault)
-      setMessage({ type: 'success', text: 'Tải lên CV thành công!' })
+      const formData = new FormData()
+      formData.append('title', title.trim())
+      formData.append('isDefault', isDefault)
+      formData.append('file', file)
+
+      await candidateApi.uploadResume(formData)
+      setMessage({ type: 'success', text: 'Tải CV lên thành công!' })
       setTitle('')
       setFile(null)
       setIsDefault(false)
-      loadResumes()
+      fetchResumes()
     } catch (err) {
       setMessage({
         type: 'error',
-        text: err?.response?.data?.message || 'Có lỗi xảy ra khi tải CV lên server.',
+        text: err?.response?.data?.message || 'Không thể tải CV lên.',
       })
     } finally {
       setUploading(false)
@@ -58,22 +63,25 @@ export default function CandidateCV() {
   }
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Bạn có chắc chắn muốn xóa bản CV này?')) return
+    if (!window.confirm('Bạn có chắc chắn muốn xóa CV này?')) return
     try {
       await candidateApi.deleteResume(id)
       setMessage({ type: 'success', text: 'Đã xóa CV thành công.' })
-      loadResumes()
+      fetchResumes()
     } catch (err) {
-      setMessage({ type: 'error', text: 'Không thể xóa CV này.' })
+      setMessage({
+        type: 'error',
+        text: err?.response?.data?.message || 'Không thể xóa CV.',
+      })
     }
   }
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Quản lý hồ sơ"
-        title="CV của tôi"
-        description="Tải lên và quản lý danh sách CV PDF của bạn để sẵn sàng ứng tuyển các cơ hội việc làm."
+        eyebrow="Hồ sơ ứng viên"
+        title="Quản lý CV"
+        description="Tải lên và quản lý danh sách CV cá nhân để ứng tuyển công việc."
       />
 
       {message.text && (
@@ -88,110 +96,102 @@ export default function CandidateCV() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <section className="space-y-4">
-          <h2 className="text-xl font-bold text-ink">Danh sách CV đã tải lên</h2>
-          {loading ? (
-            <div className="card p-8 text-center text-slate-500">Đang tải danh sách CV...</div>
-          ) : resumes.length === 0 ? (
-            <div className="card p-8 text-center text-slate-500">
-              Bạn chưa có CV nào trên hệ thống. Hãy tải lên CV đầu tiên ở khung bên phải.
-            </div>
-          ) : (
-            resumes.map((cv) => (
-              <article key={cv.id} className="card card-hover p-5 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-4 min-w-0">
-                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-jade-50 text-jade-700">
-                    <FileText size={24} />
+      {/* Form Upload CV */}
+      <form onSubmit={handleUpload} className="card space-y-4 p-6">
+        <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
+          <Upload size={18} className="text-jade-700" /> Tải lên CV mới (Định dạng PDF)
+        </h3>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <label className="label">Tiêu đề CV *</label>
+            <input
+              type="text"
+              className="input"
+              placeholder="Ví dụ: CV Java Developer - 2026"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+            />
+          </div>
+          <div>
+            <label className="label">Tệp CV (PDF, tối đa 5MB) *</label>
+            <input
+              type="file"
+              accept="application/pdf"
+              onChange={(e) => setFile(e.target.files[0] || null)}
+              className="input py-3"
+              required
+            />
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            id="isDefault"
+            checked={isDefault}
+            onChange={(e) => setIsDefault(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-jade-700 focus:ring-jade-500"
+          />
+          <label htmlFor="isDefault" className="text-sm font-medium text-slate-700">
+            Đặt làm CV mặc định
+          </label>
+        </div>
+        <button type="submit" disabled={uploading} className="btn-primary">
+          {uploading ? 'Đang tải lên...' : 'Tải lên CV'}
+        </button>
+      </form>
+
+      {/* Danh sách CV */}
+      <div className="card p-6">
+        <h3 className="mb-4 text-lg font-bold text-ink">Danh sách CV của bạn</h3>
+        {loading ? (
+          <div className="py-6 text-center text-slate-500">Đang tải danh sách CV...</div>
+        ) : resumes.length === 0 ? (
+          <div className="py-6 text-center text-slate-500">
+            Bạn chưa tải lên CV nào. Hãy tải lên CV đầu tiên để bắt đầu ứng tuyển!
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {resumes.map((resume) => (
+              <div
+                key={resume.id}
+                className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-4"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-jade-100 text-jade-800">
+                    <FileText size={20} />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-lg font-bold truncate text-ink">{cv.title}</h3>
-                      {cv.isDefault && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
-                          <Star size={12} fill="currentColor" /> Mặc định
+                    <p className="flex items-center gap-1.5 truncate font-semibold text-ink">
+                      {resume.title}
+                      {resume.isDefault && (
+                        <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                          <CheckCircle size={12} className="mr-1" /> Mặc định
                         </span>
                       )}
-                    </div>
-                    <p className="text-sm text-slate-500 mt-0.5">
-                      {cv.originalFileName || 'Tệp PDF'} • {formatFileSize(cv.fileSize)}
                     </p>
+                    <a
+                      href={resume.fileUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block truncate text-xs text-jade-700 hover:underline"
+                    >
+                      {resume.originalFileName || 'Xem tệp PDF'}
+                    </a>
                   </div>
                 </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <a
-                    href={cv.fileUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn-secondary px-3 py-2 text-sm flex items-center gap-1.5"
-                  >
-                    <Download size={16} /> Xem / Tải
-                  </a>
-                  <button
-                    onClick={() => handleDelete(cv.id)}
-                    className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-700 hover:bg-rose-100"
-                    title="Xóa CV"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-              </article>
-            ))
-          )}
-        </section>
-
-        <aside className="card p-6 space-y-4 h-fit">
-          <div className="flex items-center gap-2 text-lg font-bold text-ink">
-            <Upload size={20} className="text-jade-700" />
-            <h2>Tải lên CV mới</h2>
+                <button
+                  onClick={() => handleDelete(resume.id)}
+                  className="rounded-lg p-2 text-rose-600 transition-colors hover:bg-rose-50"
+                  title="Xóa CV"
+                >
+                  <Trash2 size={18} />
+                </button>
+              </div>
+            ))}
           </div>
-          <form onSubmit={handleUpload} className="space-y-4">
-            <div>
-              <label className="label">Tiêu đề CV *</label>
-              <input
-                className="input"
-                placeholder="Ví dụ: CV Frontend ReactJS - 2026"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                required
-              />
-            </div>
-            <div>
-              <label className="label">Chọn file PDF (Max 5MB) *</label>
-              <input
-                type="file"
-                accept=".pdf"
-                className="input py-2.5"
-                onChange={(e) => setFile(e.target.files[0])}
-                required
-              />
-            </div>
-            <div className="flex items-center gap-2 pt-1">
-              <input
-                type="checkbox"
-                id="isDefault"
-                checked={isDefault}
-                onChange={(e) => setIsDefault(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-jade-700 focus:ring-jade-500"
-              />
-              <label htmlFor="isDefault" className="text-sm font-medium text-slate-700">
-                Đặt làm CV mặc định khi ứng tuyển
-              </label>
-            </div>
-            <button type="submit" className="btn-primary w-full" disabled={uploading}>
-              {uploading ? 'Đang tải lên...' : 'Tải CV lên Server'}
-            </button>
-          </form>
-        </aside>
+        )}
       </div>
     </div>
   )
-}
-
-function formatFileSize(bytes) {
-  if (!bytes) return 'N/A'
-  const kb = bytes / 1024
-  if (kb < 1024) return `${kb.toFixed(1)} KB`
-  return `${(kb / 1024).toFixed(1)} MB`
 }
