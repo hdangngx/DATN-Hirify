@@ -2,7 +2,6 @@ package com.example.jobportal.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.HashSet;
@@ -18,7 +17,6 @@ import java.util.Set;
 @EqualsAndHashCode(callSuper = false, exclude = {"company", "skills"})
 @ToString(callSuper = false, exclude = {"company", "skills"})
 public class Job extends BaseEntity {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -31,6 +29,12 @@ public class Job extends BaseEntity {
 
     @Column(columnDefinition = "TEXT")
     private String requirements;
+
+    @Column(columnDefinition = "TEXT")
+    private String benefits; // 👈 Bổ sung Quyền lợi
+
+    @Column(length = 50)
+    private String level; // 👈 Bổ sung Cấp bậc (Junior, Middle, Senior,...)
 
     @Column(length = 100)
     private String location;

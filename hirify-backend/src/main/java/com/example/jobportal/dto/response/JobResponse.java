@@ -8,7 +8,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -19,25 +18,21 @@ import java.util.Set;
 @NoArgsConstructor
 @AllArgsConstructor
 public class JobResponse {
-
     private Long id;
     private String title;
     private String description;
     private String requirements;
+    private String benefits; // 👈 Bổ sung
+    private String level;    // 👈 Bổ sung
     private String location;
-
     private JobCategory category;
     private JobType jobType;
-
     private BigDecimal minSalary;
     private BigDecimal maxSalary;
-
     private JobStatus status;
     private LocalDate deadline;
-
     private CompanyDTO company;
     private Set<SkillResponse> skills;
-
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

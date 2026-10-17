@@ -113,23 +113,16 @@ public class JobServiceImpl implements JobService {
             Long companyId,
             JobCreateRequest request
     ) {
-        CompanyRecruiter membership =
-                requireCompanyMembership(
-                        recruiterEmail,
-                        companyId
-                );
-
+        CompanyRecruiter membership = requireCompanyMembership(recruiterEmail, companyId);
         Company company = membership.getCompany();
-
-        Set<Skill> skills =
-                resolveSkills(
-                        request.getSkillIds()
-                );
+        Set<Skill> skills = resolveSkills(request.getSkillIds());
 
         Job job = Job.builder()
                 .title(request.getTitle())
                 .description(request.getDescription())
                 .requirements(request.getRequirements())
+                .benefits(request.getBenefits()) // 👈 Bổ sung
+                .level(request.getLevel())       // 👈 Bổ sung
                 .location(request.getLocation())
                 .category(request.getCategory())
                 .jobType(request.getJobType())
@@ -142,7 +135,6 @@ public class JobServiceImpl implements JobService {
                 .build();
 
         Job savedJob = jobRepository.save(job);
-
         return mapToJobResponse(savedJob);
     }
 
@@ -154,40 +146,26 @@ public class JobServiceImpl implements JobService {
             Long jobId,
             JobCreateRequest request
     ) {
-        requireCompanyMembership(
-                recruiterEmail,
-                companyId
-        );
-
-        Job job =
-                requireCompanyJob(
-                        companyId,
-                        jobId
-                );
+        requireCompanyMembership(recruiterEmail, companyId);
+        Job job = requireCompanyJob(companyId, jobId);
 
         job.setTitle(request.getTitle());
         job.setDescription(request.getDescription());
         job.setRequirements(request.getRequirements());
+        job.setBenefits(request.getBenefits()); // 👈 Bổ sung
+        job.setLevel(request.getLevel());       // 👈 Bổ sung
         job.setLocation(request.getLocation());
-
         job.setCategory(request.getCategory());
         job.setJobType(request.getJobType());
-
         job.setMinSalary(request.getMinSalary());
         job.setMaxSalary(request.getMaxSalary());
         job.setDeadline(request.getDeadline());
 
         if (request.getSkillIds() != null) {
-            job.setSkills(
-                    resolveSkills(
-                            request.getSkillIds()
-                    )
-            );
+            job.setSkills(resolveSkills(request.getSkillIds()));
         }
 
-        Job updatedJob =
-                jobRepository.save(job);
-
+        Job updatedJob = jobRepository.save(job);
         return mapToJobResponse(updatedJob);
     }
 
@@ -487,31 +465,24 @@ public Page<JobResponse> getPublishedJobsByCompany(
                 .build();
     }
 
-    private JobResponse mapToJobResponse(
-            Job job
-    ) {
-        Set<SkillResponse> skills =
-                job.getSkills() == null
-                        ? new HashSet<>()
-                        : job.getSkills()
-                        .stream()
-                        .map(skill ->
-                                SkillResponse
-                                        .builder()
-                                        .id(skill.getId())
-                                        .name(skill.getName())
-                                        .category(skill.getCategory())
-                                        .build()
-                        )
-                        .collect(
-                                Collectors.toSet()
-                        );
+    private JobResponse mapToJobResponse(Job job) {
+        Set<SkillResponse> skills = job.getSkills() == null
+                ? new HashSet<>()
+                : job.getSkills().stream()
+                .map(skill -> SkillResponse.builder()
+                        .id(skill.getId())
+                        .name(skill.getName())
+                        .category(skill.getCategory())
+                        .build())
+                .collect(Collectors.toSet());
 
         return JobResponse.builder()
                 .id(job.getId())
                 .title(job.getTitle())
                 .description(job.getDescription())
                 .requirements(job.getRequirements())
+                .benefits(job.getBenefits()) // 👈 Bổ sung
+                .level(job.getLevel())       // 👈 Bổ sung
                 .location(job.getLocation())
                 .category(job.getCategory())
                 .jobType(job.getJobType())
@@ -519,11 +490,7 @@ public Page<JobResponse> getPublishedJobsByCompany(
                 .maxSalary(job.getMaxSalary())
                 .status(job.getStatus())
                 .deadline(job.getDeadline())
-                .company(
-                        mapToCompanyDTO(
-                                job.getCompany()
-                        )
-                )
+                .company(mapToCompanyDTO(job.getCompany()))
                 .skills(skills)
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())

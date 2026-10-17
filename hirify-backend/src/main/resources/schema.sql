@@ -109,14 +109,11 @@ CREATE TABLE skills (
 CREATE TABLE candidate_skills (
     candidate_id BIGINT NOT NULL,
     skill_id BIGINT NOT NULL,
-
     PRIMARY KEY (candidate_id, skill_id),
-
     CONSTRAINT fk_candidate_skills_candidate
         FOREIGN KEY (candidate_id)
         REFERENCES candidate_profiles(id)
         ON DELETE CASCADE,
-
     CONSTRAINT fk_candidate_skills_skill
         FOREIGN KEY (skill_id)
         REFERENCES skills(id)
@@ -163,6 +160,8 @@ CREATE TABLE jobs (
     title VARCHAR(200) NOT NULL,
     description TEXT NOT NULL,
     requirements TEXT,
+    benefits TEXT, -- 👈 Bổ sung
+    level VARCHAR(50), -- 👈 Bổ sung
     location VARCHAR(100),
     category VARCHAR(50),
     job_type VARCHAR(30),
@@ -186,14 +185,11 @@ CREATE TABLE jobs (
 CREATE TABLE job_skills (
     job_id BIGINT NOT NULL,
     skill_id BIGINT NOT NULL,
-
     PRIMARY KEY (job_id, skill_id),
-
     CONSTRAINT fk_job_skills_job
         FOREIGN KEY (job_id)
         REFERENCES jobs(id)
         ON DELETE CASCADE,
-
     CONSTRAINT fk_job_skills_skill
         FOREIGN KEY (skill_id)
         REFERENCES skills(id)
