@@ -35,41 +35,16 @@ const candidateApi = {
   },
 
   async openResume(fileUrl) {
-    if (!fileUrl) {
-      throw new Error('CV không có đường dẫn file')
-    }
+    const response = await api.get(fileUrl, {
+      responseType: 'blob',
+    })
 
-    if (/^https?:\\/\\//i.test(fileUrl)) {
-      window.open(fileUrl, '_blank', 'noopener,noreferrer')
-      return
-    }
+    const blobUrl = URL.createObjectURL(response.data)
+    window.open(blobUrl, '_blank', 'noopener,noreferrer')
 
-    const apiPath = fileUrl.startsWith('/api/v1/')
-      ? fileUrl.slice('/api/v1'.length)
-      : fileUrl
-
-    const previewWindow = window.open('about:blank', '_blank')
-
-    try {
-      const response = await api.get(apiPath, {
-        responseType: 'blob',
-      })
-
-      const blobUrl = URL.createObjectURL(response.data)
-
-      if (previewWindow) {
-        previewWindow.location.href = blobUrl
-      } else {
-        window.open(blobUrl, '_blank', 'noopener,noreferrer')
-      }
-
-      window.setTimeout(() => {
-        URL.revokeObjectURL(blobUrl)
-      }, 60_000)
-    } catch (error) {
-      previewWindow?.close()
-      throw error
-    }
+    window.setTimeout(() => {
+      URL.revokeObjectURL(blobUrl)
+    }, 60_000)
   },
 
   async createResume(data) {

@@ -2,49 +2,6 @@ import api from './api'
 
 const unwrap = (response) => response.data.data
 
-function normalizeResumePath(fileUrl) {
-  if (!fileUrl) return ''
-
-  return fileUrl.startsWith('/api/v1/')
-    ? fileUrl.slice('/api/v1'.length)
-    : fileUrl
-}
-
-async function openAuthenticatedFile(fileUrl) {
-  if (!fileUrl) {
-    throw new Error('CV không có đường dẫn file')
-  }
-
-  if (/^https?:\/\//i.test(fileUrl)) {
-    window.open(fileUrl, '_blank', 'noopener,noreferrer')
-    return
-  }
-
-  const previewWindow = window.open('about:blank', '_blank')
-
-  try {
-    const response = await api.get(
-      normalizeResumePath(fileUrl),
-      { responseType: 'blob' },
-    )
-
-    const blobUrl = URL.createObjectURL(response.data)
-
-    if (previewWindow) {
-      previewWindow.location.href = blobUrl
-    } else {
-      window.open(blobUrl, '_blank', 'noopener,noreferrer')
-    }
-
-    window.setTimeout(() => {
-      URL.revokeObjectURL(blobUrl)
-    }, 60_000)
-  } catch (error) {
-    previewWindow?.close()
-    throw error
-  }
-}
-
 const applicationApi = {
   async applyJob({ jobId, resumeId, coverLetter }) {
     return unwrap(
@@ -88,10 +45,6 @@ const applicationApi = {
         { status },
       ),
     )
-  },
-
-  async openResume(fileUrl) {
-    return openAuthenticatedFile(fileUrl)
   },
 }
 

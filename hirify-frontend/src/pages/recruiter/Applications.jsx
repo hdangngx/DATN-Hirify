@@ -52,23 +52,6 @@ export default function RecruiterApplications() {
     }
   }
 
-  async function openResume(row) {
-    if (!row?.resumeUrl) {
-      setError('Ứng viên chưa có CV.')
-      return
-    }
-
-    try {
-      setError('')
-      await applicationApi.openResume(row.resumeUrl)
-    } catch (err) {
-      setError(
-        err?.response?.data?.message ||
-          'Không thể mở CV ứng viên.',
-      )
-    }
-  }
-
   async function updateStatus(id, status) {
     try {
       const updated = await applicationApi.updateStatus(
@@ -249,14 +232,14 @@ export default function RecruiterApplications() {
                         </button>
 
                         {row.resumeUrl ? (
-                          <button
-                            type="button"
-                            onClick={() => openResume(row)}
+                          <a
+                            href={row.resumeUrl}
+                            target="_blank"
+                            rel="noreferrer"
                             className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-jade-100 hover:text-jade-800"
-                            aria-label="Mở CV ứng viên"
                           >
                             <Download size={16} />
-                          </button>
+                          </a>
                         ) : (
                           <button
                             disabled
@@ -329,14 +312,15 @@ export default function RecruiterApplications() {
             </div>
 
             {selected.resumeUrl && (
-              <button
-                type="button"
-                onClick={() => openResume(selected)}
+              <a
+                href={selected.resumeUrl}
+                target="_blank"
+                rel="noreferrer"
                 className="btn-primary mt-6"
               >
                 <Download size={16} />
                 Xem CV
-              </button>
+              </a>
             )}
           </div>
         </div>
