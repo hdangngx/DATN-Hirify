@@ -1,108 +1,138 @@
-import {
-  BriefcaseBusiness,
-  FileCheck2,
-  UserCheck,
-  UsersRound,
-} from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Briefcase, Users, FileText, UserCheck } from 'lucide-react'
+import { useEffect, useState, useMemo } from 'react'
 import PageHeader from '../../components/PageHeader'
 import StatCard from '../../components/StatCard'
+import recruiterApi from '../../services/recruiterApi'
 import applicationApi from '../../services/applicationApi'
-import companyService from '../../services/companyService'
-import jobService from '../../services/jobService'
-
-const statusLabels = {
-  PENDING: 'Chờ xử lý',
-  REVIEWING: 'Đang xem xét',
-  INTERVIEW: 'Phỏng vấn',
-  ACCEPTED: 'Đã nhận',
-  REJECTED: 'Từ chối',
-}
 
 export default function RecruiterStatistics() {
-  const [jobs, setJobs] = useState([])
-  const [applications, setApplications] = useState([])
+  const [company, setCompany] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [applications, setApplications] = useState([])
+
+  const [stats, setStats] = useState({
+    publishedJobs: 0,
+    totalApplications: 0,
+    interviewRate: 0,
+    acceptedCandidates: 0,
+    pending: 0,
+    reviewing: 0,
+    interview: 0,
+    accepted: 0,
+    rejected: 0,
+  })
 
   useEffect(() => {
-    loadStatistics()
+    loadCompanyStats()
   }, [])
 
-  async function loadStatistics() {
+  async function loadCompanyStats() {
     try {
       setLoading(true)
       setError('')
+      const companies = await recruiterApi.getMyCompanies()
 
-      const companyId = companyService.getCurrentCompanyId()
-
-      if (!companyId) {
+      if (!companies || companies.length === 0) {
+        setCompany(null)
         setError('Bạn chưa chọn công ty.')
+        setLoading(false)
         return
       }
 
-      const [jobsData, applicationsData] = await Promise.all([
-        jobService.getCompanyJobs(companyId, 0, 200),
-        applicationApi.getCompanyApplications(companyId, 0, 500),
+      const myCompany = companies[0]
+      setCompany(myCompany)
+      const targetCompanyId = myCompany.companyId || myCompany.id
+
+      if (!targetCompanyId) {
+        setError('Bạn chưa chọn công ty.')
+        setLoading(false)
+        return
+      }
+
+      // Tải tin tuyển dụng và hồ sơ ứng tuyển
+      const [jobsData, appsData] = await Promise.all([
+        recruiterApi.getCompanyJobs(targetCompanyId).catch(() => null),
+        applicationApi.getCompanyApplications(targetCompanyId).catch(() => null),
       ])
 
-      setJobs(jobsData?.content || [])
-      setApplications(applicationsData?.content || [])
+      const jobList = jobsData?.content || (Array.isArray(jobsData) ? jobsData : [])
+      const appList = appsData?.content || (Array.isArray(appsData) ? appsData : [])
+
+      setApplications(appList)
+
+      const publishedCount = jobList.filter(j => j.status === 'PUBLISHED' || !j.status).length
+      const totalApps = appList.length
+
+      const pendingCount = appList.filter(a => a.status === 'PENDING').length
+      const reviewingCount = appList.filter(a => a.status === 'REVIEWING').length
+      const interviewCount = appList.filter(a => a.status === 'INTERVIEW').length
+      const acceptedCount = appList.filter(a => a.status === 'ACCEPTED').length
+      const rejectedCount = appList.filter(a => a.status === 'REJECTED').length
+
+      const interviewRateCalc = totalApps > 0 ? Math.round((interviewCount / totalApps) * 100) : 0
+
+      setStats({
+        publishedJobs: publishedCount,
+        totalApplications: totalApps,
+        interviewRate: interviewRateCalc,
+        acceptedCandidates: acceptedCount,
+        pending: pendingCount,
+        reviewing: reviewingCount,
+        interview: interviewCount,
+        accepted: acceptedCount,
+        rejected: rejectedCount,
+      })
     } catch (err) {
-      setError(
-        err?.response?.data?.message ||
-          'Không thể tải dữ liệu thống kê.',
-      )
+      console.error('Lỗi khi tải dữ liệu thống kê:', err)
+      setError('Không thể tải dữ liệu thống kê. Vui lòng kiểm tra lại.')
     } finally {
       setLoading(false)
     }
   }
 
-  const openJobs = jobs.filter(
-    (job) => job.status === 'PUBLISHED',
-  ).length
+  // Tự động tính toán 12 tuần gần nhất và thống kê số lượng hồ sơ theo từng tuần
+  const weeklyData = useMemo(() => {
+    const weeks = []
+    const now = new Date()
 
-  const totalApplications = applications.length
+    // Tạo danh sách 12 tuần gần nhất (từ quá khứ đến hiện tại)
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(now)
+      d.setDate(d.getDate() - i * 7)
+      
+      // Tìm Ngày thứ Hai của tuần đó
+      const dayOfWeek = d.getDay()
+      const diffToMonday = d.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1)
+      const monday = new Date(d.setDate(diffToMonday))
+      monday.setHours(0, 0, 0, 0)
 
-  const interviewCount = applications.filter(
-    (app) =>
-      app.status === 'INTERVIEW' ||
-      app.status === 'ACCEPTED',
-  ).length
+      const sunday = new Date(monday)
+      sunday.setDate(sunday.getDate() + 6)
+      sunday.setHours(23, 59, 59, 999)
 
-  const interviewRate = percentage(
-    interviewCount,
-    totalApplications,
-  )
+      // Lọc các đơn ứng tuyển rơi vào khoảng thời gian của tuần này
+      const count = applications.filter((app) => {
+        if (!app.appliedAt) return false
+        const appDate = new Date(app.appliedAt)
+        return appDate >= monday && appDate <= sunday
+      }).length
 
-  const acceptedCount = applications.filter(
-    (app) => app.status === 'ACCEPTED',
-  ).length
+      const label = `${monday.getDate()}/${monday.getMonth() + 1}`
+      weeks.push({ label, count, startDate: monday, endDate: sunday })
+    }
 
-  const weeklyData = useMemo(
-    () => buildWeeklyData(applications, 12),
-    [applications],
-  )
+    // Tìm giá trị lớn nhất để tính chiều cao tương đối của cột (tối thiểu là 1 để tránh chia cho 0)
+    const maxCount = Math.max(...weeks.map((w) => w.count), 1)
 
-  const statusData = useMemo(
-    () =>
-      Object.keys(statusLabels).map((status) => ({
-        status,
-        label: statusLabels[status],
-        count: applications.filter(
-          (app) => app.status === status,
-        ).length,
-      })),
-    [applications],
-  )
-
-  const maxWeekly = Math.max(
-    ...weeklyData.map((item) => item.count),
-    1,
-  )
+    return weeks.map((w) => ({
+      ...w,
+      heightPercent: w.count > 0 ? Math.max(Math.round((w.count / maxCount) * 100), 10) : 0,
+    }))
+  }, [applications])
 
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
         eyebrow="Phân tích"
         title="Thống kê tuyển dụng"
@@ -110,181 +140,116 @@ export default function RecruiterStatistics() {
       />
 
       {error && (
-        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-700">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800">
           {error}
         </div>
       )}
 
+      {/* Grid 4 Thẻ Thống Kê Chỉ Số */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          icon={BriefcaseBusiness}
+          icon={Briefcase}
           label="Tin đang mở"
-          value={loading ? '...' : openJobs}
+          value={loading ? '...' : stats.publishedJobs}
           hint="Tin đang được xuất bản"
         />
-
         <StatCard
-          icon={UsersRound}
+          icon={Users}
           label="Tổng hồ sơ"
-          value={loading ? '...' : totalApplications}
+          value={loading ? '...' : stats.totalApplications}
           hint="Tất cả hồ sơ đã nhận"
         />
-
         <StatCard
-          icon={FileCheck2}
+          icon={FileText}
           label="Tỷ lệ phỏng vấn"
-          value={loading ? '...' : `${interviewRate}%`}
+          value={loading ? '...' : `${stats.interviewRate}%`}
           hint="Trên tổng hồ sơ"
         />
-
         <StatCard
           icon={UserCheck}
           label="Đã nhận"
-          value={loading ? '...' : acceptedCount}
+          value={loading ? '...' : stats.acceptedCandidates}
           hint="Ứng viên được tuyển"
         />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[1.55fr_.65fr]">
-        <section className="card p-6">
-          <div>
-            <h2 className="text-lg font-semibold">
-              Xu hướng ứng tuyển
-            </h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Số hồ sơ nhận được trong 12 tuần gần nhất
-            </p>
+      {/* Grid 2 Cột Dưới */}
+      <div className="grid gap-6 xl:grid-cols-3">
+        {/* Biểu đồ Xu hướng ứng tuyển dạng Cột động (Chiếm 2/3) */}
+        <div className="card rounded-xl border border-slate-200 bg-white p-6 xl:col-span-2">
+          <div className="mb-6 border-b border-slate-100 pb-4">
+            <h3 className="text-base font-bold text-ink">Xu hướng ứng tuyển</h3>
+            <p className="text-xs text-slate-500">Số hồ sơ nhận được trong 12 tuần gần nhất</p>
           </div>
 
-          <div className="mt-8 flex h-72 items-end gap-3 border-b border-slate-100 px-2">
-            {weeklyData.map((item) => {
-              const height =
-                item.count === 0
-                  ? 4
-                  : Math.max(
-                      12,
-                      Math.round(
-                        (item.count / maxWeekly) * 220,
-                      ),
-                    )
-
-              return (
-                <div
-                  key={item.key}
-                  className="group flex min-w-0 flex-1 flex-col items-center justify-end"
-                >
-                  <span className="mb-2 text-xs font-semibold text-slate-500 opacity-0 transition group-hover:opacity-100">
-                    {item.count}
-                  </span>
-
-                  <div
-                    className="w-full rounded-t-md bg-jade-500/80 transition group-hover:bg-jade-400"
-                    style={{ height: `${height}px` }}
-                  />
-
-                  <span className="mt-2 text-xs text-slate-400">
-                    {item.label}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-        </section>
-
-        <section className="card p-6">
-          <h2 className="text-lg font-semibold">
-            Trạng thái hồ sơ
-          </h2>
-
-          <p className="mt-1 text-sm text-slate-500">
-            Phân bổ hồ sơ hiện tại
-          </p>
-
-          <div className="mt-6 space-y-5">
-            {statusData.map((item) => {
-              const rate = percentage(
-                item.count,
-                totalApplications,
-              )
-
-              return (
-                <div key={item.status}>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-slate-500">
-                      {item.label}
-                    </span>
-                    <strong>{item.count}</strong>
+          {loading ? (
+            <div className="flex h-56 items-center justify-center text-sm text-slate-400">
+              Đang tải dữ liệu biểu đồ...
+            </div>
+          ) : (
+            <div className="flex h-56 items-end justify-between border-b border-slate-200 px-2 pb-2 gap-2">
+              {weeklyData.map((week, idx) => (
+                <div key={idx} className="group relative flex flex-1 flex-col items-center h-full justify-end">
+                  {/* Tooltip khi hover vào cột */}
+                  <div className="absolute -top-8 hidden rounded bg-slate-800 px-2 py-1 text-[10px] text-white group-hover:block whitespace-nowrap z-10 shadow-md">
+                    {week.count} hồ sơ ({week.label})
                   </div>
 
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                  {/* Cột biểu đồ động */}
+                  <div className="w-full max-w-[28px] bg-slate-100 rounded-t flex items-end justify-center h-full">
                     <div
-                      className="h-full rounded-full bg-jade-500"
-                      style={{ width: `${rate}%` }}
+                      style={{ height: `${week.heightPercent}%` }}
+                      className={`w-full rounded-t transition-all duration-300 ${
+                        week.count > 0 ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-slate-200'
+                      }`}
                     />
                   </div>
-                </div>
-              )
-            })}
 
-            {!loading && totalApplications === 0 && (
-              <p className="text-sm text-slate-400">
-                Chưa có hồ sơ để thống kê.
-              </p>
-            )}
+                  {/* Nhãn ngày tuần bên dưới */}
+                  <span className="mt-2 text-[11px] font-medium text-slate-500">
+                    {week.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Khối Phân bổ trạng thái hồ sơ (Chiếm 1/3) */}
+        <div className="card space-y-6 rounded-xl border border-slate-200 bg-white p-6">
+          <div>
+            <h3 className="text-base font-bold text-ink">Trạng thái hồ sơ</h3>
+            <p className="text-xs text-slate-500">Phân bổ hồ sơ hiện tại</p>
           </div>
-        </section>
+
+          <div className="space-y-4 text-sm">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <span className="text-slate-600">Chờ xử lý</span>
+              <span className="font-bold text-slate-900">{stats.pending}</span>
+            </div>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <span className="text-slate-600">Đang xem xét</span>
+              <span className="font-bold text-slate-900">{stats.reviewing}</span>
+            </div>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <span className="text-slate-600">Phỏng vấn</span>
+              <span className="font-bold text-slate-900">{stats.interview}</span>
+            </div>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <span className="text-slate-600">Đã nhận</span>
+              <span className="font-bold text-slate-900">{stats.accepted}</span>
+            </div>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <span className="text-slate-600">Từ chối</span>
+              <span className="font-bold text-slate-900">{stats.rejected}</span>
+            </div>
+          </div>
+
+          <div className="pt-2 text-center text-xs text-slate-400">
+            {stats.totalApplications === 0 ? 'Chưa có hồ sơ để thống kê.' : 'Dữ liệu được cập nhật tự động.'}
+          </div>
+        </div>
       </div>
     </div>
   )
-}
-
-function percentage(value, total) {
-  if (!total) return 0
-
-  return Math.round((value / total) * 100)
-}
-
-function buildWeeklyData(applications, weeks) {
-  const now = new Date()
-  const currentMonday = startOfWeek(now)
-  const result = []
-
-  for (let i = weeks - 1; i >= 0; i -= 1) {
-    const start = new Date(currentMonday)
-    start.setDate(start.getDate() - i * 7)
-
-    const end = new Date(start)
-    end.setDate(end.getDate() + 7)
-
-    const count = applications.filter((app) => {
-      if (!app.appliedAt) {
-        return false
-      }
-
-      const date = new Date(app.appliedAt)
-
-      return date >= start && date < end
-    }).length
-
-    result.push({
-      key: start.toISOString(),
-      label: `${start.getDate()}/${start.getMonth() + 1}`,
-      count,
-    })
-  }
-
-  return result
-}
-
-function startOfWeek(date) {
-  const result = new Date(date)
-
-  result.setHours(0, 0, 0, 0)
-
-  const day = result.getDay()
-  const diff = day === 0 ? -6 : 1 - day
-
-  result.setDate(result.getDate() + diff)
-
-  return result
 }
