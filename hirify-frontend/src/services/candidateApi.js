@@ -1,62 +1,51 @@
 import api from './api'
 
-const unwrap = (response) => response.data.data
-
 const candidateApi = {
-  async getProfile() {
-    return unwrap(await api.get('/candidate/profile'))
+  // 1. Hồ sơ cá nhân (Candidate Profile)
+  getProfile: async () => {
+    const response = await api.get('/candidate/profile')
+    return response.data?.data
   },
 
-  async updateProfile(data) {
-    return unwrap(await api.put('/candidate/profile', data))
+  updateProfile: async (profileData) => {
+    const response = await api.put('/candidate/profile', profileData)
+    return response.data?.data
   },
 
-  async getSkills() {
-    return unwrap(await api.get('/candidate/skills'))
+  // 2. Danh sách CV (Resumes)
+  getResumes: async () => {
+    const response = await api.get('/candidate/resumes')
+    return response.data?.data
   },
 
-  async getResumes() {
-    return unwrap(await api.get('/candidate/resumes'))
+  createResume: async (resumeData) => {
+    const response = await api.post('/candidate/resumes', resumeData)
+    return response.data?.data
   },
 
-  async uploadResume({ title, isDefault, file }) {
-    const formData = new FormData()
-    formData.append('title', title)
-    formData.append('isDefault', String(Boolean(isDefault)))
-    formData.append('file', file)
-
-    return unwrap(
-      await api.post('/candidate/resumes/upload', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      }),
-    )
-  },
-
-  async openResume(fileUrl) {
-    const response = await api.get(fileUrl, {
-      responseType: 'blob',
+  uploadResume: async (formData) => {
+    const response = await api.post('/candidate/resumes/upload', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
     })
-
-    const blobUrl = URL.createObjectURL(response.data)
-    window.open(blobUrl, '_blank', 'noopener,noreferrer')
-
-    window.setTimeout(() => {
-      URL.revokeObjectURL(blobUrl)
-    }, 60_000)
+    return response.data?.data
   },
 
-  async createResume(data) {
-    return unwrap(await api.post('/candidate/resumes', data))
+  updateResume: async (id, resumeData) => {
+    const response = await api.put(`/candidate/resumes/${id}`, resumeData)
+    return response.data?.data
   },
 
-  async updateResume(id, data) {
-    return unwrap(await api.put(`/candidate/resumes/${id}`, data))
+  deleteResume: async (id) => {
+    const response = await api.delete(`/candidate/resumes/${id}`)
+    return response.data?.data
   },
 
-  async deleteResume(id) {
-    return unwrap(await api.delete(`/candidate/resumes/${id}`))
+  // 3. Danh sách Kỹ năng hệ thống
+  getSkills: async () => {
+    const response = await api.get('/candidate/skills')
+    return response.data?.data
   },
 }
 
