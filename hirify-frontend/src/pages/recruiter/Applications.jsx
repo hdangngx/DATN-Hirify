@@ -1,107 +1,82 @@
-import { Download, Eye, Search, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Search } from 'lucide-react'
+import { useEffect, useState, useMemo } from 'react'
 import PageHeader from '../../components/PageHeader'
+import recruiterApi from '../../services/recruiterApi'
 import applicationApi from '../../services/applicationApi'
-import companyService from '../../services/companyService'
-
-const statuses = [
-  ['PENDING', 'Chờ xử lý'],
-  ['REVIEWING', 'Đang xem xét'],
-  ['INTERVIEW', 'Phỏng vấn'],
-  ['ACCEPTED', 'Đã nhận'],
-  ['REJECTED', 'Từ chối'],
-]
 
 export default function RecruiterApplications() {
-  const [rows, setRows] = useState([])
-  const [companyId, setCompanyId] = useState(null)
-  const [keyword, setKeyword] = useState('')
-  const [jobFilter, setJobFilter] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [selected, setSelected] = useState(null)
+  const [company, setCompany] = useState(null)
+  const [applications, setApplications] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  // Trạng thái cho bộ lọc
+  const [searchTerm, setSearchTerm] = useState('')
+  const [selectedJob, setSelectedJob] = useState('ALL')
+  const [selectedStatus, setSelectedStatus] = useState('ALL')
+
   useEffect(() => {
-    loadData()
+    loadCompanyAndApplications()
   }, [])
 
-  async function loadData() {
+  async function loadCompanyAndApplications() {
     try {
       setLoading(true)
       setError('')
+      const companies = await recruiterApi.getMyCompanies()
 
-      const id = companyService.getCurrentCompanyId()
-
-      if (!id) {
+      if (!companies || companies.length === 0) {
+        setCompany(null)
         setError('Bạn chưa chọn công ty.')
+        setLoading(false)
         return
       }
 
-      setCompanyId(id)
+      const myCompany = companies[0]
+      setCompany(myCompany)
+      const targetCompanyId = myCompany.companyId || myCompany.id
 
-      const data = await applicationApi.getCompanyApplications(id, 0, 200)
-      setRows(data?.content || [])
-    } catch (err) {
-      setError(
-        err?.response?.data?.message ||
-          'Không thể tải hồ sơ ứng viên.',
-      )
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  async function updateStatus(id, status) {
-    try {
-      const updated = await applicationApi.updateStatus(
-        companyId,
-        id,
-        status,
-      )
-
-      setRows((current) =>
-        current.map((row) =>
-          row.id === id ? updated : row,
-        ),
-      )
-
-      if (selected?.id === id) {
-        setSelected(updated)
+      if (!targetCompanyId) {
+        setError('Bạn chưa chọn công ty.')
+        setLoading(false)
+        return
       }
+
+      // Tải danh sách đơn ứng tuyển của công ty từ API
+      const res = await applicationApi.getCompanyApplications(targetCompanyId)
+      const appList = res?.content || (Array.isArray(res) ? res : [])
+      setApplications(appList)
     } catch (err) {
-      setError(
-        err?.response?.data?.message ||
-          'Không thể cập nhật trạng thái.',
-      )
+      console.error('Lỗi khi tải danh sách ứng viên:', err)
+      setError('Không thể tải danh sách ứng viên. Vui lòng thử lại sau.')
+    } finally {      setLoading(false)
     }
   }
 
-  const positions = useMemo(
-    () =>
-      [...new Set(rows.map((row) => row.jobTitle).filter(Boolean))].sort(),
-    [rows],
-  )
+  // Danh sách các vị trí công việc duy nhất phục vụ Dropdown lọc vị trí
+  const jobOptions = useMemo(() => {
+    const jobs = applications.map((a) => a.jobTitle).filter(Boolean)
+    return Array.from(new Set(jobs))
+  }, [applications])
 
-  const filteredRows = useMemo(() => {
-    const search = keyword.trim().toLowerCase()
+  // Lọc dữ liệu hiển thị theo Từ khóa, Vị trí và Trạng thái
+  const filteredApplications = useMemo(() => {
+    return applications.filter((app) => {
+      const matchSearch =
+        !searchTerm.trim() ||
+        (app.candidateName && app.candidateName.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (app.candidateEmail && app.candidateEmail.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (app.jobTitle && app.jobTitle.toLowerCase().includes(searchTerm.toLowerCase()))
 
-    return rows.filter((row) => {
-      const matchesKeyword =
-        !search ||
-        [row.candidateName, row.candidateEmail, row.jobTitle].some((value) =>
-          String(value || '').toLowerCase().includes(search),
-        )
+      const matchJob = selectedJob === 'ALL' || app.jobTitle === selectedJob
+      const matchStatus = selectedStatus === 'ALL' || app.status === selectedStatus
 
-      const matchesJob = !jobFilter || row.jobTitle === jobFilter
-      const matchesStatus = !statusFilter || row.status === statusFilter
-
-      return matchesKeyword && matchesJob && matchesStatus
+      return matchSearch && matchJob && matchStatus
     })
-  }, [rows, keyword, jobFilter, statusFilter])
+  }, [applications, searchTerm, selectedJob, selectedStatus])
 
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
         eyebrow="Hồ sơ tuyển dụng"
         title="Ứng viên"
@@ -109,251 +84,116 @@ export default function RecruiterApplications() {
       />
 
       {error && (
-        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-700">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800">
           {error}
         </div>
       )}
 
-      <div className="card p-4">
-        <div className="grid gap-3 md:grid-cols-[1fr_220px_200px]">
-          <div className="relative">
-            <Search
-              size={17}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-            />
+      <div className="card rounded-xl border border-slate-200 bg-white p-6">
+        {/* Thanh tìm kiếm và bộ lọc */}
+        <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center">
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
             <input
-              className="input pl-10"
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
+              type="text"
               placeholder="Tên ứng viên, email, vị trí..."
+              className="w-full rounded-lg border border-slate-200 pl-10 pr-4 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
 
-          <select
-            className="input"
-            value={jobFilter}
-            onChange={(e) => setJobFilter(e.target.value)}
-          >
-            <option value="">Tất cả vị trí</option>
-            {positions.map((position) => (
-              <option key={position} value={position}>
-                {position}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-wrap items-center gap-3">
+            <select
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 focus:border-emerald-500 focus:outline-none"
+              value={selectedJob}
+              onChange={(e) => setSelectedJob(e.target.value)}
+            >
+              <option value="ALL">Tất cả vị trí</option>
+              {jobOptions.map((job) => (
+                <option key={job} value={job}>
+                  {job}
+                </option>
+              ))}
+            </select>
 
-          <select
-            className="input"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="">Tất cả trạng thái</option>
-            {statuses.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
+            <select
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 focus:border-emerald-500 focus:outline-none"
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+            >
+              <option value="ALL">Tất cả trạng thái</option>
+              <option value="PENDING">Chờ xử lý</option>
+              <option value="REVIEWING">Đang xem xét</option>
+              <option value="INTERVIEW">Phỏng vấn</option>
+              <option value="ACCEPTED">Đã nhận</option>
+              <option value="REJECTED">Từ chối</option>
+            </select>
+          </div>
         </div>
-      </div>
 
-      <div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-left text-base">
-            <thead className="bg-slate-50 text-slate-500">
-              <tr>
-                <th className="px-5 py-3">Ứng viên</th>
-                <th className="px-5 py-3">Vị trí</th>
-                <th className="px-5 py-3">Kinh nghiệm</th>
-                <th className="px-5 py-3">Trạng thái</th>
-                <th className="px-5 py-3">Thao tác</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {loading && (
+        {/* Bảng danh sách ứng viên */}
+        {loading ? (
+          <div className="py-12 text-center text-sm text-slate-500">
+            Đang tải danh sách ứng viên...
+          </div>
+        ) : filteredApplications.length === 0 ? (
+          <div className="py-16 text-center text-sm text-slate-500">
+            Chưa có hồ sơ ứng tuyển.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-slate-100 bg-slate-50 font-semibold text-slate-700">
                 <tr>
-                  <td
-                    colSpan="5"
-                    className="px-5 py-10 text-center text-slate-400"
-                  >
-                    Đang tải hồ sơ...
-                  </td>
+                  <th className="p-4">Ứng viên</th>
+                  <th className="p-4">Vị trí</th>
+                  <th className="p-4">Kinh nghiệm</th>
+                  <th className="p-4">Trạng thái</th>
+                  <th className="p-4 text-right">Thao tác</th>
                 </tr>
-              )}
-
-              {!loading &&
-                filteredRows.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="border-t border-slate-100"
-                  >
-                    <td className="px-5 py-4">
-                      <p className="font-semibold">
-                        {row.candidateName || 'Chưa cập nhật'}
-                      </p>
-                      <p className="mt-1 text-sm text-slate-400">
-                        Nộp {formatDate(row.appliedAt)}
-                      </p>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-600">
+                {filteredApplications.map((app) => (
+                  <tr key={app.id} className="hover:bg-slate-50">
+                    <td className="p-4 font-semibold text-slate-900">
+                      <div>{app.candidateName || app.candidateEmail}</div>
+                      {app.candidateEmail && (
+                        <div className="text-xs font-normal text-slate-400">{app.candidateEmail}</div>
+                      )}
                     </td>
-
-                    <td className="px-5 py-4 text-slate-600">
-                      {row.jobTitle}
+                    <td className="p-4">{app.jobTitle}</td>
+                    <td className="p-4">
+                      {app.candidateExperienceYears != null
+                        ? `${app.candidateExperienceYears} năm`
+                        : '—'}
                     </td>
-
-                    <td className="px-5 py-4 text-slate-500">
-                      {formatExperience(row.candidateExperienceYears)}
+                    <td className="p-4">
+                      <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                        {app.status || 'PENDING'}
+                      </span>
                     </td>
-
-                    <td className="px-5 py-4">
-                      <select
-                        value={row.status}
-                        onChange={(e) =>
-                          updateStatus(row.id, e.target.value)
-                        }
-                        className="rounded-lg border border-slate-200 px-2 py-2 text-sm font-semibold outline-none"
-                      >
-                        {statuses.map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-
-                    <td className="px-5 py-4">
-                      <div className="flex gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setSelected(row)}
-                          className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-jade-100 hover:text-jade-800"
+                    <td className="p-4 text-right">
+                      {app.resumeUrl ? (
+                        <a
+                          href={app.resumeUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs font-semibold text-emerald-700 hover:underline"
                         >
-                          <Eye size={16} />
-                        </button>
-
-                        {row.resumeUrl ? (
-                          <a
-                            href={row.resumeUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-jade-100 hover:text-jade-800"
-                          >
-                            <Download size={16} />
-                          </a>
-                        ) : (
-                          <button
-                            disabled
-                            className="grid h-9 w-9 cursor-not-allowed place-items-center rounded-lg text-slate-300"
-                          >
-                            <Download size={16} />
-                          </button>
-                        )}
-                      </div>
+                          Xem CV
+                        </a>
+                      ) : (
+                        <span className="text-xs text-slate-400">Không có CV</span>
+                      )}
                     </td>
                   </tr>
                 ))}
-
-              {!loading && filteredRows.length === 0 && (
-                <tr>
-                  <td
-                    colSpan="5"
-                    className="px-5 py-12 text-center text-slate-400"
-                  >
-                    Chưa có hồ sơ ứng tuyển.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {selected && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/30 p-4">
-          <div className="card w-full max-w-xl p-6">
-            <div className="flex justify-between">
-              <div>
-                <p className="text-sm font-semibold text-jade-700">
-                  Hồ sơ ứng tuyển
-                </p>
-                <h2 className="mt-1 text-2xl font-semibold">
-                  {selected.candidateName || 'Ứng viên'}
-                </h2>
-              </div>
-
-              <button
-                onClick={() => setSelected(null)}
-                className="grid h-9 w-9 place-items-center rounded-lg hover:bg-slate-100"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="mt-6 space-y-4">
-              <Detail label="Email" value={selected.candidateEmail} />
-              <Detail label="Vị trí ứng tuyển" value={selected.jobTitle} />
-              <Detail
-                label="Kinh nghiệm"
-                value={formatExperience(
-                  selected.candidateExperienceYears,
-                )}
-              />
-              <Detail
-                label="Địa điểm"
-                value={selected.candidateLocation || 'Chưa cập nhật'}
-              />
-              <Detail
-                label="Thư giới thiệu"
-                value={
-                  selected.coverLetter ||
-                  'Không có thư giới thiệu.'
-                }
-              />
-            </div>
-
-            {selected.resumeUrl && (
-              <a
-                href={selected.resumeUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="btn-primary mt-6"
-              >
-                <Download size={16} />
-                Xem CV
-              </a>
-            )}
+              </tbody>
+            </table>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
-}
-
-function Detail({ label, value }) {
-  return (
-    <div>
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-1 whitespace-pre-line">
-        {value || 'Chưa cập nhật'}
-      </p>
-    </div>
-  )
-}
-
-function formatExperience(years) {
-  if (years === null || years === undefined) {
-    return 'Chưa cập nhật'
-  }
-
-  return `${years} năm`
-}
-
-function formatDate(value) {
-  if (!value) return '-'
-
-  const date = new Date(value)
-
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleDateString('vi-VN')
 }
