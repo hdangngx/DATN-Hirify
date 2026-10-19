@@ -18,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
+import com.example.jobportal.exception.BadRequestException;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -29,8 +30,7 @@ public class AuthController {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider tokenProvider;
 
-    // 1. Đăng ký tài khoản (Tự động gán ROLE_CANDIDATE mặc định)
-    // 1. Đăng ký tài khoản (Cho phép chọn Role hoặc mặc định là ROLE_CANDIDATE)
+  
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> registerUser(@Valid @RequestBody RegisterRequest registerRequest) {
         if (userRepository.existsByEmail(registerRequest.getEmail())) {
@@ -39,15 +39,19 @@ public class AuthController {
             );
         }
 
-        // Xác định RoleName trực tiếp
         RoleName roleName = RoleName.ROLE_CANDIDATE;
-        if (registerRequest.getRole() != null && !registerRequest.getRole().isBlank()) {
-            try {
-                roleName = RoleName.valueOf(registerRequest.getRole().toUpperCase());
-            } catch (IllegalArgumentException e) {
-                roleName = RoleName.ROLE_CANDIDATE;
-            }
-        }
+
+if (registerRequest.getRole() != null && !registerRequest.getRole().isBlank()) {
+    String requestedRole = registerRequest.getRole().trim().toUpperCase();
+
+    if ("ROLE_RECRUITER".equals(requestedRole)) {
+        roleName = RoleName.ROLE_RECRUITER;
+    } else if (!"ROLE_CANDIDATE".equals(requestedRole)) {
+        throw new BadRequestException(
+                "Chỉ được đăng ký tài khoản Ứng viên hoặc Nhà tuyển dụng"
+        );
+    }
+}
 
         // Lấy Role từ CSDL
         Role userRole = roleRepository.findByName(roleName)
