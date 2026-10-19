@@ -1,7 +1,18 @@
-import { Check, Edit3, Globe, Mail, MapPin, Phone, Save, User } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Check, Edit3, Globe, Mail, MapPin, Phone, Save, Search, User } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
 import candidateApi from '../../services/candidateApi'
+
+const SKILL_CATEGORIES = [
+  { value: 'ALL', label: 'Tất cả' },
+  { value: 'INFORMATION_TECHNOLOGY', label: 'Công nghệ thông tin' },
+  { value: 'BUSINESS', label: 'Kinh doanh' },
+  { value: 'MARKETING', label: 'Marketing' },
+  { value: 'FINANCE', label: 'Tài chính' },
+  { value: 'DESIGN', label: 'Thiết kế' },
+  { value: 'HUMAN_RESOURCES', label: 'Nhân sự' },
+  { value: 'OTHER', label: 'Khác' },
+]
 
 export default function CandidateProfile() {
   const [profile, setProfile] = useState(null)
@@ -20,6 +31,8 @@ export default function CandidateProfile() {
   const [phoneNumber, setPhoneNumber] = useState('')
   const [portfolioUrl, setPortfolioUrl] = useState('')
   const [selectedSkillIds, setSelectedSkillIds] = useState([])
+  const [skillSearch, setSkillSearch] = useState('')
+  const [activeSkillCategory, setActiveSkillCategory] = useState('ALL')
 
   useEffect(() => {
     fetchData()
@@ -63,6 +76,30 @@ export default function CandidateProfile() {
     )
   }
 
+  const selectedSkills = useMemo(
+    () =>
+      skills
+        .filter((skill) => selectedSkillIds.includes(skill.id))
+        .sort((a, b) => a.name.localeCompare(b.name, 'vi', { sensitivity: 'base' })),
+    [skills, selectedSkillIds]
+  )
+
+  const filteredSkills = useMemo(() => {
+    const keyword = skillSearch.trim().toLowerCase()
+
+    return skills
+      .filter((skill) => {
+        const matchesCategory =
+          activeSkillCategory === 'ALL' || skill.category === activeSkillCategory
+        const matchesSearch = !keyword || skill.name.toLowerCase().includes(keyword)
+        return matchesCategory && matchesSearch
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, 'vi', { sensitivity: 'base' }))
+  }, [skills, skillSearch, activeSkillCategory])
+
+  const activeSkillCategoryLabel =
+    SKILL_CATEGORIES.find((category) => category.value === activeSkillCategory)?.label || 'Tất cả'
+
   const handleSave = async (e) => {
     e.preventDefault()
     try {
@@ -89,7 +126,8 @@ export default function CandidateProfile() {
         type: 'error',
         text: err?.response?.data?.message || 'Không thể cập nhật hồ sơ.',
       })
-    } finally {      setSaving(false)
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -278,41 +316,143 @@ export default function CandidateProfile() {
           </div>
 
           {/* Kỹ năng chuyên môn */}
-          <div className="card p-6 space-y-4">
-            <h3 className="text-lg font-bold text-ink">Kỹ năng chuyên môn</h3>
-            <p className="text-sm text-slate-500">
-              {isEditing
-                ? 'Nhấp chọn các kỹ năng hệ thống bên dưới để thêm vào hồ sơ của bạn.'
-                : 'Danh sách kỹ năng chuyên môn của bạn.'}
-            </p>
-
-            <div className="flex flex-wrap gap-2 pt-2">
-              {skills.map((skill) => {
-                const isSelected = selectedSkillIds.includes(skill.id)
-                if (!isEditing && !isSelected) return null
-
-                return (
-                  <button
-                    key={skill.id}
-                    type="button"
-                    disabled={!isEditing}
-                    onClick={() => toggleSkill(skill.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all ${
-                      isSelected
-                        ? 'bg-jade-700 text-white shadow-sm'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                  >
-                    {isSelected && <Check size={14} />}
-                    {skill.name}
-                  </button>
-                )
-              })}
-
-              {!isEditing && selectedSkillIds.length === 0 && (
-                <p className="text-sm text-slate-500">Chưa chọn kỹ năng nào.</p>
-              )}
+          <div className="card p-6 space-y-5">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-lg font-bold text-ink">Kỹ năng chuyên môn</h3>
+                <span className="text-sm font-semibold text-slate-500">
+                  {selectedSkillIds.length} kỹ năng đã chọn
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-slate-500">
+                {isEditing
+                  ? 'Tìm kiếm hoặc lọc theo nhóm ngành để chọn kỹ năng nhanh hơn.'
+                  : 'Danh sách kỹ năng chuyên môn của bạn.'}
+              </p>
             </div>
+
+            {!isEditing ? (
+              <div className="flex flex-wrap gap-2">
+                {selectedSkills.map((skill) => (
+                  <span
+                    key={skill.id}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-jade-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm"
+                  >
+                    <Check size={14} />
+                    {skill.name}
+                  </span>
+                ))}
+
+                {selectedSkills.length === 0 && (
+                  <p className="text-sm text-slate-500">Chưa chọn kỹ năng nào.</p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-5">
+                <div className="rounded-2xl border border-jade-100 bg-jade-50/60 p-4">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <h4 className="text-sm font-bold text-ink">
+                      Kỹ năng đã chọn ({selectedSkills.length})
+                    </h4>
+                    {selectedSkills.length > 0 && (
+                      <span className="text-xs text-slate-500">Nhấp để bỏ chọn</span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {selectedSkills.map((skill) => (
+                      <button
+                        key={skill.id}
+                        type="button"
+                        onClick={() => toggleSkill(skill.id)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-jade-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-jade-800"
+                      >
+                        <Check size={14} />
+                        {skill.name}
+                      </button>
+                    ))}
+
+                    {selectedSkills.length === 0 && (
+                      <p className="text-sm text-slate-500">Bạn chưa chọn kỹ năng nào.</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="relative">
+                  <Search
+                    size={18}
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                  <input
+                    type="search"
+                    value={skillSearch}
+                    onChange={(e) => setSkillSearch(e.target.value)}
+                    placeholder="Tìm Java, SEO, Figma, Excel..."
+                    className="input pl-11"
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {SKILL_CATEGORIES.map((category) => {
+                    const isActive = activeSkillCategory === category.value
+
+                    return (
+                      <button
+                        key={category.value}
+                        type="button"
+                        onClick={() => setActiveSkillCategory(category.value)}
+                        aria-pressed={isActive}
+                        className={`rounded-xl border px-3.5 py-2 text-sm font-semibold transition ${
+                          isActive
+                            ? 'border-jade-700 bg-jade-700 text-white'
+                            : 'border-slate-200 bg-white text-slate-600 hover:border-jade-300 hover:text-jade-800'
+                        }`}
+                      >
+                        {category.label}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <div className="border-t border-slate-100 pt-4">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-sm font-bold text-ink">{activeSkillCategoryLabel}</h4>
+                    <span className="text-xs font-medium text-slate-500">
+                      {filteredSkills.length} kỹ năng
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {filteredSkills.map((skill) => {
+                      const isSelected = selectedSkillIds.includes(skill.id)
+
+                      return (
+                        <button
+                          key={skill.id}
+                          type="button"
+                          onClick={() => toggleSkill(skill.id)}
+                          aria-pressed={isSelected}
+                          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all ${
+                            isSelected
+                              ? 'bg-jade-700 text-white shadow-sm'
+                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          {isSelected && <Check size={14} />}
+                          {skill.name}
+                        </button>
+                      )
+                    })}
+
+                    {filteredSkills.length === 0 && (
+                      <div className="w-full rounded-xl border border-dashed border-slate-200 p-5 text-center text-sm text-slate-500">
+                        Không tìm thấy kỹ năng phù hợp. Hãy thử từ khóa hoặc nhóm ngành khác.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </form>
