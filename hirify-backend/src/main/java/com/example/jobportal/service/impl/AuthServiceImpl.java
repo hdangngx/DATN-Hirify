@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.example.jobportal.exception.BadRequestException;
 
 @Service
 @RequiredArgsConstructor
@@ -58,13 +59,18 @@ public class AuthServiceImpl implements AuthService {
         }
 
         RoleName targetRoleName = RoleName.ROLE_CANDIDATE;
-        if (request.getRole() != null && !request.getRole().isBlank()) {
-            try {
-                targetRoleName = RoleName.valueOf(request.getRole().toUpperCase());
-            } catch (IllegalArgumentException e) {
-                targetRoleName = RoleName.ROLE_CANDIDATE;
-            }
-        }
+
+if (request.getRole() != null && !request.getRole().isBlank()) {
+    String requestedRole = request.getRole().trim().toUpperCase();
+
+    if ("ROLE_RECRUITER".equals(requestedRole)) {
+        targetRoleName = RoleName.ROLE_RECRUITER;
+    } else if (!"ROLE_CANDIDATE".equals(requestedRole)) {
+        throw new BadRequestException(
+                "Chỉ được đăng ký tài khoản Ứng viên hoặc Nhà tuyển dụng"
+        );
+    }
+}
 
         Role userRole = roleRepository.findByName(targetRoleName)
                 .orElseThrow(() -> new RuntimeException("Lỗi: Không tìm thấy quyền trong hệ thống!"));
