@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import Logo from '../components/Logo'
 import { useAuth } from '../context/AuthContext'
+import { useCompany } from '../context/CompanyContext'
 
 const menus = {
   candidate: [
@@ -39,7 +40,16 @@ const menus = {
 const labels = { candidate: 'Ứng viên', recruiter: 'Nhà tuyển dụng', admin: 'Quản trị viên' }
 
 export default function DashboardLayout() {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
+  return user?.role === 'recruiter' ? <RecruiterShell /> : <DashboardShell />
+}
+
+function RecruiterShell() { return <DashboardShell recruiter /> }
+
+function DashboardShell({ recruiter = false }) {
+  const companyState = recruiter ? useCompany() : null
+  const { logout } = useAuth()
+  const { user } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
@@ -100,6 +110,10 @@ export default function DashboardLayout() {
       <div className="lg:pl-[288px]">
         <header className="sticky top-0 z-20 flex h-[82px] items-center justify-between border-b border-[#e1e5de] bg-white/96 px-4 backdrop-blur-md sm:px-6 lg:px-8">
           <div className="flex items-center gap-4">
+            {recruiter && <select aria-label="Công ty đang quản lý" value={companyState.companyId ?? ''} onChange={e => companyState.selectCompany(e.target.value)} className="input max-w-52 text-sm" disabled={companyState.loading}>
+              {!companyState.companyId && <option value="">Chưa có công ty</option>}
+              {companyState.companies.map(c => <option key={c.companyId} value={c.companyId}>{c.name} ({c.role === 'MAIN_HR' ? 'Main HR' : 'HR'})</option>)}
+            </select>}
             <button onClick={() => setMobileOpen(true)} className="grid h-12 w-12 place-items-center rounded-lg border border-[#dfe3dc] lg:hidden"><Menu size={20} /></button>
             <div>
               <div className="flex items-center gap-2 text-[13px] font-medium text-muted"><span>Hirify</span><span className="text-[#b2b8af]">/</span><span>{labels[user?.role]}</span></div>

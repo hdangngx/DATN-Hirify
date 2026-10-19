@@ -17,6 +17,10 @@ public interface RecruiterCompanyService {
             CompanyDTO request
     );
 
+    CompanyMembershipResponse updateCompany(String email, Long companyId, CompanyDTO request);
+    List<CompanyJoinRequestResponse> getMembers(String email, Long companyId);
+    void removeMember(String email, Long companyId, Long membershipId);
+
     List<CompanyDTO> searchCompanies(String keyword);
 
     CompanyJoinRequestResponse requestToJoinCompany(

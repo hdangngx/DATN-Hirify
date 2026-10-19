@@ -2,9 +2,11 @@ import { Search } from 'lucide-react'
 import { useEffect, useState, useMemo } from 'react'
 import PageHeader from '../../components/PageHeader'
 import recruiterApi from '../../services/recruiterApi'
+import { useCompany } from '../../context/CompanyContext'
 import applicationApi from '../../services/applicationApi'
 
 export default function RecruiterApplications() {
+  const { company: selectedCompany } = useCompany()
   const [company, setCompany] = useState(null)
   const [applications, setApplications] = useState([])
   const [loading, setLoading] = useState(true)
@@ -17,24 +19,19 @@ export default function RecruiterApplications() {
 
   useEffect(() => {
     loadCompanyAndApplications()
-  }, [])
+  }, [selectedCompany?.companyId])
 
   async function loadCompanyAndApplications() {
     try {
       setLoading(true)
       setError('')
-      const companies = await recruiterApi.getMyCompanies()
-
-      if (!companies || companies.length === 0) {
+      if (!selectedCompany) {
         setCompany(null)
-        setError('Bạn chưa chọn công ty.')
-        setLoading(false)
+        setError('Hãy tạo hoặc chọn công ty trước.')
         return
       }
-
-      const myCompany = companies[0]
-      setCompany(myCompany)
-      const targetCompanyId = myCompany.companyId || myCompany.id
+      setCompany(selectedCompany)
+      const targetCompanyId = selectedCompany.companyId
 
       if (!targetCompanyId) {
         setError('Bạn chưa chọn công ty.')
