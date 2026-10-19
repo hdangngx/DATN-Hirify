@@ -8,6 +8,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import com.example.jobportal.security.UserPrincipal;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 import java.nio.charset.StandardCharsets;
 
@@ -21,12 +23,13 @@ public class ResumeFileController {
 
     @GetMapping("/files/{storedFileName:.+}")
     public ResponseEntity<?> getResumeFile(
-            @PathVariable String storedFileName
-    ) {
-        ResumeFileResponse file =
-                candidateService.getResumeFile(
-                        storedFileName
-                );
+        @PathVariable String storedFileName,
+        @AuthenticationPrincipal UserPrincipal userPrincipal
+) {
+        ResumeFileResponse file = candidateService.getResumeFile(
+        storedFileName,
+        userPrincipal.getUsername()
+);
 
         MediaType mediaType;
 

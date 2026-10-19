@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import com.example.jobportal.entity.CompanyRecruiterStatus;
 
 import java.util.Optional;
 
@@ -35,4 +36,22 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     long countRecentApplications(@Param("days") int days);
 
     long countByStatus(ApplicationStatus status);
+
+
+        @Query("""
+    SELECT CASE WHEN COUNT(a) > 0 THEN TRUE ELSE FALSE END
+    FROM Application a, CompanyRecruiter cr
+    WHERE a.resumeUrl = :fileUrl
+      AND a.candidateInfo.id = :candidateId
+      AND cr.company.id = a.job.company.id
+      AND cr.recruiter.id = :recruiterId
+      AND cr.status = :status
+    """)
+        boolean canRecruiterViewResume(
+        @Param("fileUrl") String fileUrl,
+        @Param("candidateId") Long candidateId,
+        @Param("recruiterId") Long recruiterId,
+        @Param("status") CompanyRecruiterStatus status
+);
+
 }
