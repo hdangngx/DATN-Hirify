@@ -46,9 +46,7 @@ public interface CandidateService {
             Long resumeId
     );
 
-    ResumeFileResponse getResumeFile(
-            String storedFileName
-    );
+     ResumeFileResponse getResumeFile(String storedFileName, String userEmail);
 
     List<SkillResponse> getAllSkills();
 }

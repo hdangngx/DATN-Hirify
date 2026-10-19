@@ -23,6 +23,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import com.example.jobportal.entity.CompanyRecruiterStatus;
+import com.example.jobportal.repository.ApplicationRepository;
 
 import java.util.HashSet;
 import java.util.List;
@@ -35,6 +37,7 @@ import java.util.stream.Collectors;
 public class CandidateServiceImpl implements CandidateService {
 
     private final UserRepository userRepository;
+    private final ApplicationRepository applicationRepository;
     private final CandidateProfileRepository candidateProfileRepository;
     private final ResumeRepository resumeRepository;
     private final SkillRepository skillRepository;
@@ -229,26 +232,37 @@ public class CandidateServiceImpl implements CandidateService {
         }
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public ResumeFileResponse getResumeFile(String storedFileName) {
-        Resume resume = resumeRepository.findByStoredFileName(storedFileName)
-                .orElseThrow(() -> new ResourceNotFoundException("CV", "file", storedFileName));
+    
+@Override
+@Transactional(readOnly = true)
+public ResumeFileResponse getResumeFile(String storedFileName, String userEmail) {
+    Resume resume = resumeRepository.findByStoredFileName(storedFileName)
+            .orElseThrow(() -> new ResourceNotFoundException("CV", "file", storedFileName));
 
-        return ResumeFileResponse.builder()
-                .resource(resumeStorageService.load(storedFileName))
-                .fileName(
-                        resume.getOriginalFileName() != null
-                                ? resume.getOriginalFileName()
-                                : storedFileName
-                )
-                .contentType(
-                        resume.getContentType() != null
-                                ? resume.getContentType()
-                                : "application/pdf"
-                )
-                .build();
+    User viewer = getUserByEmail(userEmail);
+
+    boolean isOwner = resume.getCandidateInfo().getUser().getId().equals(viewer.getId());
+
+    boolean canRecruiterView = !isOwner && applicationRepository.canRecruiterViewResume(
+            resume.getFileUrl(),
+            resume.getCandidateInfo().getId(),
+            viewer.getId(),
+            CompanyRecruiterStatus.APPROVED
+    );
+
+    if (!isOwner && !canRecruiterView) {
+        throw new UnauthorizedException("Bạn không có quyền xem CV này.");
     }
+
+    return ResumeFileResponse.builder()
+            .resource(resumeStorageService.load(storedFileName))
+            .fileName(resume.getOriginalFileName() != null
+                    ? resume.getOriginalFileName() : storedFileName)
+            .contentType(resume.getContentType() != null
+                    ? resume.getContentType() : "application/pdf")
+            .build();
+}
+
 
     @Override
     @Transactional(readOnly = true)
