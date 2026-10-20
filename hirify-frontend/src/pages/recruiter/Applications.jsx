@@ -1,149 +1,176 @@
-import { Search } from 'lucide-react'
-import { useEffect, useState, useMemo } from 'react'
+import { FileText, Search } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
-import recruiterApi from '../../services/recruiterApi'
+import { useCompany } from '../../context/CompanyContext'
 import applicationApi from '../../services/applicationApi'
+import { openResumePdf } from '../../services/resumeFileService'
+
+const statuses = [
+  { value: 'PENDING', label: 'Chờ xử lý' },
+  { value: 'REVIEWING', label: 'Đang xem xét' },
+  { value: 'INTERVIEW', label: 'Phỏng vấn' },
+  { value: 'ACCEPTED', label: 'Đã nhận' },
+  { value: 'REJECTED', label: 'Từ chối' },
+]
+
+const statusColors = {
+  PENDING: 'bg-slate-50 text-slate-700 border-slate-200',
+  REVIEWING: 'bg-amber-50 text-amber-800 border-amber-200',
+  INTERVIEW: 'bg-sky-50 text-sky-800 border-sky-200',
+  ACCEPTED: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  REJECTED: 'bg-rose-50 text-rose-800 border-rose-200',
+}
+
+const errorMessage = (error, fallback) =>
+  typeof error?.response?.data?.message === 'string'
+    ? error.response.data.message
+    : error?.message || fallback
 
 export default function RecruiterApplications() {
-  const [company, setCompany] = useState(null)
+  const { company, loading: loadingCompanies } = useCompany()
+  const companyId = company?.companyId
+  const currentCompanyId = useRef(companyId)
+  currentCompanyId.current = companyId
+
   const [applications, setApplications] = useState([])
   const [loading, setLoading] = useState(true)
+  const [viewingId, setViewingId] = useState(null)
+  const [updatingId, setUpdatingId] = useState(null)
   const [error, setError] = useState('')
-
-  // Trạng thái cho bộ lọc
+  const [success, setSuccess] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedJob, setSelectedJob] = useState('ALL')
   const [selectedStatus, setSelectedStatus] = useState('ALL')
 
   useEffect(() => {
-    loadCompanyAndApplications()
-  }, [])
+    let cancelled = false
+    setApplications([])
+    setSelectedJob('ALL')
+    setSelectedStatus('ALL')
+    setError('')
+    setSuccess('')
 
-  async function loadCompanyAndApplications() {
+    if (!companyId) {
+      setLoading(false)
+      return () => { cancelled = true }
+    }
+
+    setLoading(true)
+    async function loadApplications() {
+      try {
+        const data = await applicationApi.getCompanyApplications(companyId)
+        if (!cancelled) setApplications(Array.isArray(data) ? data : data?.content || [])
+      } catch (err) {
+        if (!cancelled) setError(errorMessage(err, 'Không thể tải hồ sơ ứng viên.'))
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    loadApplications()
+    return () => { cancelled = true }
+  }, [companyId])
+
+  const jobOptions = useMemo(
+    () => [...new Set(applications.map(app => app.jobTitle).filter(Boolean))],
+    [applications]
+  )
+
+  const filteredApplications = useMemo(() => {
+    const keyword = searchTerm.trim().toLowerCase()
+    return applications.filter(app => {
+      const matchesKeyword = !keyword ||
+        [app.candidateName, app.candidateEmail, app.jobTitle]
+          .some(value => value?.toLowerCase().includes(keyword))
+      return matchesKeyword &&
+        (selectedJob === 'ALL' || app.jobTitle === selectedJob) &&
+        (selectedStatus === 'ALL' || app.status === selectedStatus)
+    })
+  }, [applications, searchTerm, selectedJob, selectedStatus])
+
+  async function handleViewCV(app) {
+    if (!app.resumeUrl) return
+    setError('')
+    setViewingId(app.id)
     try {
-      setLoading(true)
-      setError('')
-      const companies = await recruiterApi.getMyCompanies()
-
-      if (!companies || companies.length === 0) {
-        setCompany(null)
-        setError('Bạn chưa chọn công ty.')
-        setLoading(false)
-        return
-      }
-
-      const myCompany = companies[0]
-      setCompany(myCompany)
-      const targetCompanyId = myCompany.companyId || myCompany.id
-
-      if (!targetCompanyId) {
-        setError('Bạn chưa chọn công ty.')
-        setLoading(false)
-        return
-      }
-
-      // Tải danh sách đơn ứng tuyển của công ty từ API
-      const res = await applicationApi.getCompanyApplications(targetCompanyId)
-      const appList = res?.content || (Array.isArray(res) ? res : [])
-      setApplications(appList)
+      await openResumePdf(app.resumeUrl)
     } catch (err) {
-      console.error('Lỗi khi tải danh sách ứng viên:', err)
-      setError('Không thể tải danh sách ứng viên. Vui lòng thử lại sau.')
-    } finally {      setLoading(false)
+      setError(errorMessage(err, 'Không thể mở CV của ứng viên.'))
+    } finally {
+      setViewingId(null)
     }
   }
 
-  // Danh sách các vị trí công việc duy nhất phục vụ Dropdown lọc vị trí
-  const jobOptions = useMemo(() => {
-    const jobs = applications.map((a) => a.jobTitle).filter(Boolean)
-    return Array.from(new Set(jobs))
-  }, [applications])
+  async function handleStatusChange(app, status) {
+    if (!companyId || status === app.status || updatingId !== null) return
+    const targetCompanyId = companyId
+    setUpdatingId(app.id)
+    setError('')
+    setSuccess('')
 
-  // Lọc dữ liệu hiển thị theo Từ khóa, Vị trí và Trạng thái
-  const filteredApplications = useMemo(() => {
-    return applications.filter((app) => {
-      const matchSearch =
-        !searchTerm.trim() ||
-        (app.candidateName && app.candidateName.toLowerCase().includes(searchTerm.toLowerCase())) ||
-        (app.candidateEmail && app.candidateEmail.toLowerCase().includes(searchTerm.toLowerCase())) ||
-        (app.jobTitle && app.jobTitle.toLowerCase().includes(searchTerm.toLowerCase()))
-
-      const matchJob = selectedJob === 'ALL' || app.jobTitle === selectedJob
-      const matchStatus = selectedStatus === 'ALL' || app.status === selectedStatus
-
-      return matchSearch && matchJob && matchStatus
-    })
-  }, [applications, searchTerm, selectedJob, selectedStatus])
+    try {
+      const updated = await applicationApi.updateStatus(targetCompanyId, app.id, status)
+      if (currentCompanyId.current !== targetCompanyId) return
+      setApplications(current => current.map(item =>
+        item.id === app.id ? { ...item, ...updated, status: updated?.status || status } : item
+      ))
+      setSuccess(`Đã cập nhật trạng thái của ${app.candidateName || app.candidateEmail} thành "${statuses.find(s => s.value === status)?.label}".`)
+    } catch (err) {
+      if (currentCompanyId.current === targetCompanyId) {
+        setError(errorMessage(err, 'Không thể cập nhật trạng thái ứng tuyển.'))
+      }
+    } finally {
+      setUpdatingId(null)
+    }
+  }
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Hồ sơ tuyển dụng"
         title="Ứng viên"
-        description="Xem hồ sơ ứng viên và cập nhật trạng thái theo quy trình tuyển dụng."
+        description={company
+          ? `Quản lý hồ sơ ứng tuyển của ${company.name}.`
+          : 'Xem CV ứng viên và cập nhật trạng thái theo quy trình tuyển dụng.'}
       />
 
-      {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800">
-          {error}
-        </div>
-      )}
+      {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</div>}
+      {success && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{success}</div>}
 
       <div className="card rounded-xl border border-slate-200 bg-white p-6">
-        {/* Thanh tìm kiếm và bộ lọc */}
         <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center">
           <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+            <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
-              type="text"
+              type="search"
+              aria-label="Tìm ứng viên"
               placeholder="Tên ứng viên, email, vị trí..."
-              className="w-full rounded-lg border border-slate-200 pl-10 pr-4 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              className="w-full rounded-lg border border-slate-200 py-2 pl-10 pr-4 text-sm outline-none focus:border-jade-500 focus:ring-1 focus:ring-jade-500"
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={event => setSearchTerm(event.target.value)}
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <select
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 focus:border-emerald-500 focus:outline-none"
-              value={selectedJob}
-              onChange={(e) => setSelectedJob(e.target.value)}
-            >
+          <div className="flex flex-wrap gap-3">
+            <select aria-label="Lọc vị trí" className="rounded-lg border border-slate-200 px-3 py-2 text-sm" value={selectedJob} onChange={event => setSelectedJob(event.target.value)}>
               <option value="ALL">Tất cả vị trí</option>
-              {jobOptions.map((job) => (
-                <option key={job} value={job}>
-                  {job}
-                </option>
-              ))}
+              {jobOptions.map(job => <option key={job} value={job}>{job}</option>)}
             </select>
-
-            <select
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 focus:border-emerald-500 focus:outline-none"
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-            >
+            <select aria-label="Lọc trạng thái" className="rounded-lg border border-slate-200 px-3 py-2 text-sm" value={selectedStatus} onChange={event => setSelectedStatus(event.target.value)}>
               <option value="ALL">Tất cả trạng thái</option>
-              <option value="PENDING">Chờ xử lý</option>
-              <option value="REVIEWING">Đang xem xét</option>
-              <option value="INTERVIEW">Phỏng vấn</option>
-              <option value="ACCEPTED">Đã nhận</option>
-              <option value="REJECTED">Từ chối</option>
+              {statuses.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
             </select>
           </div>
         </div>
 
-        {/* Bảng danh sách ứng viên */}
-        {loading ? (
-          <div className="py-12 text-center text-sm text-slate-500">
-            Đang tải danh sách ứng viên...
-          </div>
+        {loading || loadingCompanies ? (
+          <div className="py-12 text-center text-sm text-slate-500">Đang tải hồ sơ ứng viên...</div>
+        ) : !companyId ? (
+          <div className="py-12 text-center text-sm text-slate-500">Hãy chọn hoặc tạo công ty trước khi xem hồ sơ ứng viên.</div>
         ) : filteredApplications.length === 0 ? (
-          <div className="py-16 text-center text-sm text-slate-500">
-            Chưa có hồ sơ ứng tuyển.
-          </div>
+          <div className="py-12 text-center text-sm text-slate-500">Không tìm thấy hồ sơ ứng tuyển phù hợp.</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[850px] text-left text-sm">
               <thead className="border-b border-slate-100 bg-slate-50 font-semibold text-slate-700">
                 <tr>
                   <th className="p-4">Ứng viên</th>
@@ -154,38 +181,39 @@ export default function RecruiterApplications() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-600">
-                {filteredApplications.map((app) => (
+                {filteredApplications.map(app => (
                   <tr key={app.id} className="hover:bg-slate-50">
-                    <td className="p-4 font-semibold text-slate-900">
-                      <div>{app.candidateName || app.candidateEmail}</div>
-                      {app.candidateEmail && (
-                        <div className="text-xs font-normal text-slate-400">{app.candidateEmail}</div>
-                      )}
+                    <td className="p-4">
+                      <p className="font-semibold text-ink">{app.candidateName || app.candidateEmail}</p>
+                      {app.candidateEmail && <p className="text-xs text-slate-500">{app.candidateEmail}</p>}
                     </td>
                     <td className="p-4">{app.jobTitle}</td>
+                    <td className="p-4">{app.candidateExperienceYears != null ? `${app.candidateExperienceYears} năm` : '—'}</td>
                     <td className="p-4">
-                      {app.candidateExperienceYears != null
-                        ? `${app.candidateExperienceYears} năm`
-                        : '—'}
-                    </td>
-                    <td className="p-4">
-                      <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                        {app.status || 'PENDING'}
-                      </span>
+                      <select
+                        aria-label={`Trạng thái ứng tuyển của ${app.candidateName || app.candidateEmail}`}
+                        title="Thay đổi trạng thái ứng tuyển"
+                        value={app.status || 'PENDING'}
+                        onChange={event => handleStatusChange(app, event.target.value)}
+                        disabled={updatingId !== null}
+                        className={`max-w-[170px] cursor-pointer rounded-lg border px-3 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-jade-200 disabled:cursor-wait disabled:opacity-60 ${statusColors[app.status] || statusColors.PENDING}`}
+                      >
+                        {statuses.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                      </select>
+                      {updatingId === app.id && <p className="mt-1 text-xs text-muted">Đang lưu...</p>}
                     </td>
                     <td className="p-4 text-right">
                       {app.resumeUrl ? (
-                        <a
-                          href={app.resumeUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-xs font-semibold text-emerald-700 hover:underline"
+                        <button
+                          type="button"
+                          onClick={() => handleViewCV(app)}
+                          disabled={viewingId === app.id}
+                          className="inline-flex items-center gap-1.5 font-semibold text-jade-700 hover:underline disabled:cursor-wait disabled:opacity-50"
                         >
-                          Xem CV
-                        </a>
-                      ) : (
-                        <span className="text-xs text-slate-400">Không có CV</span>
-                      )}
+                          <FileText size={16} />
+                          {viewingId === app.id ? 'Đang mở...' : 'Xem CV'}
+                        </button>
+                      ) : <span className="text-xs text-slate-400">Không có CV</span>}
                     </td>
                   </tr>
                 ))}

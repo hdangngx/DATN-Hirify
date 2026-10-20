@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import ProtectedRoute from './components/ProtectedRoute'
 import RouteEffects from './components/RouteEffects'
 import DashboardLayout from './layouts/DashboardLayout'
+import { CompanyProvider } from './context/CompanyContext'
 import PublicLayout from './layouts/PublicLayout'
 
 import Home from './pages/public/Home'
@@ -65,7 +66,7 @@ export default function App() {
         <Route path="ai" element={<CandidateAIChat />} />
       </Route>
 
-      <Route path="recruiter" element={<Guard role="recruiter"><DashboardLayout /></Guard>}>
+      <Route path="recruiter" element={<Guard role="recruiter"><CompanyProvider><DashboardLayout /></CompanyProvider></Guard>}>
         <Route index element={<RecruiterDashboard />} />
         <Route path="company" element={<RecruiterCompany />} />
         <Route path="jobs" element={<RecruiterJobs />} />

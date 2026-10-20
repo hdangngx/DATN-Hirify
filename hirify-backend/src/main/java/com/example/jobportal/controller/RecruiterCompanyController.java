@@ -57,6 +57,29 @@ public class RecruiterCompanyController {
                 );
     }
 
+    @PutMapping("/{companyId}")
+    public ResponseEntity<ApiResponse<CompanyMembershipResponse>> updateCompany(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long companyId,
+            @Valid @RequestBody CompanyDTO request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                recruiterCompanyService.updateCompany(principal.getUsername(), companyId, request)));
+    }
+
+    @GetMapping("/{companyId}/members")
+    public ResponseEntity<ApiResponse<List<CompanyJoinRequestResponse>>> getMembers(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long companyId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                recruiterCompanyService.getMembers(principal.getUsername(), companyId)));
+    }
+
+    @DeleteMapping("/{companyId}/members/{membershipId}")
+    public ResponseEntity<ApiResponse<Void>> removeMember(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long companyId,
+            @PathVariable Long membershipId) {
+        recruiterCompanyService.removeMember(principal.getUsername(), companyId, membershipId);
+        return ResponseEntity.ok(ApiResponse.success("Đã xóa HR khỏi công ty", null));
+    }
+
     @GetMapping("/search")
     public ResponseEntity<ApiResponse<List<CompanyDTO>>> searchCompanies(
             @RequestParam(defaultValue = "") String keyword

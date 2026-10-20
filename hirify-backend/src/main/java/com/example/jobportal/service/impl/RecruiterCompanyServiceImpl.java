@@ -89,6 +89,54 @@ public class RecruiterCompanyServiceImpl implements RecruiterCompanyService {
     }
 
     @Override
+    @Transactional
+    public CompanyMembershipResponse updateCompany(String email, Long companyId, CompanyDTO request) {
+        User recruiter = getRecruiter(email);
+        requireMainHr(recruiter.getId(), companyId);
+        Company company = companyRepository.findById(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Công ty", "id", companyId));
+        company.setName(request.getName().trim());
+        company.setLogoUrl(request.getLogoUrl());
+        company.setWebsite(request.getWebsite());
+        company.setAddress(request.getAddress());
+        company.setDescription(request.getDescription());
+        company.setCompanySize(request.getCompanySize());
+        companyRepository.save(company);
+        return mapToResponse(companyRecruiterRepository
+                .findByRecruiter_IdAndCompany_Id(recruiter.getId(), companyId).orElseThrow());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CompanyJoinRequestResponse> getMembers(String email, Long companyId) {
+        User recruiter = getRecruiter(email);
+        CompanyRecruiter current = companyRecruiterRepository
+                .findByRecruiter_IdAndCompany_Id(recruiter.getId(), companyId)
+                .orElseThrow(() -> new UnauthorizedException("Bạn không thuộc công ty này!"));
+        if (current.getStatus() != CompanyRecruiterStatus.APPROVED) {
+            throw new UnauthorizedException("Bạn chưa được duyệt!");
+        }
+        return companyRecruiterRepository
+                .findByCompany_IdAndStatus(companyId, CompanyRecruiterStatus.APPROVED)
+                .stream().map(this::mapJoinRequest).toList();
+    }
+
+    @Override
+    @Transactional
+    public void removeMember(String email, Long companyId, Long membershipId) {
+        User recruiter = getRecruiter(email);
+        requireMainHr(recruiter.getId(), companyId);
+        CompanyRecruiter member = companyRecruiterRepository.findById(membershipId)
+                .orElseThrow(() -> new ResourceNotFoundException("Thành viên", "id", membershipId));
+        if (!member.getCompany().getId().equals(companyId)
+                || member.getStatus() != CompanyRecruiterStatus.APPROVED
+                || member.getRole() != CompanyRecruiterRole.HR) {
+            throw new BadRequestException("Chỉ có thể xóa HR thường đang hoạt động.");
+        }
+        companyRecruiterRepository.delete(member);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<CompanyDTO> searchCompanies(
             String keyword
@@ -123,14 +171,15 @@ public class RecruiterCompanyServiceImpl implements RecruiterCompanyService {
                         )
                 );
 
-        if (companyRecruiterRepository
-                .existsByRecruiter_IdAndCompany_Id(
-                        recruiter.getId(),
-                        companyId
-                )) {
-            throw new BadRequestException(
-                    "Bạn đã có yêu cầu hoặc đã thuộc công ty này!"
-            );
+        var existing = companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(recruiter.getId(), companyId);
+        if (existing.isPresent()) {
+            CompanyRecruiter previous = existing.get();
+            if (previous.getStatus() != CompanyRecruiterStatus.REJECTED) {
+                throw new BadRequestException("Bạn đã thuộc công ty hoặc đã gửi yêu cầu!");
+            }
+            previous.setStatus(CompanyRecruiterStatus.PENDING);
+            previous.setRole(CompanyRecruiterRole.HR);
+            return mapJoinRequest(companyRecruiterRepository.save(previous));
         }
 
         CompanyRecruiter membership =

@@ -10,7 +10,7 @@ import {
   useParams,
 } from 'react-router'
 import PageHeader from '../../components/PageHeader'
-import companyService from '../../services/companyService'
+import { useCompany } from '../../context/CompanyContext'
 import jobService from '../../services/jobService'
 
 const categoryOptions = [
@@ -83,6 +83,7 @@ function getErrorMessage(error) {
 }
 
 export default function RecruiterJobForm() {
+  const { company: selectedCompany } = useCompany()
   const { id } = useParams()
   const navigate = useNavigate()
   const editing = Boolean(id)
@@ -104,25 +105,12 @@ export default function RecruiterJobForm() {
 
   useEffect(() => {
     loadData()
-  }, [id])
+  }, [id, selectedCompany?.companyId])
 
   async function loadData() {
     try {
       setLoading(true)
       setError('')
-
-      const companies =
-        await companyService.getMyCompanies()
-
-      const currentCompanyId =
-        companyService.getCurrentCompanyId()
-
-      const selectedCompany =
-        companies.find(
-          (item) =>
-            item.companyId ===
-            currentCompanyId,
-        ) || null
 
       setCompany(selectedCompany)
 
@@ -229,7 +217,7 @@ export default function RecruiterJobForm() {
         deadline:
           form.deadline || null,
 
-        skillIds: [],
+        skillIds: editing ? null : [],
       }
 
       if (editing) {

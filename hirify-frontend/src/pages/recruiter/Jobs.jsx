@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageHeader from '../../components/PageHeader'
 import recruiterApi from '../../services/recruiterApi'
+import { useCompany } from '../../context/CompanyContext'
 
 export default function RecruiterJobs() {
+  const { company: selectedCompany } = useCompany()
   const [jobs, setJobs] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -12,20 +14,19 @@ export default function RecruiterJobs() {
 
   useEffect(() => {
     initCompanyAndJobs()
-  }, [])
+  }, [selectedCompany?.companyId])
 
   async function initCompanyAndJobs() {
     try {
       setLoading(true)
       setError('')
-      const companies = await recruiterApi.getMyCompanies()
-      if (!companies || companies.length === 0) {
-        setError('Bạn chưa chọn hoặc chưa tạo công ty. Vui lòng tạo công ty trước.')
-        setLoading(false)
+      if (!selectedCompany) {
+        setJobs([])
+        setCompanyId(null)
+        setError('Hãy tạo hoặc chọn công ty trước.')
         return
       }
-      const currentCompany = companies[0]
-      const targetCompanyId = currentCompany.companyId || currentCompany.id
+      const targetCompanyId = selectedCompany.companyId
       setCompanyId(targetCompanyId)
 
       const jobsData = await recruiterApi.getCompanyJobs(targetCompanyId)

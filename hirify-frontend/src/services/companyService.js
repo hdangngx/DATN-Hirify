@@ -13,6 +13,18 @@ const companyService = {
     return unwrap(await api.post('/recruiter/companies', data))
   },
 
+  async updateCompany(companyId, data) {
+    return unwrap(await api.put(`/recruiter/companies/${companyId}`, data))
+  },
+
+  async getMembers(companyId) {
+    return unwrap(await api.get(`/recruiter/companies/${companyId}/members`))
+  },
+
+  async removeMember(companyId, membershipId) {
+    return unwrap(await api.delete(`/recruiter/companies/${companyId}/members/${membershipId}`))
+  },
+
   async searchCompanies(keyword) {
     return unwrap(
       await api.get('/recruiter/companies/search', {
@@ -51,20 +63,20 @@ const companyService = {
     )
   },
 
-  getCurrentCompanyId() {
-    const value = localStorage.getItem(CURRENT_COMPANY_KEY)
+  getCurrentCompanyId(userId) {
+    const value = localStorage.getItem(`${CURRENT_COMPANY_KEY}_${userId}`)
     return value ? Number(value) : null
   },
 
-  setCurrentCompanyId(companyId) {
+  setCurrentCompanyId(companyId, userId) {
     localStorage.setItem(
-      CURRENT_COMPANY_KEY,
+      `${CURRENT_COMPANY_KEY}_${userId}`,
       String(companyId),
     )
   },
 
-  clearCurrentCompany() {
-    localStorage.removeItem(CURRENT_COMPANY_KEY)
+  clearCurrentCompany(userId) {
+    localStorage.removeItem(`${CURRENT_COMPANY_KEY}_${userId}`)
   },
 }
 

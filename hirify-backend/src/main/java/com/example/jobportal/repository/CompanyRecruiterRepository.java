@@ -34,6 +34,8 @@ public interface CompanyRecruiterRepository
             CompanyRecruiterStatus status
     );
 
+    long countByCompany_IdAndRoleAndStatus(Long companyId, CompanyRecruiterRole role, CompanyRecruiterStatus status);
+
     boolean existsByRecruiter_IdAndCompany_Id(
             Long recruiterId,
             Long companyId
