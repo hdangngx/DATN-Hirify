@@ -19,12 +19,26 @@ export default function AdminDashboard() {
       setLoading(true)
       const [statsData, usersData, jobsData] = await Promise.all([
         adminApi.getDashboardStats().catch(() => null),
-        adminApi.getUsers(0, 5).catch(() => null),
-        adminApi.getJobs(0, 5).catch(() => null),
+        adminApi.getUsers({ page: 0, size: 5 }).catch(() => null),
+        adminApi.getJobs({ page: 0, size: 5 }).catch(() => null),
       ])
       setStats(statsData)
-      setUsers(usersData?.content || [])
-      setJobs(jobsData?.content || [])
+
+      // Bóc tách dữ liệu người dùng an toàn đa tầng
+      const userList =
+        usersData?.content ||
+        usersData?.data?.data?.content ||
+        usersData?.data?.content ||
+        (Array.isArray(usersData) ? usersData : [])
+      setUsers(userList)
+
+      // Bóc tách dữ liệu bài đăng an toàn đa tầng
+      const jobList =
+        jobsData?.content ||
+        jobsData?.data?.data?.content ||
+        jobsData?.data?.content ||
+        (Array.isArray(jobsData) ? jobsData : [])
+      setJobs(jobList)
     } finally {
       setLoading(false)
     }

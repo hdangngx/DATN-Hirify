@@ -30,7 +30,7 @@ public class AuthController {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider tokenProvider;
 
-  
+    // 1. Đăng ký
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> registerUser(@Valid @RequestBody RegisterRequest registerRequest) {
         if (userRepository.existsByEmail(registerRequest.getEmail())) {
@@ -40,28 +40,27 @@ public class AuthController {
         }
 
         RoleName roleName = RoleName.ROLE_CANDIDATE;
-
-if (registerRequest.getRole() != null && !registerRequest.getRole().isBlank()) {
-    String requestedRole = registerRequest.getRole().trim().toUpperCase();
-
-    if ("ROLE_RECRUITER".equals(requestedRole)) {
-        roleName = RoleName.ROLE_RECRUITER;
-    } else if (!"ROLE_CANDIDATE".equals(requestedRole)) {
-        throw new BadRequestException(
-                "Chỉ được đăng ký tài khoản Ứng viên hoặc Nhà tuyển dụng"
-        );
-    }
-}
+        if (registerRequest.getRole() != null && !registerRequest.getRole().isBlank()) {
+            String requestedRole = registerRequest.getRole().trim().toUpperCase();
+            if ("ROLE_RECRUITER".equals(requestedRole)) {
+                roleName = RoleName.ROLE_RECRUITER;
+            } else if (!"ROLE_CANDIDATE".equals(requestedRole)) {
+                throw new BadRequestException(
+                    "Chỉ được đăng ký tài khoản Ứng viên hoặc Nhà tuyển dụng"
+                );
+            }
+        }
 
         // Lấy Role từ CSDL
         Role userRole = roleRepository.findByName(roleName)
-                .orElseThrow(() -> new RuntimeException("Lỗi: Không tìm thấy quyền trong hệ thống!"));
+            .orElseThrow(() -> new RuntimeException("Lỗi: Không tìm thấy quyền trong hệ thống!"));
 
         User user = new User();
         user.setEmail(registerRequest.getEmail());
         user.setPassword(passwordEncoder.encode(registerRequest.getPassword()));
         user.setFullName(registerRequest.getFullName());
         user.setRole(userRole);
+        user.setIsActive(true);
         userRepository.save(user);
 
         return ResponseEntity.ok(
@@ -76,11 +75,18 @@ if (registerRequest.getRole() != null && !registerRequest.getRole().isBlank()) {
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> authenticateUser(@Valid @RequestBody LoginRequest loginRequest) {
         User user = userRepository.findByEmail(loginRequest.getEmail())
-                .orElseThrow(() -> new RuntimeException("Email không tồn tại!"));
+            .orElseThrow(() -> new RuntimeException("Email không tồn tại!"));
 
         if (!passwordEncoder.matches(loginRequest.getPassword(), user.getPassword())) {
             return ResponseEntity.badRequest().body(
                 AuthResponse.builder().message("Mật khẩu không chính xác!").build()
+            );
+        }
+
+        // KIỂM TRA TÀI KHOẢN ĐÃ BỊ KHÓA HAY CHƯA
+        if (Boolean.FALSE.equals(user.getIsActive())) {
+            return ResponseEntity.badRequest().body(
+                AuthResponse.builder().message("Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên!").build()
             );
         }
 
@@ -108,7 +114,12 @@ if (registerRequest.getRole() != null && !registerRequest.getRole().isBlank()) {
         }
 
         User user = userRepository.findByEmail(userPrincipal.getUsername())
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin người dùng!"));
+            .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin người dùng!"));
+
+        // Nếu tài khoản bị khóa trong lúc đang đăng nhập thì từ chối
+        if (Boolean.FALSE.equals(user.getIsActive())) {
+            return ResponseEntity.status(403).build();
+        }
 
         return ResponseEntity.ok(
             UserResponse.builder()
@@ -124,12 +135,15 @@ if (registerRequest.getRole() != null && !registerRequest.getRole().isBlank()) {
     @PostMapping("/refresh")
     public ResponseEntity<AuthResponse> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
         String refreshToken = request.getRefreshToken();
-
         if (refreshToken != null && tokenProvider.validateToken(refreshToken)) {
             String email = tokenProvider.getEmailFromToken(refreshToken);
             User user = userRepository.findByEmail(email).orElse(null);
-
             if (user != null && refreshToken.equals(user.getRefreshToken())) {
+                if (Boolean.FALSE.equals(user.getIsActive())) {
+                    return ResponseEntity.status(403).body(
+                        AuthResponse.builder().message("Tài khoản đã bị khóa!").build()
+                    );
+                }
                 String newAccessToken = tokenProvider.generateAccessToken(email);
                 return ResponseEntity.ok(
                     AuthResponse.builder()

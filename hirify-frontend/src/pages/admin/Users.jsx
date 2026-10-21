@@ -2,8 +2,10 @@ import { Shield, UserCheck, UserX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
 import adminApi from '../../services/adminApi'
+import { useAuth } from '../../context/AuthContext'
 
 export default function AdminUsers() {
+  const { user: currentUser } = useAuth()
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState({ type: '', text: '' })
@@ -15,8 +17,13 @@ export default function AdminUsers() {
   async function fetchUsers() {
     try {
       setLoading(true)
-      const data = await adminApi.getUsers(0, 50)
-      setUsers(data?.content || [])
+      const data = await adminApi.getUsers({ page: 0, size: 50 })
+      const content =
+        data?.content ||
+        data?.data?.data?.content ||
+        data?.data?.content ||
+        (Array.isArray(data) ? data : [])
+      setUsers(content)
     } catch (err) {
       setMessage({
         type: 'error',
@@ -86,43 +93,54 @@ export default function AdminUsers() {
                     </td>
                   </tr>
                 ) : (
-                  users.map((u) => (
-                    <tr key={u.id} className="hover:bg-slate-50">
-                      <td className="p-4 font-medium">{u.id}</td>
-                      <td className="p-4 font-semibold text-ink">{u.fullName || 'Chưa cập nhật'}</td>
-                      <td className="p-4">{u.email}</td>
-                      <td className="p-4">{u.phoneNumber || '—'}</td>
-                      <td className="p-4">
-                        <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                          <Shield size={12} /> {u.role}
-                        </span>
-                      </td>
-                      <td className="p-4">
-                        {u.isActive ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-md">
-                            Hoạt động
+                  users.map((u) => {
+                    const isSelfOrAdmin =
+                      u.email === currentUser?.email ||
+                      u.id === currentUser?.id ||
+                      u.role === 'ROLE_ADMIN'
+
+                    return (
+                      <tr key={u.id} className="hover:bg-slate-50">
+                        <td className="p-4 font-medium">{u.id}</td>
+                        <td className="p-4 font-semibold text-ink">{u.fullName || 'Chưa cập nhật'}</td>
+                        <td className="p-4">{u.email}</td>
+                        <td className="p-4">{u.phoneNumber || '—'}</td>
+                        <td className="p-4">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                            <Shield size={12} /> {u.role}
                           </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-50 px-2 py-1 rounded-md">
-                            Bị khóa
-                          </span>
-                        )}
-                      </td>
-                      <td className="p-4 text-right">
-                        <button
-                          onClick={() => handleToggleStatus(u.id)}
-                          className={`inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border transition ${
-                            u.isActive
-                              ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
-                              : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                          }`}
-                        >
-                          {u.isActive ? <UserX size={14} /> : <UserCheck size={14} />}
-                          {u.isActive ? 'Khóa' : 'Kích hoạt'}
-                        </button>
-                      </td>
-                    </tr>
-                  ))
+                        </td>
+                        <td className="p-4">
+                          {u.isActive ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-md">
+                              Hoạt động
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-50 px-2 py-1 rounded-md">
+                              Bị khóa
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-4 text-right">
+                          {isSelfOrAdmin ? (
+                            <span className="text-xs text-slate-400 italic font-medium">—</span>
+                          ) : (
+                            <button
+                              onClick={() => handleToggleStatus(u.id)}
+                              className={`inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border transition ${
+                                u.isActive
+                                  ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                                  : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                              }`}
+                            >
+                              {u.isActive ? <UserX size={14} /> : <UserCheck size={14} />}
+                              {u.isActive ? 'Khóa' : 'Kích hoạt'}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })
                 )}
               </tbody>
             </table>
