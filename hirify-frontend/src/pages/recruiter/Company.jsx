@@ -88,7 +88,9 @@ export default function RecruiterCompany() {
         <button type="button" key={c.companyId} onClick={() => { selectCompany(c.companyId); setMode('detail') }}
           className={`rounded-xl border p-4 text-left transition ${companyId === c.companyId ? 'border-jade-600 bg-jade-50' : 'border-slate-200 hover:border-jade-300'}`}>
           <span className="flex items-center gap-2 font-semibold"><Building2 size={18}/>{c.name}</span>
-          <span className="mt-2 block text-sm text-slate-500">{c.role === 'MAIN_HR' ? 'Main HR' : 'HR'} · Đã duyệt</span>
+          <span className="mt-2 block text-sm text-slate-500">
+            {c.role === 'MAIN_HR' ? 'Main HR' : 'HR'} · {c.companyStatus === 'APPROVED' ? 'Đã duyệt' : c.companyStatus === 'REJECTED' ? 'Từ chối' : 'Chờ duyệt'}
+          </span>
         </button>)}</div> : <p className="text-slate-500">Bạn chưa tham gia công ty nào. Hãy tạo công ty hoặc tìm công ty để gửi yêu cầu.</p>}
     </section>
 

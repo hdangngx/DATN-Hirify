@@ -1,59 +1,175 @@
 import api from './api'
 
 const adminApi = {
+  // ==========================================
+  // 1. THỐNG KÊ DASHBOARD (Dashboard & Analytics)
+  // ==========================================
   getDashboardStats: async () => {
-    const res = await api.get('/admin/dashboard/stats')
-    return res.data?.data || res.data
+    const response = await api.get('/admin/dashboard/stats')
+    return response.data?.data || response.data
   },
 
-  getUsers: async (page = 0, size = 50) => {
-    const res = await api.get(`/admin/users?page=${page}&size=${size}`)
-    return res.data?.data || res.data
+  getAnalyticsData: async (params) => {
+    const response = await api.get('/admin/dashboard/analytics', { params })
+    return response.data?.data || response.data
+  },
+
+  // ==========================================
+  // 2. QUẢN LÝ DOANH NGHIỆP (Companies Management)
+  // ==========================================
+  // Lấy danh sách doanh nghiệp (Trả về nguyên response Axios để Component tự giải mã Page<T>)
+  getCompanies: async (params) => {
+    const response = await api.get('/admin/companies', { params })
+    return response
+  },
+
+  getCompanyById: async (id) => {
+    const response = await api.get(`/admin/companies/${id}`)
+    return response.data?.data || response.data
+  },
+
+  approveCompany: async (companyId) => {
+    const response = await api.patch(`/admin/companies/${companyId}/approve`)
+    return response.data
+  },
+
+  rejectCompany: async (companyId, reason) => {
+    const response = await api.patch(`/admin/companies/${companyId}/reject`, null, {
+      params: { reason },
+    })
+    return response.data
+  },
+
+  deleteCompany: async (companyId) => {
+    const response = await api.delete(`/admin/companies/${companyId}`)
+    return response.data
+  },
+
+  updateCompanyStatus: async (companyId, status) => {
+    const response = await api.patch(`/admin/companies/${companyId}/status`, { status })
+    return response.data
+  },
+
+  // ==========================================
+  // 3. QUẢN LÝ NGƯỜI DÙNG (Users Management)
+  // ==========================================
+  getUsers: async (params) => {
+    const response = await api.get('/admin/users', { params })
+    return response
+  },
+
+  getUserById: async (id) => {
+    const response = await api.get(`/admin/users/${id}`)
+    return response.data?.data || response.data
+  },
+
+  createUser: async (userData) => {
+    const response = await api.post('/admin/users', userData)
+    return response.data
+  },
+
+  updateUser: async (id, userData) => {
+    const response = await api.put(`/admin/users/${id}`, userData)
+    return response.data
   },
 
   toggleUserStatus: async (userId) => {
-    const res = await api.patch(`/admin/users/${userId}/toggle-status`)
-    return res.data?.data || res.data
+    const response = await api.patch(`/admin/users/${userId}/toggle-status`)
+    return response.data
   },
 
-  getCompanies: async (page = 0, size = 50) => {
-    const res = await api.get(`/admin/companies?page=${page}&size=${size}`)
-    return res.data?.data || res.data
+  deleteUser: async (userId) => {
+    const response = await api.delete(`/admin/users/${userId}`)
+    return response.data
   },
 
-  getJobs: async (page = 0, size = 50) => {
-    const res = await api.get(`/admin/jobs?page=${page}&size=${size}`)
-    return res.data?.data || res.data
+  // ==========================================
+  // 4. QUẢN LÝ BÀI TIỂU DỤNG (Jobs Management)
+  // ==========================================
+  getJobs: async (params) => {
+    const response = await api.get('/admin/jobs', { params })
+    return response
   },
 
-  getSkills: async () => {
-    const res = await api.get('/admin/skills')
-    return res.data?.data || res.data
-  },
-
-  createSkill: async (skillData) => {
-    const res = await api.post('/admin/skills', skillData)
-    return res.data?.data || res.data
-  },
-
-  updateSkill: async (id, skillData) => {
-    const res = await api.put(`/admin/skills/${id}`, skillData)
-    return res.data?.data || res.data
-  },
-
-  deleteSkill: async (id) => {
-    const res = await api.delete(`/admin/skills/${id}`)
-    return res.data?.data || res.data
+  getJobById: async (id) => {
+    const response = await api.get(`/admin/jobs/${id}`)
+    return response.data?.data || response.data
   },
 
   approveJob: async (jobId) => {
-    const res = await api.patch(`/admin/moderation/jobs/${jobId}/approve`)
-    return res.data?.data || res.data
+    const response = await api.patch(`/admin/jobs/${jobId}/approve`)
+    return response.data
   },
 
   rejectJob: async (jobId, reason) => {
-    const res = await api.patch(`/admin/moderation/jobs/${jobId}/reject?reason=${encodeURIComponent(reason)}`)
-    return res.data?.data || res.data
+    const response = await api.patch(`/admin/jobs/${jobId}/reject`, null, {
+      params: { reason },
+    })
+    return response.data
+  },
+
+  toggleJobStatus: async (jobId) => {
+    const response = await api.patch(`/admin/jobs/${jobId}/toggle-status`)
+    return response.data
+  },
+
+  deleteJob: async (jobId) => {
+    const response = await api.delete(`/admin/jobs/${jobId}`)
+    return response.data
+  },
+
+  // ==========================================
+  // 5. QUẢN LÝ KỸ NĂNG (Skills Management)
+  // ==========================================
+  getSkills: async (params) => {
+    const response = await api.get('/admin/skills', { params })
+    return response.data?.data || response.data
+  },
+
+  createSkill: async (skillData) => {
+    const response = await api.post('/admin/skills', skillData)
+    return response.data
+  },
+
+  updateSkill: async (id, skillData) => {
+    const response = await api.put(`/admin/skills/${id}`, skillData)
+    return response.data
+  },
+
+  deleteSkill: async (id) => {
+    const response = await api.delete(`/admin/skills/${id}`)
+    return response.data
+  },
+
+  // ==========================================
+  // 6. QUẢN LÝ DANH MỤC NGÀNH NGHỀ (Categories)
+  // ==========================================
+  getCategories: async (params) => {
+    const response = await api.get('/admin/categories', { params })
+    return response.data?.data || response.data
+  },
+
+  createCategory: async (categoryData) => {
+    const response = await api.post('/admin/categories', categoryData)
+    return response.data
+  },
+
+  updateCategory: async (id, categoryData) => {
+    const response = await api.put(`/admin/categories/${id}`, categoryData)
+    return response.data
+  },
+
+  deleteCategory: async (id) => {
+    const response = await api.delete(`/admin/categories/${id}`)
+    return response.data
+  },
+
+  // ==========================================
+  // 7. QUẢN LÝ ỨNG TUYỂN (Applications Overview)
+  // ==========================================
+  getApplications: async (params) => {
+    const response = await api.get('/admin/applications', { params })
+    return response
   },
 }
 

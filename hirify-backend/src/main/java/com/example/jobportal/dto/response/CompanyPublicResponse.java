@@ -10,7 +10,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CompanyPublicResponse {
-
     private Long id;
     private String name;
     private String logoUrl;
@@ -18,6 +17,6 @@ public class CompanyPublicResponse {
     private String address;
     private String description;
     private String companySize;
-
+    private String status;
     private long openJobs;
 }

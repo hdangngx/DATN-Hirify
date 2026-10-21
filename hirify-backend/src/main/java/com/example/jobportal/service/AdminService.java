@@ -27,11 +27,21 @@ public interface AdminService {
 
     void deleteSkill(Long id);
 
-    Page<JobResponse> getJobs(int page, int size);
+    Page<JobResponse> getJobs(String status, String keyword, int page, int size);
 
-    Page<CompanyPublicResponse> getAllCompanies(int page, int size);
+    Page<JobResponse> getPendingJobs(int page, int size);
 
     JobResponse approveJob(Long jobId);
 
     JobResponse rejectJob(Long jobId, String reason);
+
+    void deleteJob(Long jobId);
+
+    Page<CompanyPublicResponse> getAllCompanies(String keyword, String status, int page, int size);
+
+    CompanyPublicResponse approveCompany(Long companyId);
+
+    CompanyPublicResponse rejectCompany(Long companyId, String reason);
+
+    void deleteCompany(Long companyId);
 }

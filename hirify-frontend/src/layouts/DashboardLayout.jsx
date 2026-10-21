@@ -1,7 +1,7 @@
 import {
   BarChart3, Bot, BriefcaseBusiness, Building2, ChevronDown, FileText, FolderKanban,
   LayoutDashboard, LogOut, Menu, MessageSquareText, Search, Tags, UserRound,
-  UsersRound, X, Bookmark, Sparkles,
+  UsersRound, X, Bookmark, Sparkles, AlertCircle
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
@@ -36,7 +36,6 @@ const menus = {
     { to: '/admin/chat-logs', label: 'Lịch sử trò chuyện', icon: MessageSquareText },
   ],
 }
-
 const labels = { candidate: 'Ứng viên', recruiter: 'Nhà tuyển dụng', admin: 'Quản trị viên' }
 
 export default function DashboardLayout() {
@@ -58,7 +57,6 @@ function DashboardShell({ companyState = null }) {
   const location = useLocation()
 
   useEffect(() => { setAccountOpen(false) }, [location.pathname])
-
   useEffect(() => {
     if (!accountOpen) return
     const closeOutside = (event) => {
@@ -80,11 +78,14 @@ function DashboardShell({ companyState = null }) {
     await logout()
     navigate('/', { viewTransition: true })
   }
+
   const menu = menus[user?.role] || []
   const currentItem = [...menu]
     .sort((a, b) => b.to.length - a.to.length)
     .find((item) => item.end ? location.pathname === item.to : location.pathname.startsWith(item.to))
   const currentLabel = currentItem?.label || 'Không gian làm việc'
+
+  const currentCompanyStatus = companyState?.company?.companyStatus || companyState?.company?.status || 'PENDING'
 
   const sidebar = (
     <>
@@ -92,9 +93,11 @@ function DashboardShell({ companyState = null }) {
       <div className="px-5 py-6">
         <div className="mb-5 flex items-center gap-3 rounded-xl border border-jade-100 bg-jade-50 p-4">
           <div className="grid h-12 w-12 place-items-center rounded-lg bg-jade-300 text-sm font-semibold text-jade-900">{user?.avatar}</div>
-          <div className="min-w-0"><p className="truncate text-base font-semibold text-ink">{user?.name}</p><p className="mt-0.5 text-[13px] font-semibold uppercase tracking-[0.04em] text-muted">{labels[user?.role]}</p></div>
+          <div className="min-w-0">
+            <p className="truncate text-base font-semibold text-ink">{user?.name}</p>
+            <p className="mt-0.5 text-[13px] font-semibold uppercase tracking-[0.04em] text-muted">{labels[user?.role]}</p>
+          </div>
         </div>
-
         <p className="mb-2 px-4 text-[12px] font-semibold uppercase tracking-[0.08em] text-[#8b9388]">Điều hướng</p>
         <nav className="grid gap-1.5">
           {menu.map(({ to, label, icon: Icon, end }) => (
@@ -111,7 +114,6 @@ function DashboardShell({ companyState = null }) {
           ))}
         </nav>
       </div>
-
       <div className="mt-auto border-t border-[#e3e7e0] p-4">
         <Link viewTransition to="/" className="flex items-center gap-3.5 rounded-xl px-4 py-3 text-base font-semibold text-[#5f685c] transition-colors hover:bg-[#f4f6f2] hover:text-ink"><BriefcaseBusiness size={18} /> Trở về Hirify</Link>
         <button type="button" onClick={() => { setMobileOpen(false); setAccountOpen(true) }} className="mt-1 flex w-full items-center gap-3.5 rounded-xl px-4 py-3 text-base font-semibold text-[#5f685c] transition-colors hover:bg-[#f4f6f2] hover:text-ink"><UserRound size={18} /> Tài khoản</button>
@@ -123,7 +125,6 @@ function DashboardShell({ companyState = null }) {
   return (
     <div className="min-h-screen bg-[#f6f7f4]">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[288px] flex-col border-r border-[#e1e5de] bg-white lg:flex">{sidebar}</aside>
-
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-black/35" onClick={() => setMobileOpen(false)} />
@@ -133,7 +134,6 @@ function DashboardShell({ companyState = null }) {
           </aside>
         </div>
       )}
-
       <div className="lg:pl-[288px]">
         <header className="sticky top-0 z-20 border-b border-[#e1e5de] bg-white/96 backdrop-blur-md">
           <div className="flex min-h-[82px] flex-wrap items-center justify-between gap-x-5 gap-y-3 px-4 py-3 sm:px-6 lg:px-8">
@@ -146,7 +146,6 @@ function DashboardShell({ companyState = null }) {
                 <h1 className="mt-0.5 truncate whitespace-nowrap text-[20px] font-semibold tracking-[-0.02em] text-ink sm:text-[22px]">{currentLabel}</h1>
               </div>
             </div>
-
             <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
               {companyState && (
                 <div className="flex min-w-0 items-center gap-2 rounded-xl border border-[#dce3d5] bg-white px-3 py-2 shadow-sm">
@@ -159,15 +158,18 @@ function DashboardShell({ companyState = null }) {
                     className="w-[125px] min-w-0 cursor-pointer truncate bg-transparent text-[14px] font-semibold text-ink outline-none disabled:cursor-wait disabled:text-muted sm:w-[165px] xl:w-[210px]"
                   >
                     {!companyState.companyId && <option value="">Chưa có công ty</option>}
-                    {companyState.companies.map((company) => (
-                      <option key={company.companyId} value={company.companyId}>
-                        {company.name} ({company.role === 'MAIN_HR' ? 'Main HR' : 'HR'})
-                      </option>
-                    ))}
+                    {companyState.companies.map((comp) => {
+                      const compStatus = comp.companyStatus || comp.status || 'PENDING'
+                      const statusText = compStatus === 'APPROVED' ? 'Đã duyệt' : compStatus === 'REJECTED' ? 'Từ chối' : 'Chờ duyệt'
+                      return (
+                        <option key={comp.companyId} value={comp.companyId}>
+                          {comp.name} ({statusText})
+                        </option>
+                      )
+                    })}
                   </select>
                 </div>
               )}
-
               <div ref={accountRef} className="relative shrink-0">
                 <button
                   type="button"
@@ -180,7 +182,6 @@ function DashboardShell({ companyState = null }) {
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-jade-200 text-sm font-semibold text-jade-900">{user?.avatar}</span>
                   <ChevronDown size={15} className={'text-muted transition-transform ' + (accountOpen ? 'rotate-180' : '')} />
                 </button>
-
                 {accountOpen && (
                   <div id="hirify-account-menu" className="absolute right-0 top-full z-50 mt-2 w-[min(88vw,300px)] overflow-hidden rounded-xl border border-[#e1e5de] bg-white shadow-[0_14px_40px_rgba(31,41,31,0.14)]">
                     <div className="border-b border-[#edf0e9] px-4 py-4">
@@ -216,6 +217,16 @@ function DashboardShell({ companyState = null }) {
             </div>
           </div>
         </header>
+
+        {user?.role === 'recruiter' && currentCompanyStatus !== 'APPROVED' && (
+          <div className="bg-amber-50 border-b border-amber-200 px-6 py-3 text-amber-800 text-sm font-medium flex items-center gap-2">
+            <AlertCircle size={18} className="shrink-0" />
+            {currentCompanyStatus === 'REJECTED'
+              ? 'Công ty của bạn đã bị từ chối duyệt. Bạn không thể tạo tin tuyển dụng hay thực hiện thao tác quản trị cho công ty này.'
+              : 'Công ty của bạn đang trong trạng thái chờ Admin phê duyệt. Tính năng đăng tin tuyển dụng sẽ tạm thời bị giới hạn cho đến khi được duyệt.'}
+          </div>
+        )}
+
         <main className="p-6 sm:p-8 lg:p-10 xl:p-12">
           <div key={location.pathname} className="route-content"><Outlet /></div>
         </main>

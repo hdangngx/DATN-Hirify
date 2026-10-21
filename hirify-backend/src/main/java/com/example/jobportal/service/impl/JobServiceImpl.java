@@ -121,15 +121,15 @@ public class JobServiceImpl implements JobService {
                 .title(request.getTitle())
                 .description(request.getDescription())
                 .requirements(request.getRequirements())
-                .benefits(request.getBenefits()) // 👈 Bổ sung
-                .level(request.getLevel())       // 👈 Bổ sung
+                .benefits(request.getBenefits())
+                .level(request.getLevel())
                 .location(request.getLocation())
                 .category(request.getCategory())
                 .jobType(request.getJobType())
                 .minSalary(request.getMinSalary())
                 .maxSalary(request.getMaxSalary())
                 .deadline(request.getDeadline())
-                .status(JobStatus.PUBLISHED)
+                .status(JobStatus.PENDING_APPROVAL) // Chuyển sang chờ Admin duyệt
                 .company(company)
                 .skills(skills)
                 .build();
@@ -138,36 +138,39 @@ public class JobServiceImpl implements JobService {
         return mapToJobResponse(savedJob);
     }
 
-    @Override
-    @Transactional
-    public JobResponse updateJob(
-            String recruiterEmail,
-            Long companyId,
-            Long jobId,
-            JobCreateRequest request
-    ) {
+@Override
+@Transactional
+public JobResponse updateJob(
+        String recruiterEmail,
+        Long companyId,
+        Long jobId,
+        JobCreateRequest request
+        ) {
         requireCompanyMembership(recruiterEmail, companyId);
         Job job = requireCompanyJob(companyId, jobId);
-
+        
         job.setTitle(request.getTitle());
         job.setDescription(request.getDescription());
         job.setRequirements(request.getRequirements());
-        job.setBenefits(request.getBenefits()); // 👈 Bổ sung
-        job.setLevel(request.getLevel());       // 👈 Bổ sung
+        job.setBenefits(request.getBenefits());
+        job.setLevel(request.getLevel());
         job.setLocation(request.getLocation());
         job.setCategory(request.getCategory());
         job.setJobType(request.getJobType());
         job.setMinSalary(request.getMinSalary());
         job.setMaxSalary(request.getMaxSalary());
         job.setDeadline(request.getDeadline());
-
+        
         if (request.getSkillIds() != null) {
-            job.setSkills(resolveSkills(request.getSkillIds()));
+                job.setSkills(resolveSkills(request.getSkillIds()));
         }
-
+        
+        // Bổ sung: Chuyển trạng thái tin về chờ Admin duyệt lại khi Recruiter sửa tin
+        job.setStatus(JobStatus.PENDING_APPROVAL);
+        
         Job updatedJob = jobRepository.save(job);
         return mapToJobResponse(updatedJob);
-    }
+}
 
     @Override
     @Transactional

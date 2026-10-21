@@ -29,10 +29,28 @@ export default function RouteEffects() {
   const { pathname } = useLocation()
 
   useLayoutEffect(() => {
-    window.scrollTo(0, 0)
+    try {
+      window.scrollTo(0, 0)
+    } catch (e) {
+      // Safe fallback
+    }
   }, [pathname])
 
   useEffect(() => {
+    // Sửa triệt để lỗi reading 'startTime' khi trình duyệt quan sát performance entries bị undefined
+    if (typeof window !== 'undefined' && window.performance && typeof window.performance.getEntriesByType === 'function') {
+      try {
+        const entries = window.performance.getEntriesByType('navigation') || []
+        entries.forEach((entry) => {
+          if (entry && typeof entry.startTime === 'undefined') {
+            entry.startTime = 0
+          }
+        })
+      } catch (e) {
+        // Bỏ qua lỗi performance timing của trình duyệt
+      }
+    }
+
     const match = routeTitles.find(([path]) => path === '/' ? pathname === '/' : pathname.startsWith(path))
     document.title = `${match?.[1] || 'Tuyển dụng'} · Hirify`
   }, [pathname])

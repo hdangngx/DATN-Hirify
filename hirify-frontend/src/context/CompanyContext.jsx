@@ -21,15 +21,19 @@ export function CompanyProvider({ children }) {
     setLoading(true)
     try {
       const list = await companyService.getMyCompanies()
-      setCompanies(list)
+      const companyList = Array.isArray(list) ? list : []
+      setCompanies(companyList)
       const saved = companyService.getCurrentCompanyId(user.id)
-      const selected = list.find(c => c.companyId === saved) || list[0]
+      const selected = companyList.find(c => c.companyId === saved) || companyList[0]
       setCompanyId(selected?.companyId ?? null)
-      if (selected) companyService.setCurrentCompanyId(selected.companyId, user.id)
-      else companyService.clearCurrentCompany(user.id)
+      if (selected && user?.id) {
+        companyService.setCurrentCompanyId(selected.companyId, user.id)
+      } else if (user?.id) {
+        companyService.clearCurrentCompany(user.id)
+      }
       setError('')
     } catch (err) {
-      setError(err?.response?.data?.message || 'Không thể tải công ty.')
+      setError(err?.response?.data?.message || 'Không thể tải thông tin công ty.')
     } finally {
       setLoading(false)
     }
@@ -41,12 +45,30 @@ export function CompanyProvider({ children }) {
     const selected = companies.find(c => c.companyId === Number(id))
     if (!selected) return
     setCompanyId(selected.companyId)
-    companyService.setCurrentCompanyId(selected.companyId, user.id)
+    if (user?.id) {
+      companyService.setCurrentCompanyId(selected.companyId, user.id)
+    }
+  }
+
+  // Hàm cập nhật công ty & tự động gọi lại reload() để đồng bộ lại trạng thái PENDING lên Header ngay lập tức
+  const updateCompanyData = async (id, data) => {
+    const result = await companyService.updateCompany(id, data)
+    await reload()
+    return result
   }
 
   const company = companies.find(c => c.companyId === companyId) || null
-  const value = useMemo(() => ({ companies, company, companyId, loading, error, reload, selectCompany }),
-    [companies, company, companyId, loading, error, reload])
+
+  const value = useMemo(() => ({ 
+    companies, 
+    company, 
+    companyId, 
+    loading, 
+    error, 
+    reload, 
+    selectCompany,
+    updateCompany: updateCompanyData
+  }), [companies, company, companyId, loading, error, reload])
 
   return <CompanyContext.Provider value={value}>{children}</CompanyContext.Provider>
 }
