@@ -53,9 +53,20 @@ const adminApi = {
   // ==========================================
   // 3. QUẢN LÝ NGƯỜI DÙNG (Users Management)
   // ==========================================
-  getUsers: async (params) => {
+  // Hỗ trợ cả 2 cách truyền: getUsers({ page, size }) HOẶC getUsers(page, size)
+  getUsers: async (pageOrParams = 0, size = 50) => {
+    const params =
+      typeof pageOrParams === 'object' && pageOrParams !== null
+        ? pageOrParams
+        : { page: pageOrParams, size }
     const response = await api.get('/admin/users', { params })
-    return response
+    const pageData = response.data?.data || response.data
+    return {
+      ...response,
+      ...pageData,
+      content: pageData?.content || [],
+      data: response.data,
+    }
   },
 
   getUserById: async (id) => {
@@ -84,11 +95,22 @@ const adminApi = {
   },
 
   // ==========================================
-  // 4. QUẢN LÝ BÀI TIỂU DỤNG (Jobs Management)
+  // 4. QUẢN LÝ BÀI TUYỂN DỤNG (Jobs Management)
   // ==========================================
-  getJobs: async (params) => {
+  // Hỗ trợ cả 2 cách truyền: getJobs(paramsObject) HOẶC getJobs(page, size)
+  getJobs: async (pageOrParams = 0, size = 50) => {
+    const params =
+      typeof pageOrParams === 'object' && pageOrParams !== null
+        ? pageOrParams
+        : { page: pageOrParams, size }
     const response = await api.get('/admin/jobs', { params })
-    return response
+    const pageData = response.data?.data || response.data
+    return {
+      ...response,
+      ...pageData,
+      content: pageData?.content || [],
+      data: response.data,
+    }
   },
 
   getJobById: async (id) => {

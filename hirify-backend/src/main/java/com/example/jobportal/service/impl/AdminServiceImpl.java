@@ -77,7 +77,13 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public UserAdminResponse toggleUserActiveStatus(Long userId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
+            .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
+
+        // Không cho phép khóa tài khoản Admin
+        if (user.getRole() != null && RoleName.ROLE_ADMIN.equals(user.getRole().getName()) && Boolean.TRUE.equals(user.getIsActive())) {
+            throw new BadRequestException("Không thể khóa tài khoản Quản trị viên!");
+        }
+
         user.setIsActive(!Boolean.TRUE.equals(user.getIsActive()));
         return mapToUserAdminResponse(userRepository.save(user));
     }
