@@ -59,43 +59,59 @@ public class GeminiChatService {
             ))
         );
 
-        try {
-            JsonNode response = client.post()
-                .uri("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", model)
-                .header("x-goog-api-key", apiKey)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve()
-                .body(JsonNode.class);
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            try {
+                JsonNode response = client.post()
+                    .uri("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", model)
+                    .header("x-goog-api-key", apiKey)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(JsonNode.class);
 
-            JsonNode parts = response == null
-                ? null
-                : response.path("candidates").path(0)
-                    .path("content").path("parts");
+                JsonNode parts = response == null
+                    ? null
+                    : response.path("candidates").path(0)
+                        .path("content").path("parts");
 
-            if (parts == null || !parts.isArray())
-                throw new IllegalStateException("Gemini không trả về nội dung.");
+                if (parts == null || !parts.isArray())
+                    throw new IllegalStateException("Gemini không trả về nội dung.");
 
-            StringBuilder answer = new StringBuilder();
+                StringBuilder answer = new StringBuilder();
 
-            for (JsonNode part : parts) {
-                if (!part.path("thought").asBoolean(false)
-                        && part.path("text").isTextual()) {
-                    answer.append(part.path("text").asText());
+                for (JsonNode part : parts) {
+                    if (!part.path("thought").asBoolean(false)
+                            && part.path("text").isTextual()) {
+                        answer.append(part.path("text").asText());
+                    }
                 }
+
+                if (answer.toString().isBlank())
+                    throw new IllegalStateException("Gemini không trả về câu trả lời.");
+
+                return answer.toString().trim();
+
+            } catch (RestClientResponseException e) {
+                // Nếu Google báo 503 (quá tải) và còn lượt thử, đợi 1.5 giây rồi tự gọi lại
+                if (e.getStatusCode().value() == 503 && attempt < 3) {
+                    try {
+                        Thread.sleep(1500);
+                    } catch (InterruptedException ignored) {}
+                    continue;
+                }
+                throw new IllegalStateException(
+                    "Gemini API trả về HTTP " + e.getStatusCode().value() + " Chi tiết lỗi từ Google: " + e.getResponseBodyAsString()
+                );
+            } catch (RestClientException e) {
+                if (attempt < 3) {
+                    try {
+                        Thread.sleep(1500);
+                    } catch (InterruptedException ignored) {}
+                    continue;
+                }
+                throw new IllegalStateException("Không thể kết nối Gemini API.");
             }
-
-            if (answer.toString().isBlank())
-                throw new IllegalStateException("Gemini không trả về câu trả lời.");
-
-            return answer.toString().trim();
-
-        } catch (RestClientResponseException e) {
-            throw new IllegalStateException(
-                "Gemini API trả về HTTP " + e.getStatusCode().value()
-            );
-        } catch (RestClientException e) {
-            throw new IllegalStateException("Không thể kết nối Gemini API.");
         }
+        throw new IllegalStateException("Máy chủ Gemini đang quá tải, vui lòng bấm gửi lại sau vài giây.");
     }
 }
