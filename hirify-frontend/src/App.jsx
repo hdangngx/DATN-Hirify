@@ -20,7 +20,7 @@ import CandidateCV from './pages/candidate/CV'
 import CandidateApplications from './pages/candidate/Applications'
 import CandidateSavedJobs from './pages/candidate/SavedJobs'
 import CandidateRecommendations from './pages/candidate/Recommendations'
-import CandidateAIChat from './pages/candidate/AIChat'
+import AIChat from './pages/shared/AIChat'
 
 import RecruiterDashboard from './pages/recruiter/Dashboard'
 import RecruiterCompany from './pages/recruiter/Company'
@@ -63,7 +63,7 @@ export default function App() {
         <Route path="applications" element={<CandidateApplications />} />
         <Route path="saved" element={<CandidateSavedJobs />} />
         <Route path="recommendations" element={<CandidateRecommendations />} />
-        <Route path="ai" element={<CandidateAIChat />} />
+        <Route path="ai" element={<AIChat />} />
       </Route>
 
       <Route path="recruiter" element={<Guard role="recruiter"><CompanyProvider><DashboardLayout /></CompanyProvider></Guard>}>
@@ -74,6 +74,7 @@ export default function App() {
         <Route path="jobs/:id/edit" element={<RecruiterJobForm />} />
         <Route path="applications" element={<RecruiterApplications />} />
         <Route path="statistics" element={<RecruiterStatistics />} />
+        <Route path="ai" element={<AIChat />} />
       </Route>
 
       <Route path="admin" element={<Guard role="admin"><DashboardLayout /></Guard>}>
