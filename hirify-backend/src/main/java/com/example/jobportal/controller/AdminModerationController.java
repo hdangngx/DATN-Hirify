@@ -12,15 +12,14 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/admin/moderation")
 @RequiredArgsConstructor
 public class AdminModerationController {
-
     private final AdminService adminService;
 
-    // Lấy danh sách tin tuyển dụng cần kiểm duyệt
+    // Lấy danh sách tin tuyển dụng thực sự cần kiểm duyệt (PENDING_APPROVAL / DRAFT)
     @GetMapping("/jobs")
     public ResponseEntity<ApiResponse<Page<JobResponse>>> getModerationJobs(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        Page<JobResponse> jobs = adminService.getJobs(page, size);
+        Page<JobResponse> jobs = adminService.getPendingJobs(page, size);
         return ResponseEntity.ok(ApiResponse.success(jobs));
     }
 

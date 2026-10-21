@@ -24,20 +24,63 @@ public class AdminController {
 
     private final AdminService adminService;
 
+    // 1. Quản lý Tin tuyển dụng (Jobs)
     @GetMapping("/jobs")
     public ResponseEntity<ApiResponse<Page<JobResponse>>> getJobs(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
-        return ResponseEntity.ok(ApiResponse.success(adminService.getJobs(page, size)));
+        return ResponseEntity.ok(ApiResponse.success(adminService.getJobs(status, keyword, page, size)));
     }
 
+    @PatchMapping("/jobs/{jobId}/approve")
+    public ResponseEntity<ApiResponse<JobResponse>> approveJob(@PathVariable Long jobId) {
+        return ResponseEntity.ok(ApiResponse.success("Đã duyệt bài đăng tuyển dụng", adminService.approveJob(jobId)));
+    }
+
+    @PatchMapping("/jobs/{jobId}/reject")
+    public ResponseEntity<ApiResponse<JobResponse>> rejectJob(
+            @PathVariable Long jobId,
+            @RequestParam(required = false, defaultValue = "") String reason) {
+        return ResponseEntity.ok(ApiResponse.success("Đã từ chối bài đăng", adminService.rejectJob(jobId, reason)));
+    }
+
+    @DeleteMapping("/jobs/{jobId}")
+    public ResponseEntity<ApiResponse<Void>> deleteJob(@PathVariable Long jobId) {
+        adminService.deleteJob(jobId);
+        return ResponseEntity.ok(ApiResponse.success("Xóa tin tuyển dụng thành công", null));
+    }
+
+    // 2. Quản lý Doanh nghiệp (Companies)
     @GetMapping("/companies")
     public ResponseEntity<ApiResponse<Page<CompanyPublicResponse>>> getAllCompanies(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
-        return ResponseEntity.ok(ApiResponse.success(adminService.getAllCompanies(page, size)));
+        return ResponseEntity.ok(ApiResponse.success(adminService.getAllCompanies(keyword, status, page, size)));
     }
 
+    @PatchMapping("/companies/{companyId}/approve")
+    public ResponseEntity<ApiResponse<CompanyPublicResponse>> approveCompany(@PathVariable Long companyId) {
+        return ResponseEntity.ok(ApiResponse.success("Phê duyệt công ty thành công", adminService.approveCompany(companyId)));
+    }
+
+    @PatchMapping("/companies/{companyId}/reject")
+    public ResponseEntity<ApiResponse<CompanyPublicResponse>> rejectCompany(
+            @PathVariable Long companyId,
+            @RequestParam(required = false, defaultValue = "") String reason) {
+        return ResponseEntity.ok(ApiResponse.success("Từ chối công ty thành công", adminService.rejectCompany(companyId, reason)));
+    }
+
+    @DeleteMapping("/companies/{companyId}")
+    public ResponseEntity<ApiResponse<Void>> deleteCompany(@PathVariable Long companyId) {
+        adminService.deleteCompany(companyId);
+        return ResponseEntity.ok(ApiResponse.success("Xóa công ty thành công", null));
+    }
+
+    // 3. Quản lý Người dùng (Users)
     @GetMapping("/users")
     public ResponseEntity<ApiResponse<Page<UserAdminResponse>>> getUsers(
             @RequestParam(defaultValue = "0") int page,
@@ -50,6 +93,7 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success("Đã thay đổi trạng thái tài khoản thành công", adminService.toggleUserActiveStatus(userId)));
     }
 
+    // 4. Quản lý Kỹ năng (Skills)
     @GetMapping("/skills")
     public ResponseEntity<ApiResponse<List<SkillResponse>>> getAllSkills() {
         List<SkillResponse> skills = adminService.getAllSkills();
@@ -75,6 +119,7 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success("Xóa kỹ năng thành công", null));
     }
 
+    // 5. Thống kê Dashboard (Stats)
     @GetMapping("/dashboard/stats")
     public ResponseEntity<ApiResponse<AdminDashboardResponse>> getDashboardStats() {
         return ResponseEntity.ok(ApiResponse.success(adminService.getDashboardStats()));

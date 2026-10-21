@@ -18,5 +18,6 @@ public class CompanyMembershipResponse {
     private String description;
     private String companySize;
     private CompanyRecruiterRole role;
-    private CompanyRecruiterStatus status;
+    private CompanyRecruiterStatus status; // Trạng thái tham gia HR của tài khoản
+    private String companyStatus; // Trạng thái phê duyệt của Công ty (PENDING, APPROVED, REJECTED)
 }

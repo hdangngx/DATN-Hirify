@@ -54,57 +54,60 @@ public class RecruiterCompanyServiceImpl implements RecruiterCompanyService {
                 .toList();
     }
 
-    @Override
-    @Transactional
-    public CompanyMembershipResponse createCompany(
-            String recruiterEmail,
-            CompanyDTO request
-    ) {
-        User recruiter = getRecruiter(recruiterEmail);
+        @Override
+        @Transactional
+        public CompanyMembershipResponse createCompany(String recruiterEmail, CompanyDTO request) {
+             User recruiter = getRecruiter(recruiterEmail);
+    
+             Company company = Company.builder()
+                    .name(request.getName().trim())
+                    .logoUrl(request.getLogoUrl())
+                    .website(request.getWebsite())
+                    .address(request.getAddress())
+                    .description(request.getDescription())
+                    .companySize(request.getCompanySize())
+                    .status("PENDING") // Luôn gán PENDING khi tạo mới công ty
+                    .build();
+    
+            Company savedCompany = companyRepository.save(company);
 
-        Company company = Company.builder()
-                .name(request.getName())
-                .logoUrl(request.getLogoUrl())
-                .website(request.getWebsite())
-                .address(request.getAddress())
-                .description(request.getDescription())
-                .companySize(request.getCompanySize())
-                .build();
+            CompanyRecruiter membership = CompanyRecruiter.builder()
+                    .recruiter(recruiter)
+                    .company(savedCompany)
+                    .role(CompanyRecruiterRole.MAIN_HR)
+                    .status(CompanyRecruiterStatus.APPROVED)
+                    .build();
 
-        Company savedCompany =
-                companyRepository.save(company);
+            CompanyRecruiter savedMembership = companyRecruiterRepository.save(membership);
+            return mapToResponse(savedMembership);
+        }
 
-        CompanyRecruiter membership =
-                CompanyRecruiter.builder()
-                        .recruiter(recruiter)
-                        .company(savedCompany)
-                        .role(CompanyRecruiterRole.MAIN_HR)
-                        .status(CompanyRecruiterStatus.APPROVED)
-                        .build();
-
-        CompanyRecruiter savedMembership =
-                companyRecruiterRepository.save(membership);
-
-        return mapToResponse(savedMembership);
-    }
-
-    @Override
-    @Transactional
-    public CompanyMembershipResponse updateCompany(String email, Long companyId, CompanyDTO request) {
-        User recruiter = getRecruiter(email);
-        requireMainHr(recruiter.getId(), companyId);
-        Company company = companyRepository.findById(companyId)
-                .orElseThrow(() -> new ResourceNotFoundException("Công ty", "id", companyId));
-        company.setName(request.getName().trim());
-        company.setLogoUrl(request.getLogoUrl());
-        company.setWebsite(request.getWebsite());
-        company.setAddress(request.getAddress());
-        company.setDescription(request.getDescription());
-        company.setCompanySize(request.getCompanySize());
-        companyRepository.save(company);
-        return mapToResponse(companyRecruiterRepository
-                .findByRecruiter_IdAndCompany_Id(recruiter.getId(), companyId).orElseThrow());
-    }
+        @Override
+        @Transactional
+        public CompanyMembershipResponse updateCompany(String email, Long companyId, CompanyDTO request) {
+                User recruiter = getRecruiter(email);
+                requireMainHr(recruiter.getId(), companyId);
+                Company company = companyRepository.findById(companyId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Công ty", "id", companyId));
+                        
+                company.setName(request.getName().trim());
+                company.setLogoUrl(request.getLogoUrl());
+                company.setWebsite(request.getWebsite());
+                company.setAddress(request.getAddress());
+                company.setDescription(request.getDescription());
+                company.setCompanySize(request.getCompanySize());
+                company.setStatus("PENDING"); // Đưa công ty về PENDING khi sửa thông tin để chờ Admin duyệt lại
+                
+                Company updatedCompany = companyRepository.save(company);
+                
+                CompanyRecruiter membership = companyRecruiterRepository
+                        .findByRecruiter_IdAndCompany_Id(recruiter.getId(), companyId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Thành viên công ty không tồn tại"));
+                        
+                CompanyMembershipResponse response = mapToResponse(membership);
+                response.setCompanyStatus(updatedCompany.getStatus()); // Đảm bảo trả về đúng PENDING cho Frontend
+                return response;
+        }
 
     @Override
     @Transactional(readOnly = true)
@@ -339,11 +342,8 @@ public class RecruiterCompanyServiceImpl implements RecruiterCompanyService {
         return membership;
     }
 
-    private CompanyMembershipResponse mapToResponse(
-            CompanyRecruiter membership
-    ) {
+    private CompanyMembershipResponse mapToResponse(CompanyRecruiter membership) {
         Company company = membership.getCompany();
-
         return CompanyMembershipResponse.builder()
                 .membershipId(membership.getId())
                 .companyId(company.getId())
@@ -355,6 +355,7 @@ public class RecruiterCompanyServiceImpl implements RecruiterCompanyService {
                 .companySize(company.getCompanySize())
                 .role(membership.getRole())
                 .status(membership.getStatus())
+                .companyStatus(company.getStatus() != null ? company.getStatus() : "PENDING") // Trả về đúng trạng thái phê duyệt của Công ty
                 .build();
     }
 

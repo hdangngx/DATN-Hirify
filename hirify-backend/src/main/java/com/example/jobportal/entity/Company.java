@@ -33,4 +33,8 @@ public class Company extends BaseEntity {
 
     @Column(name = "company_size", length = 50)
     private String companySize;
+
+    @Column(name = "status", length = 20)
+    @Builder.Default
+    private String status = "PENDING";
 }
