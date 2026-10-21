@@ -12,11 +12,11 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Set;
 
 @Repository
 public interface JobRepository extends JpaRepository<Job, Long> {
-
     Page<Job> findByCompanyId(
             Long companyId,
             Pageable pageable
@@ -33,51 +33,51 @@ public interface JobRepository extends JpaRepository<Job, Long> {
             JobStatus status
     );
 
+    // Bổ sung phương thức lấy danh sách công việc theo 1 status
+    Page<Job> findByStatus(JobStatus status, Pageable pageable);
+
+    // Bổ sung phương thức lấy danh sách công việc theo danh sách các status (dùng cho PENDING_APPROVAL và DRAFT)
+    Page<Job> findByStatusIn(List<JobStatus> statuses, Pageable pageable);
+
     @Query("""
-            SELECT DISTINCT j
-            FROM Job j
-            LEFT JOIN j.skills s
-            WHERE j.status = :status
-
-            AND (
-                :keyword = ''
-                OR LOWER(j.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                OR LOWER(j.description) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                OR LOWER(s.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                OR LOWER(j.company.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
-            )
-
-            AND (
-                :location = ''
-                OR LOWER(j.location) LIKE LOWER(CONCAT('%', :location, '%'))
-            )
-
-            AND (
-                :category IS NULL
-                OR j.category = :category
-            )
-
-            AND (
-                :filterJobTypes = false
-                OR j.jobType IN (:jobTypes)
-            )
-
-            AND (
-                :filterMinSalary = false
-                OR (
-                    j.maxSalary IS NOT NULL
-                    AND j.maxSalary >= :minSalary
-                )
-            )
-
-            AND (
-                :filterMaxSalary = false
-                OR (
-                    j.minSalary IS NOT NULL
-                    AND j.minSalary <= :maxSalary
-                )
-            )
-            """)
+SELECT DISTINCT j
+FROM Job j
+LEFT JOIN j.skills s
+WHERE j.status = :status
+AND (
+    :keyword = ''
+    OR LOWER(j.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+    OR LOWER(j.description) LIKE LOWER(CONCAT('%', :keyword, '%'))
+    OR LOWER(s.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+    OR LOWER(j.company.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+)
+AND (
+    :location = ''
+    OR LOWER(j.location) LIKE LOWER(CONCAT('%', :location, '%'))
+)
+AND (
+    :category IS NULL
+    OR j.category = :category
+)
+AND (
+    :filterJobTypes = false
+    OR j.jobType IN (:jobTypes)
+)
+AND (
+    :filterMinSalary = false
+    OR (
+        j.maxSalary IS NOT NULL
+        AND j.maxSalary >= :minSalary
+    )
+)
+AND (
+    :filterMaxSalary = false
+    OR (
+        j.minSalary IS NOT NULL
+        AND j.minSalary <= :maxSalary
+    )
+)
+""")
     Page<Job> filterJobs(
             @Param("keyword") String keyword,
             @Param("location") String location,

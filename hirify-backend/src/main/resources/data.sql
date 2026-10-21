@@ -99,17 +99,17 @@ INSERT INTO companies (
     website,
     address,
     description,
-    company_size
-) VALUES
-(
+    company_size,
+    status
+) VALUES (
     1,
     'Công ty Công nghệ FPT',
     'https://fpt.com.vn',
     'Hòa Lạc, Hà Nội',
     'Tập đoàn công nghệ hàng đầu Việt Nam',
-    '1000+ nhân viên'
+    '1000+ nhân viên',
+    'APPROVED'
 );
-
 ALTER TABLE companies
 ALTER COLUMN id RESTART WITH 2;
 

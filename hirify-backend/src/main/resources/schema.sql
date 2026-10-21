@@ -66,6 +66,7 @@ CREATE TABLE companies (
     address VARCHAR(255),
     description TEXT,
     company_size VARCHAR(50),
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

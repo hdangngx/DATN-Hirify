@@ -1,82 +1,82 @@
 import api from './api'
 
-const CURRENT_COMPANY_KEY = 'hirify_current_company_id'
+const COMPANY_STORAGE_PREFIX = 'hirify_current_company_'
 
-const unwrap = (response) => response.data.data
-
-const companyService = {
-  async getMyCompanies() {
-    return unwrap(await api.get('/recruiter/companies'))
+export const companyService = {
+  // 1. Quản lý ID công ty đang chọn trong LocalStorage
+  getCurrentCompanyId: (userId) => {
+    if (!userId) return null
+    const val = localStorage.getItem(`${COMPANY_STORAGE_PREFIX}${userId}`)
+    return val ? Number(val) : null
   },
 
-  async createCompany(data) {
-    return unwrap(await api.post('/recruiter/companies', data))
+  setCurrentCompanyId: (companyId, userId) => {
+    if (!userId || companyId === undefined || companyId === null) return
+    localStorage.setItem(`${COMPANY_STORAGE_PREFIX}${userId}`, String(companyId))
   },
 
-  async updateCompany(companyId, data) {
-    return unwrap(await api.put(`/recruiter/companies/${companyId}`, data))
+  clearCurrentCompany: (userId) => {
+    if (!userId) return
+    localStorage.removeItem(`${COMPANY_STORAGE_PREFIX}${userId}`)
   },
 
-  async getMembers(companyId) {
-    return unwrap(await api.get(`/recruiter/companies/${companyId}/members`))
+  // 2. Các Lời gọi REST API với Backend
+  getMyCompanies: async () => {
+    const response = await api.get('/recruiter/companies')
+    return response.data?.data || response.data || []
   },
 
-  async removeMember(companyId, membershipId) {
-    return unwrap(await api.delete(`/recruiter/companies/${companyId}/members/${membershipId}`))
+  createCompany: async (data) => {
+    const response = await api.post('/recruiter/companies', data)
+    return response.data?.data || response.data
   },
 
-  async searchCompanies(keyword) {
-    return unwrap(
-      await api.get('/recruiter/companies/search', {
-        params: { keyword },
-      }),
-    )
+  updateCompany: async (companyId, data) => {
+    const response = await api.put(`/recruiter/companies/${companyId}`, data)
+    return response.data?.data || response.data
   },
 
-  async requestToJoin(companyId) {
-    return unwrap(
-      await api.post(`/recruiter/companies/${companyId}/join`),
-    )
+  getMembers: async (companyId) => {
+    if (!companyId) return []
+    const response = await api.get(`/recruiter/companies/${companyId}/members`)
+    return response.data?.data || response.data || []
   },
 
-  async getJoinRequests(companyId) {
-    return unwrap(
-      await api.get(
-        `/recruiter/companies/${companyId}/join-requests`,
-      ),
-    )
+  removeMember: async (companyId, membershipId) => {
+    const response = await api.delete(`/recruiter/companies/${companyId}/members/${membershipId}`)
+    return response.data?.data || response.data
   },
 
-  async approveJoinRequest(companyId, membershipId) {
-    return unwrap(
-      await api.patch(
-        `/recruiter/companies/${companyId}/join-requests/${membershipId}/approve`,
-      ),
-    )
+  searchCompanies: async (keyword = '') => {
+    const response = await api.get('/recruiter/companies/search', { params: { keyword } })
+    return response.data?.data || response.data || []
   },
 
-  async rejectJoinRequest(companyId, membershipId) {
-    return unwrap(
-      await api.patch(
-        `/recruiter/companies/${companyId}/join-requests/${membershipId}/reject`,
-      ),
-    )
+  requestToJoinCompany: async (companyId) => {
+    const response = await api.post(`/recruiter/companies/${companyId}/join`)
+    return response.data?.data || response.data
   },
 
-  getCurrentCompanyId(userId) {
-    const value = localStorage.getItem(`${CURRENT_COMPANY_KEY}_${userId}`)
-    return value ? Number(value) : null
+  // Bổ sung alias requestToJoin để tương thích với lời gọi hàm trong giao diện Company.jsx
+  requestToJoin: async (companyId) => {
+    const response = await api.post(`/recruiter/companies/${companyId}/join`)
+    return response.data?.data || response.data
   },
 
-  setCurrentCompanyId(companyId, userId) {
-    localStorage.setItem(
-      `${CURRENT_COMPANY_KEY}_${userId}`,
-      String(companyId),
-    )
+  getJoinRequests: async (companyId) => {
+    if (!companyId) return []
+    const response = await api.get(`/recruiter/companies/${companyId}/join-requests`)
+    return response.data?.data || response.data || []
   },
 
-  clearCurrentCompany(userId) {
-    localStorage.removeItem(`${CURRENT_COMPANY_KEY}_${userId}`)
+  approveJoinRequest: async (companyId, membershipId) => {
+    const response = await api.patch(`/recruiter/companies/${companyId}/join-requests/${membershipId}/approve`)
+    return response.data?.data || response.data
+  },
+
+  rejectJoinRequest: async (companyId, membershipId) => {
+    const response = await api.patch(`/recruiter/companies/${companyId}/join-requests/${membershipId}/reject`)
+    return response.data?.data || response.data
   },
 }
 
