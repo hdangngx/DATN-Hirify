@@ -57,6 +57,12 @@ export const companyService = {
     return response.data?.data || response.data
   },
 
+  // Bổ sung alias requestToJoin để tương thích với lời gọi hàm trong giao diện Company.jsx
+  requestToJoin: async (companyId) => {
+    const response = await api.post(`/recruiter/companies/${companyId}/join`)
+    return response.data?.data || response.data
+  },
+
   getJoinRequests: async (companyId) => {
     if (!companyId) return []
     const response = await api.get(`/recruiter/companies/${companyId}/join-requests`)
