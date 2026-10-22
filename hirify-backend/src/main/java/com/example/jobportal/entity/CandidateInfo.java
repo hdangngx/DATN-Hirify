@@ -11,8 +11,8 @@ import java.util.Set;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
 @EqualsAndHashCode(callSuper = false, exclude = {"user", "skills"})
+@Builder
 @ToString(callSuper = false, exclude = {"user", "skills"})
 public class CandidateInfo extends BaseEntity {
 
@@ -23,13 +23,16 @@ public class CandidateInfo extends BaseEntity {
     @Column(name = "headline")
     private String headline;
 
+    @Column(name = "desired_position", length = 150)
+    private String desiredPosition; // Bổ sung Vị trí mong muốn cho AI tự động điền
+
     @Column(name = "summary", columnDefinition = "TEXT")
     private String summary;
 
     @Column(name = "experience_years")
-    private Integer experienceYears;
+    private Integer experienceYears; // Số năm kinh nghiệm
 
-    @Column(name = "location", length = 150) // 👈 BỔ SUNG TRƯỜNG NÀY
+    @Column(name = "location", length = 150)
     private String location;
 
     @Column(name = "resume_url")
@@ -49,7 +52,7 @@ public class CandidateInfo extends BaseEntity {
         joinColumns = @JoinColumn(name = "candidate_id"),
         inverseJoinColumns = @JoinColumn(name = "skill_id")
     )
-    private Set<Skill> skills = new HashSet<>();
+    private Set<Skill> skills = new HashSet<>(); // Tập kỹ năng
 
     public void addSkill(Skill skill) {
         this.skills.add(skill);

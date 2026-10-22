@@ -1,6 +1,6 @@
 -- =============================================================================
 -- HIRIFY - DATABASE SCHEMA
--- Dùng cho profile dev với H2 PostgreSQL Mode
+-- Dùng cho profile dev với H2 PostgreSQL Mode hoặc khởi tạo CSDL mới
 -- =============================================================================
 
 -- Xóa bảng theo thứ tự phụ thuộc khóa ngoại
@@ -14,7 +14,6 @@ DROP TABLE IF EXISTS skills CASCADE;
 
 -- Bảng cũ, giữ DROP để dọn schema legacy
 DROP TABLE IF EXISTS recruiter_profiles CASCADE;
-
 DROP TABLE IF EXISTS candidate_profiles CASCADE;
 DROP TABLE IF EXISTS chat_sessions CASCADE;
 DROP TABLE IF EXISTS companies CASCADE;
@@ -24,7 +23,6 @@ DROP TABLE IF EXISTS roles CASCADE;
 -- =============================================================================
 -- 1. ROLES
 -- =============================================================================
-
 CREATE TABLE roles (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(50) NOT NULL UNIQUE,
@@ -34,7 +32,6 @@ CREATE TABLE roles (
 -- =============================================================================
 -- 2. USERS
 -- =============================================================================
-
 CREATE TABLE users (
     id BIGSERIAL PRIMARY KEY,
     email VARCHAR(100) NOT NULL UNIQUE,
@@ -47,7 +44,6 @@ CREATE TABLE users (
     refresh_token VARCHAR(500),
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
     CONSTRAINT fk_users_role
         FOREIGN KEY (role_id)
         REFERENCES roles(id)
@@ -57,7 +53,6 @@ CREATE TABLE users (
 -- =============================================================================
 -- 3. COMPANIES
 -- =============================================================================
-
 CREATE TABLE companies (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(150) NOT NULL,
@@ -74,19 +69,18 @@ CREATE TABLE companies (
 -- =============================================================================
 -- 4. CANDIDATE PROFILES
 -- =============================================================================
-
 CREATE TABLE candidate_profiles (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL UNIQUE,
     headline VARCHAR(255),
+    desired_position VARCHAR(150), -- Bổ sung trường vị trí mong muốn cho AI tự động điền
     summary TEXT,
-    experience_years INT,
+    experience_years INT,          -- Đã có: Số năm kinh nghiệm
     location VARCHAR(150),
     resume_url VARCHAR(255),
     portfolio_url VARCHAR(255),
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
     CONSTRAINT fk_candidate_profiles_user
         FOREIGN KEY (user_id)
         REFERENCES users(id)
@@ -96,7 +90,6 @@ CREATE TABLE candidate_profiles (
 -- =============================================================================
 -- 5. SKILLS
 -- =============================================================================
-
 CREATE TABLE skills (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL UNIQUE,
@@ -106,7 +99,6 @@ CREATE TABLE skills (
 -- =============================================================================
 -- 6. CANDIDATE SKILLS
 -- =============================================================================
-
 CREATE TABLE candidate_skills (
     candidate_id BIGINT NOT NULL,
     skill_id BIGINT NOT NULL,
@@ -123,12 +115,7 @@ CREATE TABLE candidate_skills (
 
 -- =============================================================================
 -- 7. COMPANY RECRUITERS
---
--- Một HR có thể thuộc nhiều công ty.
--- Một công ty có thể có nhiều HR.
--- Vai trò của HR được xác định riêng trong từng công ty.
 -- =============================================================================
-
 CREATE TABLE company_recruiters (
     id BIGSERIAL PRIMARY KEY,
     recruiter_id BIGINT NOT NULL,
@@ -137,15 +124,12 @@ CREATE TABLE company_recruiters (
     status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
     CONSTRAINT uk_company_recruiter
         UNIQUE (company_id, recruiter_id),
-
     CONSTRAINT fk_company_recruiters_user
         FOREIGN KEY (recruiter_id)
         REFERENCES users(id)
         ON DELETE CASCADE,
-
     CONSTRAINT fk_company_recruiters_company
         FOREIGN KEY (company_id)
         REFERENCES companies(id)
@@ -155,14 +139,13 @@ CREATE TABLE company_recruiters (
 -- =============================================================================
 -- 8. JOBS
 -- =============================================================================
-
 CREATE TABLE jobs (
     id BIGSERIAL PRIMARY KEY,
     title VARCHAR(200) NOT NULL,
     description TEXT NOT NULL,
     requirements TEXT,
-    benefits TEXT, -- 👈 Bổ sung
-    level VARCHAR(50), -- 👈 Bổ sung
+    benefits TEXT,
+    level VARCHAR(50),
     location VARCHAR(100),
     category VARCHAR(50),
     job_type VARCHAR(30),
@@ -182,7 +165,6 @@ CREATE TABLE jobs (
 -- =============================================================================
 -- 9. JOB SKILLS
 -- =============================================================================
-
 CREATE TABLE job_skills (
     job_id BIGINT NOT NULL,
     skill_id BIGINT NOT NULL,
@@ -198,18 +180,22 @@ CREATE TABLE job_skills (
 );
 
 -- =============================================================================
--- 10. RESUMES
+-- 10. RESUMES (Đã bổ sung extracted_text và parsing_status)
 -- =============================================================================
-
 CREATE TABLE resumes (
     id BIGSERIAL PRIMARY KEY,
     title VARCHAR(150) NOT NULL,
     file_url VARCHAR(255) NOT NULL,
+    original_file_name VARCHAR(255),
+    stored_file_name VARCHAR(255),
+    content_type VARCHAR(100),
+    file_size BIGINT,
     is_default BOOLEAN DEFAULT FALSE,
     candidate_id BIGINT NOT NULL,
+    extracted_text TEXT,                       -- Bổ sung lưu văn bản trích xuất
+    parsing_status VARCHAR(20) DEFAULT 'PENDING',-- Bổ sung trạng thái parse (PENDING, SUCCESS, FAILED)
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
     CONSTRAINT fk_resumes_candidate
         FOREIGN KEY (candidate_id)
         REFERENCES candidate_profiles(id)
@@ -219,7 +205,6 @@ CREATE TABLE resumes (
 -- =============================================================================
 -- 11. APPLICATIONS
 -- =============================================================================
-
 CREATE TABLE applications (
     id BIGSERIAL PRIMARY KEY,
     job_id BIGINT NOT NULL,
@@ -229,17 +214,14 @@ CREATE TABLE applications (
     status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
     CONSTRAINT fk_applications_job
         FOREIGN KEY (job_id)
         REFERENCES jobs(id)
         ON DELETE CASCADE,
-
     CONSTRAINT fk_applications_candidate
         FOREIGN KEY (candidate_id)
         REFERENCES candidate_profiles(id)
         ON DELETE CASCADE,
-
     CONSTRAINT uk_application_job_candidate
         UNIQUE (job_id, candidate_id)
 );
@@ -247,7 +229,6 @@ CREATE TABLE applications (
 -- =============================================================================
 -- 12. CHAT SESSIONS
 -- =============================================================================
-
 CREATE TABLE chat_sessions (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL,
@@ -255,7 +236,6 @@ CREATE TABLE chat_sessions (
     messages TEXT,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
     CONSTRAINT fk_chat_sessions_user
         FOREIGN KEY (user_id)
         REFERENCES users(id)
@@ -265,33 +245,13 @@ CREATE TABLE chat_sessions (
 -- =============================================================================
 -- INDEXES
 -- =============================================================================
-
-CREATE INDEX idx_users_email
-ON users(email);
-
-CREATE INDEX idx_company_recruiters_company
-ON company_recruiters(company_id);
-
-CREATE INDEX idx_company_recruiters_recruiter
-ON company_recruiters(recruiter_id);
-
-CREATE INDEX idx_company_recruiters_status
-ON company_recruiters(status);
-
-CREATE INDEX idx_jobs_company
-ON jobs(company_id);
-
-CREATE INDEX idx_jobs_status
-ON jobs(status);
-
-CREATE INDEX idx_jobs_location
-ON jobs(location);
-
-CREATE INDEX idx_applications_job
-ON applications(job_id);
-
-CREATE INDEX idx_applications_candidate
-ON applications(candidate_id);
-
-CREATE INDEX idx_chat_sessions_user
-ON chat_sessions(user_id);
+CREATE INDEX idx_users_email ON users(email);
+CREATE INDEX idx_company_recruiters_company ON company_recruiters(company_id);
+CREATE INDEX idx_company_recruiters_recruiter ON company_recruiters(recruiter_id);
+CREATE INDEX idx_company_recruiters_status ON company_recruiters(status);
+CREATE INDEX idx_jobs_company ON jobs(company_id);
+CREATE INDEX idx_jobs_status ON jobs(status);
+CREATE INDEX idx_jobs_location ON jobs(location);
+CREATE INDEX idx_applications_job ON applications(job_id);
+CREATE INDEX idx_applications_candidate ON applications(candidate_id);
+CREATE INDEX idx_chat_sessions_user ON chat_sessions(user_id);

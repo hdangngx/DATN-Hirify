@@ -15,12 +15,13 @@ public class CandidateProfileResponse {
     private Long userId;
     private String fullName;
     private String email;
-    private String phoneNumber;  // 👈 Bổ sung SĐT
-    private String location;     // 👈 Bổ sung Địa chỉ
+    private String phoneNumber;
+    private String location;
     private String headline;
+    private String desiredPosition; // Bổ sung Vị trí mong muốn
     private String summary;
-    private Integer experienceYears;
+    private Integer experienceYears; // Số năm kinh nghiệm
     private String resumeUrl;
     private String portfolioUrl;
-    private Set<SkillResponse> skills;
+    private Set<SkillResponse> skills; // Danh sách Kỹ năng
 }
