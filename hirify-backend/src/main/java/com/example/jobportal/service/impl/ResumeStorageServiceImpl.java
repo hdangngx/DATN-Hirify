@@ -21,12 +21,11 @@ import java.util.UUID;
 @Service
 @SuppressWarnings("null")
 public class ResumeStorageServiceImpl implements ResumeStorageService {
-
     private static final long MAX_FILE_SIZE = 5L * 1024 * 1024; // 5 MB
     private final Path storageDirectory;
 
     public ResumeStorageServiceImpl(
-            @Value("${app.upload.resume-dir:uploads/resumes}") String resumeDirectory
+        @Value("${app.upload.resume-dir:uploads/resumes}") String resumeDirectory
     ) {
         try {
             this.storageDirectory = Paths.get(resumeDirectory).toAbsolutePath().normalize();
@@ -41,11 +40,9 @@ public class ResumeStorageServiceImpl implements ResumeStorageService {
         validate(file);
         String storedFileName = UUID.randomUUID() + ".pdf";
         Path destination = storageDirectory.resolve(storedFileName).normalize();
-
         if (!destination.getParent().equals(storageDirectory)) {
             throw new BadRequestException("Tên file CV không hợp lệ");
         }
-
         try {
             Files.copy(file.getInputStream(), destination, StandardCopyOption.REPLACE_EXISTING);
             return storedFileName;
@@ -59,13 +56,11 @@ public class ResumeStorageServiceImpl implements ResumeStorageService {
         if (storedFileName == null || storedFileName.isBlank()) {
             throw new ResourceNotFoundException("CV", "file", storedFileName);
         }
-
         try {
             Path filePath = storageDirectory.resolve(storedFileName).normalize();
             if (!filePath.getParent().equals(storageDirectory)) {
                 throw new ResourceNotFoundException("CV", "file", storedFileName);
             }
-
             Resource resource = new UrlResource(filePath.toUri());
             if (!resource.exists() || !resource.isReadable()) {
                 throw new ResourceNotFoundException("CV", "file", storedFileName);
@@ -81,7 +76,6 @@ public class ResumeStorageServiceImpl implements ResumeStorageService {
         if (storedFileName == null || storedFileName.isBlank()) {
             return;
         }
-
         try {
             Path filePath = storageDirectory.resolve(storedFileName).normalize();
             if (filePath.getParent().equals(storageDirectory)) {
@@ -96,16 +90,13 @@ public class ResumeStorageServiceImpl implements ResumeStorageService {
         if (file == null || file.isEmpty()) {
             throw new BadRequestException("Vui lòng chọn file CV");
         }
-
         if (file.getSize() > MAX_FILE_SIZE) {
             throw new BadRequestException("CV không được vượt quá 5 MB");
         }
-
         String originalName = file.getOriginalFilename();
         if (originalName == null || !originalName.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
             throw new BadRequestException("Hiện tại Hirify chỉ hỗ trợ CV định dạng PDF");
         }
-
         String contentType = file.getContentType();
         if (contentType != null && !contentType.equalsIgnoreCase("application/pdf")) {
             throw new BadRequestException("File tải lên không phải PDF hợp lệ");

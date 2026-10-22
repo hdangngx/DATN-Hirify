@@ -6,25 +6,18 @@ import com.example.jobportal.dto.response.CandidateProfileResponse;
 import com.example.jobportal.dto.response.ResumeFileResponse;
 import com.example.jobportal.dto.response.ResumeResponse;
 import com.example.jobportal.dto.response.SkillResponse;
-import com.example.jobportal.entity.CandidateInfo;
-import com.example.jobportal.entity.Resume;
-import com.example.jobportal.entity.Skill;
-import com.example.jobportal.entity.User;
+import com.example.jobportal.entity.*;
 import com.example.jobportal.exception.BadRequestException;
 import com.example.jobportal.exception.ResourceNotFoundException;
 import com.example.jobportal.exception.UnauthorizedException;
-import com.example.jobportal.repository.CandidateProfileRepository;
-import com.example.jobportal.repository.ResumeRepository;
-import com.example.jobportal.repository.SkillRepository;
-import com.example.jobportal.repository.UserRepository;
+import com.example.jobportal.repository.*;
 import com.example.jobportal.service.CandidateService;
 import com.example.jobportal.service.ResumeStorageService;
+import com.example.jobportal.service.SecurityTransformerScannerService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import com.example.jobportal.entity.CompanyRecruiterStatus;
-import com.example.jobportal.repository.ApplicationRepository;
 
 import java.util.HashSet;
 import java.util.List;
@@ -42,6 +35,8 @@ public class CandidateServiceImpl implements CandidateService {
     private final ResumeRepository resumeRepository;
     private final SkillRepository skillRepository;
     private final ResumeStorageService resumeStorageService;
+    private final SecurityTransformerScannerService securityScannerService;
+    private final CvSecurityCheckRepository cvSecurityCheckRepository;
 
     private User getUserByEmail(String email) {
         return userRepository.findByEmail(email)
@@ -82,6 +77,7 @@ public class CandidateServiceImpl implements CandidateService {
                         ? null
                         : request.getPhoneNumber().trim()
         );
+
         userRepository.save(user);
 
         profile.setHeadline(request.getHeadline());
@@ -166,7 +162,28 @@ public class CandidateServiceImpl implements CandidateService {
                     .candidateInfo(profile)
                     .build();
 
-            return mapToResumeResponse(resumeRepository.save(resume));
+            Resume savedResume = resumeRepository.save(resume);
+
+            // Quét an toàn tệp CV và lưu vết kiểm tra vào bảng cv_security_checks
+            try {
+                byte[] fileBytes = file.getBytes();
+                SecurityTransformerScannerService.SecurityResult scanResult =
+                        securityScannerService.scanContent(cleanTitle, fileBytes);
+
+                CvSecurityCheck securityCheck = CvSecurityCheck.builder()
+                        .resume(savedResume)
+                        .riskLevel(scanResult.riskLevel())
+                        .maliciousScore(scanResult.score())
+                        .scanDetails(scanResult.details())
+                        .isAutoBlocked(scanResult.riskLevel() == SecurityRiskLevel.MALICIOUS)
+                        .build();
+
+                cvSecurityCheckRepository.save(securityCheck);
+            } catch (Exception e) {
+                // Đảm bảo không ngắt luồng tải CV chính nếu bước quét lỗi phụ
+            }
+
+            return mapToResumeResponse(savedResume);
         } catch (RuntimeException exception) {
             resumeStorageService.delete(storedFileName);
             throw exception;
@@ -232,37 +249,31 @@ public class CandidateServiceImpl implements CandidateService {
         }
     }
 
-    
-@Override
-@Transactional(readOnly = true)
-public ResumeFileResponse getResumeFile(String storedFileName, String userEmail) {
-    Resume resume = resumeRepository.findByStoredFileName(storedFileName)
-            .orElseThrow(() -> new ResourceNotFoundException("CV", "file", storedFileName));
+    @Override
+    @Transactional(readOnly = true)
+    public ResumeFileResponse getResumeFile(String storedFileName, String userEmail) {
+        Resume resume = resumeRepository.findByStoredFileName(storedFileName)
+                .orElseThrow(() -> new ResourceNotFoundException("CV", "file", storedFileName));
 
-    User viewer = getUserByEmail(userEmail);
+        User viewer = getUserByEmail(userEmail);
+        boolean isOwner = resume.getCandidateInfo().getUser().getId().equals(viewer.getId());
+        boolean canRecruiterView = !isOwner && applicationRepository.canRecruiterViewResume(
+                resume.getFileUrl(),
+                resume.getCandidateInfo().getId(),
+                viewer.getId(),
+                CompanyRecruiterStatus.APPROVED
+        );
 
-    boolean isOwner = resume.getCandidateInfo().getUser().getId().equals(viewer.getId());
+        if (!isOwner && !canRecruiterView) {
+            throw new UnauthorizedException("Bạn không có quyền xem CV này.");
+        }
 
-    boolean canRecruiterView = !isOwner && applicationRepository.canRecruiterViewResume(
-            resume.getFileUrl(),
-            resume.getCandidateInfo().getId(),
-            viewer.getId(),
-            CompanyRecruiterStatus.APPROVED
-    );
-
-    if (!isOwner && !canRecruiterView) {
-        throw new UnauthorizedException("Bạn không có quyền xem CV này.");
+        return ResumeFileResponse.builder()
+                .resource(resumeStorageService.load(storedFileName))
+                .fileName(resume.getOriginalFileName() != null ? resume.getOriginalFileName() : storedFileName)
+                .contentType(resume.getContentType() != null ? resume.getContentType() : "application/pdf")
+                .build();
     }
-
-    return ResumeFileResponse.builder()
-            .resource(resumeStorageService.load(storedFileName))
-            .fileName(resume.getOriginalFileName() != null
-                    ? resume.getOriginalFileName() : storedFileName)
-            .contentType(resume.getContentType() != null
-                    ? resume.getContentType() : "application/pdf")
-            .build();
-}
-
 
     @Override
     @Transactional(readOnly = true)
