@@ -29,12 +29,8 @@ public class ApplicationController {
                 userPrincipal.getUsername(),
                 request
         );
-
         return ResponseEntity.ok(
-                ApiResponse.success(
-                        "Nộp CV ứng tuyển thành công!",
-                        response
-                )
+                ApiResponse.success("Nộp CV ứng tuyển thành công!", response)
         );
     }
 
@@ -108,12 +104,8 @@ public class ApplicationController {
                 applicationId,
                 request
         );
-
         return ResponseEntity.ok(
-                ApiResponse.success(
-                        "Cập nhật trạng thái hồ sơ thành công!",
-                        response
-                )
+                ApiResponse.success("Cập nhật trạng thái hồ sơ thành công!", response)
         );
     }
 }

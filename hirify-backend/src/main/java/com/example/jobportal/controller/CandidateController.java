@@ -4,6 +4,7 @@ import com.example.jobportal.dto.request.CandidateProfileRequest;
 import com.example.jobportal.dto.request.ResumeRequest;
 import com.example.jobportal.dto.response.ApiResponse;
 import com.example.jobportal.dto.response.CandidateProfileResponse;
+import com.example.jobportal.dto.response.CvParsedDataResponse;
 import com.example.jobportal.dto.response.ResumeResponse;
 import com.example.jobportal.dto.response.SkillResponse;
 import com.example.jobportal.security.UserPrincipal;
@@ -25,7 +26,6 @@ public class CandidateController {
 
     private final CandidateService candidateService;
 
-    // --- 1. CRUD Hồ sơ cá nhân (Candidate Profile) ---
     @GetMapping("/profile")
     public ResponseEntity<ApiResponse<CandidateProfileResponse>> getProfile(
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
@@ -41,7 +41,6 @@ public class CandidateController {
         return ResponseEntity.ok(ApiResponse.success("Cập nhật hồ sơ thành công", profile));
     }
 
-    // --- 2. CRUD Danh sách CV (Resumes) ---
     @PostMapping("/resumes")
     public ResponseEntity<ApiResponse<ResumeResponse>> createResume(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
@@ -51,8 +50,8 @@ public class CandidateController {
     }
 
     @PostMapping(
-            value = "/resumes/upload",
-            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+        value = "/resumes/upload",
+        consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
     public ResponseEntity<ApiResponse<ResumeResponse>> uploadResume(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
@@ -66,13 +65,7 @@ public class CandidateController {
                 isDefault,
                 file
         );
-
-        return ResponseEntity.ok(
-                ApiResponse.success(
-                        "Tải CV lên thành công",
-                        resume
-                )
-        );
+        return ResponseEntity.ok(ApiResponse.success("Tải CV lên thành công", resume));
     }
 
     @GetMapping("/resumes")
@@ -99,10 +92,30 @@ public class CandidateController {
         return ResponseEntity.ok(ApiResponse.success("Xóa CV thành công", null));
     }
 
-    // --- 3. Danh sách Kỹ năng (Skills) ---
     @GetMapping("/skills")
     public ResponseEntity<ApiResponse<List<SkillResponse>>> getAllSkills() {
         List<SkillResponse> skills = candidateService.getAllSkills();
         return ResponseEntity.ok(ApiResponse.success(skills));
+    }
+
+    @PostMapping("/resumes/{id}/parse")
+    public ResponseEntity<ApiResponse<CvParsedDataResponse>> parseResume(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @PathVariable Long id
+    ) {
+        CvParsedDataResponse parsedData = candidateService.parseResumeById(userPrincipal.getUsername(), id);
+        return ResponseEntity.ok(ApiResponse.success("Phân tích dữ liệu CV thành công", parsedData));
+    }
+
+    @PostMapping("/profile/auto-fill-from-cv/{resumeId}")
+    public ResponseEntity<ApiResponse<CandidateProfileResponse>> autoFillProfileFromCv(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @PathVariable Long resumeId
+    ) {
+        CandidateProfileResponse profile = candidateService.autoFillProfileFromCv(
+                userPrincipal.getUsername(),
+                resumeId
+        );
+        return ResponseEntity.ok(ApiResponse.success("Tự động cập nhật hồ sơ từ CV thành công", profile));
     }
 }

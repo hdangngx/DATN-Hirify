@@ -3,6 +3,7 @@ package com.example.jobportal.service.impl;
 import com.example.jobportal.dto.request.CandidateProfileRequest;
 import com.example.jobportal.dto.request.ResumeRequest;
 import com.example.jobportal.dto.response.CandidateProfileResponse;
+import com.example.jobportal.dto.response.CvParsedDataResponse;
 import com.example.jobportal.dto.response.ResumeFileResponse;
 import com.example.jobportal.dto.response.ResumeResponse;
 import com.example.jobportal.dto.response.SkillResponse;
@@ -12,6 +13,8 @@ import com.example.jobportal.exception.ResourceNotFoundException;
 import com.example.jobportal.exception.UnauthorizedException;
 import com.example.jobportal.repository.*;
 import com.example.jobportal.service.CandidateService;
+import com.example.jobportal.service.CvParsingService;
+import com.example.jobportal.service.CvExtractorService;
 import com.example.jobportal.service.ResumeStorageService;
 import com.example.jobportal.service.SecurityTransformerScannerService;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +40,8 @@ public class CandidateServiceImpl implements CandidateService {
     private final ResumeStorageService resumeStorageService;
     private final SecurityTransformerScannerService securityScannerService;
     private final CvSecurityCheckRepository cvSecurityCheckRepository;
+    private final CvExtractorService cvExtractorService;
+    private final CvParsingService cvParsingService;
 
     private User getUserByEmail(String email) {
         return userRepository.findByEmail(email)
@@ -133,12 +138,12 @@ public class CandidateServiceImpl implements CandidateService {
     ) {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
-
         String cleanTitle = title == null ? "" : title.trim();
         if (cleanTitle.isEmpty()) {
             throw new BadRequestException("Tiêu đề CV không được để trống");
         }
 
+        // Lưu tệp vật lý lên đĩa
         String storedFileName = resumeStorageService.store(file);
         boolean defaultResume = Boolean.TRUE.equals(isDefault);
 
@@ -147,43 +152,117 @@ public class CandidateServiceImpl implements CandidateService {
                 clearDefaultResumes(profile.getId());
             }
 
+            // 1. Trích xuất nội dung văn bản thô từ CV
+            String extractedText = "";
+            String parsingStatus = "PENDING";
+            try {
+                extractedText = cvExtractorService.extractText(file);
+                parsingStatus = (extractedText != null && !extractedText.isBlank()) ? "SUCCESS" : "FAILED";
+            } catch (Exception e) {
+                parsingStatus = "FAILED";
+            }
+
+            // 2. Kiểm tra an toàn tệp qua SecurityTransformerScannerService
+            byte[] fileBytes = null;
+            try {
+                fileBytes = file.getBytes();
+            } catch (Exception ignored) {
+            }
+            String fullTextToScan = cleanTitle + "\n" + (extractedText != null ? extractedText : "");
+            SecurityTransformerScannerService.SecurityResult scanResult =
+                    securityScannerService.scanContent(fullTextToScan, fileBytes);
+
+            // =========================================================================
+            // 3. XỬ LÝ PHÂN CẤP RỦI RO (SAFE / SUSPICIOUS / MALICIOUS) - MỤC 3.2
+            // =========================================================================
+
+            // --- 3.2.1: MALICIOUS -> Tự động chặn tệp, báo lỗi BadRequestException ---
+            // Trong phương thức uploadResume:
+            // --- 3.2.1: MALICIOUS -> Tự động chặn tệp, ném BadRequestException ---
+            if (scanResult.riskLevel() == SecurityRiskLevel.MALICIOUS) {
+                // Loại bỏ lời gọi delete() ở đây vì khối catch (RuntimeException) bên ngoài
+                // sẽ tự động thực hiện dọn dẹp tệp đĩa chuẩn xác 1 lần duy nhất khi Exception được ném ra.
+                throw new BadRequestException(
+                    "Tải CV thất bại: Tệp bị tự động chặn do vi phạm quy định an toàn (" + scanResult.details() + ")"
+                );
+            }
+
+            // --- 3.2.2: SUSPICIOUS -> Gắn cờ trạng thái chờ Admin duyệt ---
+            if (scanResult.riskLevel() == SecurityRiskLevel.SUSPICIOUS) {
+                parsingStatus = "SUSPICIOUS";
+            }
+
+            // Tạo đối tượng Resume đối với tệp SAFE hoặc SUSPICIOUS
             Resume resume = Resume.builder()
                     .title(cleanTitle)
                     .fileUrl("/api/v1/resumes/files/" + storedFileName)
                     .originalFileName(file.getOriginalFilename())
                     .storedFileName(storedFileName)
-                    .contentType(
-                            file.getContentType() == null
-                                    ? "application/pdf"
-                                    : file.getContentType()
-                    )
+                    .contentType(file.getContentType() == null ? "application/pdf" : file.getContentType())
                     .fileSize(file.getSize())
                     .isDefault(defaultResume)
+                    .extractedText(extractedText)
+                    .parsingStatus(parsingStatus)
                     .candidateInfo(profile)
                     .build();
 
             Resume savedResume = resumeRepository.save(resume);
 
-            // Quét an toàn tệp CV và lưu vết kiểm tra vào bảng cv_security_checks
+            // Lưu bản ghi kiểm tra an toàn vào cv_security_checks cho cả SAFE & SUSPICIOUS
             try {
-                byte[] fileBytes = file.getBytes();
-                SecurityTransformerScannerService.SecurityResult scanResult =
-                        securityScannerService.scanContent(cleanTitle, fileBytes);
-
                 CvSecurityCheck securityCheck = CvSecurityCheck.builder()
                         .resume(savedResume)
                         .riskLevel(scanResult.riskLevel())
                         .maliciousScore(scanResult.score())
                         .scanDetails(scanResult.details())
-                        .isAutoBlocked(scanResult.riskLevel() == SecurityRiskLevel.MALICIOUS)
+                        .isAutoBlocked(false)
                         .build();
-
                 cvSecurityCheckRepository.save(securityCheck);
             } catch (Exception e) {
-                // Đảm bảo không ngắt luồng tải CV chính nếu bước quét lỗi phụ
+                // Bắt ngoại lệ để không gián đoạn tiến trình lưu CV
+            }
+
+            // --- 3.2.3: SAFE -> Cho phép tự động phân tích AI & ghép nối dữ liệu bình thường ---
+            if (scanResult.riskLevel() == SecurityRiskLevel.SAFE && extractedText != null && !extractedText.isBlank()) {
+                try {
+                    CvParsedDataResponse parsedData = cvParsingService.parseCvText(extractedText);
+                    if (parsedData != null) {
+                        if (parsedData.getHeadline() != null && !parsedData.getHeadline().isBlank()) {
+                            profile.setHeadline(parsedData.getHeadline());
+                        }
+                        if (parsedData.getDesiredPosition() != null && !parsedData.getDesiredPosition().isBlank()) {
+                            profile.setDesiredPosition(parsedData.getDesiredPosition());
+                        }
+                        if (parsedData.getSummary() != null && !parsedData.getSummary().isBlank()) {
+                            profile.setSummary(parsedData.getSummary());
+                        }
+                        if (parsedData.getExperienceYears() != null && parsedData.getExperienceYears() >= 0) {
+                            profile.setExperienceYears(parsedData.getExperienceYears());
+                        }
+                        if (parsedData.getLocation() != null && !parsedData.getLocation().isBlank()) {
+                            profile.setLocation(parsedData.getLocation());
+                        }
+
+                        List<String> extractedSkills = parsedData.getExtractedSkills();
+                        if (extractedSkills != null && !extractedSkills.isEmpty()) {
+                            Set<Skill> currentSkills = profile.getSkills() != null ? profile.getSkills() : new HashSet<>();
+                            for (String skillName : extractedSkills) {
+                                if (skillName != null && !skillName.isBlank()) {
+                                    skillRepository.findByNameIgnoreCase(skillName.trim())
+                                            .ifPresent(currentSkills::add);
+                                }
+                            }
+                            profile.setSkills(currentSkills);
+                        }
+                        candidateProfileRepository.save(profile);
+                    }
+                } catch (Exception e) {
+                    // Tránh ngắt luồng tải CV nếu mô hình AI Parser gặp sự cố tạm thời
+                }
             }
 
             return mapToResumeResponse(savedResume);
+
         } catch (RuntimeException exception) {
             resumeStorageService.delete(storedFileName);
             throw exception;
@@ -287,6 +366,69 @@ public class CandidateServiceImpl implements CandidateService {
                 .collect(Collectors.toList());
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public CvParsedDataResponse parseResumeById(String userEmail, Long resumeId) {
+        User user = getUserByEmail(userEmail);
+        CandidateInfo profile = getOrCreateCandidateProfile(user);
+
+        Resume resume = resumeRepository.findById(resumeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Resume", "id", resumeId));
+
+        if (!resume.getCandidateInfo().getId().equals(profile.getId())) {
+            throw new UnauthorizedException("Bạn không có quyền phân tích CV này!");
+        }
+
+        String textToParse = resume.getExtractedText();
+        if (textToParse == null || textToParse.isBlank()) {
+            throw new BadRequestException("CV này chưa có dữ liệu văn bản được trích xuất.");
+        }
+
+        return cvParsingService.parseCvText(textToParse);
+    }
+
+    @Override
+    @Transactional
+    public CandidateProfileResponse autoFillProfileFromCv(String userEmail, Long resumeId) {
+        User user = getUserByEmail(userEmail);
+        CandidateInfo profile = getOrCreateCandidateProfile(user);
+
+        CvParsedDataResponse parsedData = parseResumeById(userEmail, resumeId);
+
+        // 1. Cập nhật headline, desiredPosition, summary, experienceYears, location
+        if (parsedData.getHeadline() != null && !parsedData.getHeadline().isBlank()) {
+            profile.setHeadline(parsedData.getHeadline());
+        }
+        if (parsedData.getDesiredPosition() != null && !parsedData.getDesiredPosition().isBlank()) {
+            profile.setDesiredPosition(parsedData.getDesiredPosition());
+        }
+        if (parsedData.getSummary() != null && !parsedData.getSummary().isBlank()) {
+            profile.setSummary(parsedData.getSummary());
+        }
+        if (parsedData.getExperienceYears() != null && parsedData.getExperienceYears() >= 0) {
+            profile.setExperienceYears(parsedData.getExperienceYears());
+        }
+        if (parsedData.getLocation() != null && !parsedData.getLocation().isBlank()) {
+            profile.setLocation(parsedData.getLocation());
+        }
+
+        // 2. Tự động ghép nối kỹ năng trích xuất được vào candidate_skills
+        List<String> extractedSkills = parsedData.getExtractedSkills();
+        if (extractedSkills != null && !extractedSkills.isEmpty()) {
+            Set<Skill> currentSkills = profile.getSkills() != null ? profile.getSkills() : new HashSet<>();
+            for (String skillName : extractedSkills) {
+                if (skillName != null && !skillName.isBlank()) {
+                    skillRepository.findByNameIgnoreCase(skillName.trim())
+                            .ifPresent(currentSkills::add);
+                }
+            }
+            profile.setSkills(currentSkills);
+        }
+
+        CandidateInfo updatedProfile = candidateProfileRepository.save(profile);
+        return mapToProfileResponse(updatedProfile, user);
+    }
+
     private CandidateProfileResponse mapToProfileResponse(CandidateInfo profile, User user) {
         Set<SkillResponse> skillResponses = (profile.getSkills() != null && !profile.getSkills().isEmpty())
                 ? profile.getSkills().stream()
@@ -333,6 +475,8 @@ public class CandidateServiceImpl implements CandidateService {
                 .contentType(resume.getContentType())
                 .fileSize(resume.getFileSize())
                 .isDefault(resume.getIsDefault())
+                .extractedText(resume.getExtractedText())
+                .parsingStatus(resume.getParsingStatus())
                 .createdAt(resume.getCreatedAt())
                 .updatedAt(resume.getUpdatedAt())
                 .build();

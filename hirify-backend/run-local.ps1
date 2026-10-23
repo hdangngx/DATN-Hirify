@@ -3,7 +3,6 @@ chcp 65001 >$null
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 [Console]::InputEncoding  = [System.Text.Encoding]::UTF8
 
-# Sửa cú pháp: dùng -not thay vì not
 if (-not (Test-Path ".env.local")) {
     Write-Host "Lỗi: Không tìm thấy file .env.local" -ForegroundColor Red
     exit 1

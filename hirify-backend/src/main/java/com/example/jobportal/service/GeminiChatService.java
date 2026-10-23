@@ -32,11 +32,9 @@ public class GeminiChatService {
     @Value("${ai.gemini.api-key:}")
     private String apikey;
 
-    // Cập nhật model chính sang gemini-3.8-flash
     @Value("${ai.gemini.model:gemini-3.8-flash}")
     private String primaryModel;
 
-    // Cập nhật danh sách model dự phòng mới
     @Value("${ai.gemini.fallback-models:gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite}")
     private String fallbackModelsStr;
 
@@ -47,14 +45,14 @@ public class GeminiChatService {
     private String openAiModel;
 
     private final RestClient client = RestClient.builder()
-            .requestFactory(new SimpleClientHttpRequestFactory() {{
-                setConnectTimeout(8000);
-                setReadTimeout(25000);
-            }})
-            .messageConverters(converters ->
-                    converters.add(0, new StringHttpMessageConverter(StandardCharsets.UTF_8))
-            )
-            .build();
+        .requestFactory(new SimpleClientHttpRequestFactory() {{
+            setConnectTimeout(8000);
+            setReadTimeout(25000);
+        }})
+        .messageConverters(converters ->
+            converters.add(0, new StringHttpMessageConverter(StandardCharsets.UTF_8))
+        )
+        .build();
 
     private final ChatSessionRepository chatSessionRepository;
     private final UserRepository userRepository;
@@ -91,17 +89,17 @@ public class GeminiChatService {
                 Nếu chưa được cung cấp hồ sơ, hãy hỏi người dùng.
                 """;
 
-        String reply = callAlWithMultiModelFallback(message, systemPrompt, cleanGeminiKey, cleanOpenAiKey);
+        String reply = callAiWithMultiModelFallback(message, systemPrompt, cleanGeminiKey, cleanOpenAiKey);
         saveChatSession(userEmail, message, reply);
         return reply;
     }
 
     private String cleanKey(String rawKey) {
         if (rawKey == null) return "";
-        return rawKey.trim().replace("\"", "").replace("'", "");
+        return rawKey.trim().replace("\"", "").replace("*", "");
     }
 
-    private String callAlWithMultiModelFallback(String message, String systemPrompt, String cleanGeminiKey, String cleanOpenAiKey) {
+    private String callAiWithMultiModelFallback(String message, String systemPrompt, String cleanGeminiKey, String cleanOpenAiKey) {
         List<String> modelChain = buildModelChain();
         List<String> errorLogs = new ArrayList<>();
 
@@ -141,9 +139,8 @@ public class GeminiChatService {
             }
         }
 
-        // Báo rõ lỗi thực tế ra giao diện để xử lý ngay thay vì thông báo chung chung
         if (!errorLogs.isEmpty()) {
-            String combined = String.join(" | ", errorLogs);
+            String combined = String.join("|", errorLogs);
             if (combined.contains("429") || combined.contains("RESOURCE_EXHAUSTED")) {
                 return "API Gemini của bạn đã tạm thời hết lượt gọi miễn phí (Quota 429). Vui lòng đợi 1 phút hoặc tạo API Key mới từ Google AI Studio.";
             }
@@ -151,7 +148,7 @@ public class GeminiChatService {
                 return "Lỗi khóa API: Khóa GEMINI_API_KEY không hợp lệ hoặc chưa được kích hoạt trên Google AI Studio. Chi tiết: " + errorLogs.get(0);
             }
             if (combined.contains("404") || combined.contains("NOT_FOUND")) {
-                return "Lỗi mô hình: Mô hình Gemini cấu hình không tồn tại hoặc đã ngừng hỗ trợ (HTTP 404). Vui lòng kiểm tra lại cấu hình gemini-3.8-flash hoặc gemini-3.5-flash-lite. Chi tiết: " + errorLogs.get(0);
+                return "Lỗi mô hình: Mô hình Gemini cấu hình không tồn tại hoặc đã ngừng hỗ trợ (HTTP 404). Chi tiết: " + errorLogs.get(0);
             }
             return "Không thể kết nối tới Google Gemini. Chi tiết lỗi hệ thống: " + errorLogs.get(0);
         }
@@ -177,12 +174,11 @@ public class GeminiChatService {
     }
 
     private String executeGeminiRequest(String targetModel, String systemPrompt, String message, String key) {
-        // Gom system prompt và message vào payload dạng contents tiêu chuẩn để tương thích 100% tất cả các model
-        String combinedPrompt = systemPrompt + "\n\n---\nNgười dùng: " + message;
+        String combinedPrompt = systemPrompt + "\n\n--\nNgười dùng: " + message;
         Map<String, Object> body = Map.of(
-                "contents", List.of(
-                        Map.of("role", "user", "parts", List.of(Map.of("text", combinedPrompt)))
-                )
+            "contents", List.of(
+                Map.of("role", "user", "parts", List.of(Map.of("text", combinedPrompt)))
+            )
         );
 
         int maxAttempts = 2;
@@ -190,16 +186,14 @@ public class GeminiChatService {
 
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
-                // Dùng URI.create để tránh việc Spring phân tích nhầm dấu hai chấm ':generateContent' thành URI template
                 URI targetUri = URI.create("https://generativelanguage.googleapis.com/v1beta/models/" + targetModel + ":generateContent?key=" + key);
-
                 JsonNode response = client.post()
-                        .uri(targetUri)
-                        .header("x-goog-api-key", key)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(body)
-                        .retrieve()
-                        .body(JsonNode.class);
+                    .uri(targetUri)
+                    .header("x-goog-api-key", key)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(JsonNode.class);
 
                 if (response != null) {
                     JsonNode parts = response.path("candidates").path(0).path("content").path("parts");
@@ -214,7 +208,7 @@ public class GeminiChatService {
                             return answer.toString().trim();
                         }
                     } else {
-                        System.err.println("[Hirify AI] Model " + targetModel + " trả về rỗng (có thể bị bộ lọc an toàn chặn): " + response);
+                        System.err.println("[Hirify AI] Model " + targetModel + " trả về rỗng: " + response);
                     }
                 }
             } catch (RestClientResponseException e) {
@@ -246,20 +240,20 @@ public class GeminiChatService {
 
     private String executeOpenAiRequest(String systemPrompt, String message, String key) {
         Map<String, Object> body = Map.of(
-                "model", openAiModel,
-                "messages", List.of(
-                        Map.of("role", "system", "content", systemPrompt),
-                        Map.of("role", "user", "content", message)
-                )
+            "model", openAiModel,
+            "messages", List.of(
+                Map.of("role", "system", "content", systemPrompt),
+                Map.of("role", "user", "content", message)
+            )
         );
 
         JsonNode response = client.post()
-                .uri(URI.create("https://api.openai.com/v1/chat/completions"))
-                .header("Authorization", "Bearer " + key)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve()
-                .body(JsonNode.class);
+            .uri(URI.create("https://api.openai.com/v1/chat/completions"))
+            .header("Authorization", "Bearer " + key)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(body)
+            .retrieve()
+            .body(JsonNode.class);
 
         if (response != null) {
             JsonNode content = response.path("choices").path(0).path("message").path("content");
@@ -280,11 +274,11 @@ public class GeminiChatService {
 
         userRepository.findByEmail(userEmail).ifPresent(user -> {
             ChatSession session = chatSessionRepository.findFirstByUserIdOrderByUpdatedAtDesc(user.getId())
-                    .orElseGet(() -> ChatSession.builder()
-                            .user(user)
-                            .title(userMessage.length() > 50 ? userMessage.substring(0, 47) + "..." : userMessage)
-                            .messages("[]")
-                            .build());
+                .orElseGet(() -> ChatSession.builder()
+                    .user(user)
+                    .title(userMessage.length() > 50 ? userMessage.substring(0, 47) + "..." : userMessage)
+                    .messages("[]")
+                    .build());
 
             try {
                 List<Map<String, String>> history = new ArrayList<>();
