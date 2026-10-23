@@ -40,6 +40,14 @@ public class Resume extends BaseEntity {
     @Builder.Default
     private Boolean isDefault = false;
 
+    // Bổ sung cho Module CV Parsing
+    @Column(name = "extracted_text", columnDefinition = "TEXT")
+    private String extractedText;
+
+    @Column(name = "parsing_status", length = 20)
+    @Builder.Default
+    private String parsingStatus = "PENDING";
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "candidate_id", nullable = false)
     private CandidateInfo candidateInfo;

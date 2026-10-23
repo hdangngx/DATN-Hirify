@@ -3,6 +3,7 @@ package com.example.jobportal.service;
 import com.example.jobportal.dto.request.CandidateProfileRequest;
 import com.example.jobportal.dto.request.ResumeRequest;
 import com.example.jobportal.dto.response.CandidateProfileResponse;
+import com.example.jobportal.dto.response.CvParsedDataResponse;
 import com.example.jobportal.dto.response.ResumeFileResponse;
 import com.example.jobportal.dto.response.ResumeResponse;
 import com.example.jobportal.dto.response.SkillResponse;
@@ -46,7 +47,11 @@ public interface CandidateService {
             Long resumeId
     );
 
-     ResumeFileResponse getResumeFile(String storedFileName, String userEmail);
+    ResumeFileResponse getResumeFile(String storedFileName, String userEmail);
 
     List<SkillResponse> getAllSkills();
+
+    CvParsedDataResponse parseResumeById(String userEmail, Long resumeId);
+
+    CandidateProfileResponse autoFillProfileFromCv(String userEmail, Long resumeId);
 }

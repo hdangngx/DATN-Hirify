@@ -4,7 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
 import java.time.LocalDateTime;
 
 @Data
@@ -19,6 +18,8 @@ public class ResumeResponse {
     private String contentType;
     private Long fileSize;
     private Boolean isDefault;
+    private String extractedText;  // Bổ sung
+    private String parsingStatus;  // Bổ sung
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

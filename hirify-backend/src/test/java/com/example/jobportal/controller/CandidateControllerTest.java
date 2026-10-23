@@ -1,0 +1,131 @@
+package com.example.jobportal.controller;
+
+import com.example.jobportal.dto.response.CandidateProfileResponse;
+import com.example.jobportal.dto.response.CvParsedDataResponse;
+import com.example.jobportal.dto.response.ResumeResponse;
+import com.example.jobportal.repository.UserRepository;
+import com.example.jobportal.security.CustomUserDetailsService;
+import com.example.jobportal.security.JwtAuthenticationFilter;
+import com.example.jobportal.security.JwtTokenProvider;
+import com.example.jobportal.security.UserPrincipal;
+import com.example.jobportal.service.CandidateService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(controllers = CandidateController.class)
+@AutoConfigureMockMvc(addFilters = false)
+class CandidateControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean private CandidateService candidateService;
+    @MockitoBean private UserRepository userRepository;
+    @MockitoBean private JwtTokenProvider tokenProvider;
+    @MockitoBean private JwtAuthenticationFilter jwtAuthenticationFilter;
+    @MockitoBean private CustomUserDetailsService customUserDetailsService;
+
+    @BeforeEach
+    void setUpSecurityContext() {
+        UserPrincipal principal = UserPrincipal.builder()
+                .id(1L)
+                .email("candidate@hirify.vn")
+                .password("Password123!")
+                .isActive(true)
+                .authorities(List.of(new SimpleGrantedAuthority("ROLE_CANDIDATE")))
+                .build();
+
+        UsernamePasswordAuthenticationToken auth =
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
+        SecurityContextHolder.getContext().setAuthentication(auth);
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/candidate/resumes/upload - Tải CV lên thành công (HTTP 200)")
+    void uploadResume_Success() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "cv.pdf", "application/pdf", "%PDF content".getBytes());
+        ResumeResponse mockResponse = ResumeResponse.builder()
+                .id(10L)
+                .title("CV Java 2026")
+                .fileUrl("/api/v1/resumes/files/uuid.pdf")
+                .parsingStatus("SUCCESS")
+                .build();
+
+        when(candidateService.uploadResume(any(), eq("CV Java 2026"), eq(false), any()))
+                .thenReturn(mockResponse);
+
+        mockMvc.perform(multipart("/api/v1/candidate/resumes/upload")
+                .file(file)
+                .param("title", "CV Java 2026")
+                .param("isDefault", "false"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.id").value(10))
+                .andExpect(jsonPath("$.data.parsingStatus").value("SUCCESS"));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/candidate/resumes/{id}/parse - Phân tích CV qua AI thành công")
+    void parseResume_Success() throws Exception {
+        CvParsedDataResponse parsedData = CvParsedDataResponse.builder()
+                .fullName("Trần Văn Ứng")
+                .headline("Java Developer")
+                .experienceYears(2)
+                .extractedSkills(List.of("Java", "Spring Boot"))
+                .suggestedCategory("INFORMATION_TECHNOLOGY")
+                .build();
+
+        when(candidateService.parseResumeById(any(), eq(10L))).thenReturn(parsedData);
+
+        mockMvc.perform(post("/api/v1/candidate/resumes/10/parse"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.fullName").value("Trần Văn Ứng"))
+                .andExpect(jsonPath("$.data.suggestedCategory").value("INFORMATION_TECHNOLOGY"));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/candidate/profile/auto-fill-from-cv/{resumeId} - Tự động cập nhật profile từ CV thành công")
+    void autoFillProfileFromCv_Success() throws Exception {
+        CandidateProfileResponse profile = CandidateProfileResponse.builder()
+                .id(1L)
+                .fullName("Trần Văn Ứng")
+                .headline("Java Developer")
+                .experienceYears(2)
+                .desiredPosition("Software Engineer")
+                .build();
+
+        when(candidateService.autoFillProfileFromCv(any(), eq(10L))).thenReturn(profile);
+
+        mockMvc.perform(post("/api/v1/candidate/profile/auto-fill-from-cv/10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.desiredPosition").value("Software Engineer"));
+    }
+}

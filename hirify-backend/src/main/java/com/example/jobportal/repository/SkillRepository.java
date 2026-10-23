@@ -13,6 +13,9 @@ import java.util.Optional;
 public interface SkillRepository extends JpaRepository<Skill, Long> {
 
     Optional<Skill> findByName(String name);
+    
+    // Bổ sung hỗ trợ tìm kiếm kỹ năng không phân biệt chữ hoa/thường cho AI Auto-fill
+    Optional<Skill> findByNameIgnoreCase(String name);
 
     boolean existsByName(String name);
 

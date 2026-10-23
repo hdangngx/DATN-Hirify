@@ -8,6 +8,7 @@ import com.example.jobportal.dto.response.UserResponse;
 import com.example.jobportal.entity.Role;
 import com.example.jobportal.entity.RoleName;
 import com.example.jobportal.entity.User;
+import com.example.jobportal.exception.BadRequestException;
 import com.example.jobportal.repository.RoleRepository;
 import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.security.JwtTokenProvider;
@@ -18,7 +19,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
-import com.example.jobportal.exception.BadRequestException;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -30,7 +30,6 @@ public class AuthController {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider tokenProvider;
 
-    // 1. Đăng ký
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> registerUser(@Valid @RequestBody RegisterRequest registerRequest) {
         if (userRepository.existsByEmail(registerRequest.getEmail())) {
@@ -45,13 +44,10 @@ public class AuthController {
             if ("ROLE_RECRUITER".equals(requestedRole)) {
                 roleName = RoleName.ROLE_RECRUITER;
             } else if (!"ROLE_CANDIDATE".equals(requestedRole)) {
-                throw new BadRequestException(
-                    "Chỉ được đăng ký tài khoản Ứng viên hoặc Nhà tuyển dụng"
-                );
+                throw new BadRequestException("Chỉ được đăng ký tài khoản Ứng viên hoặc Nhà tuyển dụng");
             }
         }
 
-        // Lấy Role từ CSDL
         Role userRole = roleRepository.findByName(roleName)
             .orElseThrow(() -> new RuntimeException("Lỗi: Không tìm thấy quyền trong hệ thống!"));
 
@@ -65,13 +61,12 @@ public class AuthController {
 
         return ResponseEntity.ok(
             AuthResponse.builder()
-                .message("Đăng ký tài khoản thành công với quyền " + userRole.getName().name() + "!")
+                .message("Đăng ký tài khoản thành công với quyền " + userRole.getName().name())
                 .email(user.getEmail())
                 .build()
         );
     }
 
-    // 2. Đăng nhập
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> authenticateUser(@Valid @RequestBody LoginRequest loginRequest) {
         User user = userRepository.findByEmail(loginRequest.getEmail())
@@ -83,7 +78,6 @@ public class AuthController {
             );
         }
 
-        // KIỂM TRA TÀI KHOẢN ĐÃ BỊ KHÓA HAY CHƯA
         if (Boolean.FALSE.equals(user.getIsActive())) {
             return ResponseEntity.badRequest().body(
                 AuthResponse.builder().message("Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên!").build()
@@ -106,7 +100,6 @@ public class AuthController {
         );
     }
 
-    // 3. Lấy thông tin người dùng đang đăng nhập
     @GetMapping("/me")
     public ResponseEntity<UserResponse> getCurrentUser(@AuthenticationPrincipal UserPrincipal userPrincipal) {
         if (userPrincipal == null) {
@@ -116,7 +109,6 @@ public class AuthController {
         User user = userRepository.findByEmail(userPrincipal.getUsername())
             .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin người dùng!"));
 
-        // Nếu tài khoản bị khóa trong lúc đang đăng nhập thì từ chối
         if (Boolean.FALSE.equals(user.getIsActive())) {
             return ResponseEntity.status(403).build();
         }
@@ -131,19 +123,20 @@ public class AuthController {
         );
     }
 
-    // 4. Cấp lại Access Token bằng Refresh Token dài hạn
     @PostMapping("/refresh")
     public ResponseEntity<AuthResponse> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
         String refreshToken = request.getRefreshToken();
         if (refreshToken != null && tokenProvider.validateToken(refreshToken)) {
             String email = tokenProvider.getEmailFromToken(refreshToken);
             User user = userRepository.findByEmail(email).orElse(null);
+
             if (user != null && refreshToken.equals(user.getRefreshToken())) {
                 if (Boolean.FALSE.equals(user.getIsActive())) {
                     return ResponseEntity.status(403).body(
                         AuthResponse.builder().message("Tài khoản đã bị khóa!").build()
                     );
                 }
+
                 String newAccessToken = tokenProvider.generateAccessToken(email);
                 return ResponseEntity.ok(
                     AuthResponse.builder()
@@ -154,18 +147,18 @@ public class AuthController {
                 );
             }
         }
+
         return ResponseEntity.status(401).body(
             AuthResponse.builder().message("Refresh Token không hợp lệ hoặc đã hết hạn!").build()
         );
     }
 
-    // 5. Đăng xuất (Tự động xác định người dùng qua Access Token trong Header)
     @PostMapping("/logout")
     public ResponseEntity<AuthResponse> logout(@AuthenticationPrincipal UserPrincipal userPrincipal) {
         if (userPrincipal != null) {
             User user = userRepository.findByEmail(userPrincipal.getUsername()).orElse(null);
             if (user != null) {
-                user.setRefreshToken(null); // Xóa Refresh Token dưới DB để kết thúc phiên
+                user.setRefreshToken(null);
                 userRepository.save(user);
             }
         }
