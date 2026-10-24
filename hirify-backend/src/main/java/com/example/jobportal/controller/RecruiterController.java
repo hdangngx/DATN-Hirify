@@ -2,8 +2,10 @@ package com.example.jobportal.controller;
 
 import com.example.jobportal.dto.request.JobCreateRequest;
 import com.example.jobportal.dto.response.ApiResponse;
+import com.example.jobportal.dto.response.CandidateRecommendationResponse;
 import com.example.jobportal.dto.response.JobResponse;
 import com.example.jobportal.security.UserPrincipal;
+import com.example.jobportal.service.AiJobMatchingService;
 import com.example.jobportal.service.JobService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -18,8 +20,9 @@ import org.springframework.web.bind.annotation.*;
 public class RecruiterController {
 
     private final JobService jobService;
+    private final AiJobMatchingService aiJobMatchingService;
 
-    // 1. GET /api/v1/recruiter/companies/{companyId}/jobs - Lấy danh sách tin tuyển dụng của công ty
+    // 1. GET /api/v1/recruiter/companies/{companyId}/jobs Lấy danh sách tin tuyển dụng của công ty
     @GetMapping("/companies/{companyId}/jobs")
     public ResponseEntity<ApiResponse<Page<JobResponse>>> getCompanyJobs(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
@@ -36,7 +39,7 @@ public class RecruiterController {
         return ResponseEntity.ok(ApiResponse.success(jobs));
     }
 
-    // 2. POST /api/v1/recruiter/companies/{companyId}/jobs - Tạo tin tuyển dụng mới
+    // 2. POST /api/v1/recruiter/companies/{companyId}/jobs Tạo tin tuyển dụng mới
     @PostMapping("/companies/{companyId}/jobs")
     public ResponseEntity<ApiResponse<JobResponse>> createJob(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
@@ -56,7 +59,7 @@ public class RecruiterController {
         );
     }
 
-    // 3. PUT /api/v1/recruiter/companies/{companyId}/jobs/{jobId} - Cập nhật tin tuyển dụng
+    // 3. PUT /api/v1/recruiter/companies/{companyId}/jobs/{jobId} Cập nhật tin tuyển dụng
     @PutMapping("/companies/{companyId}/jobs/{jobId}")
     public ResponseEntity<ApiResponse<JobResponse>> updateJob(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
@@ -78,7 +81,7 @@ public class RecruiterController {
         );
     }
 
-    // 4. PATCH /api/v1/recruiter/companies/{companyId}/jobs/{jobId}/close - Đóng tin tuyển dụng
+    // 4. PATCH /api/v1/recruiter/companies/{companyId}/jobs/{jobId}/close Đóng tin tuyển dụng
     @PatchMapping("/companies/{companyId}/jobs/{jobId}/close")
     public ResponseEntity<ApiResponse<JobResponse>> closeJob(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
@@ -98,7 +101,7 @@ public class RecruiterController {
         );
     }
 
-    // 5. PATCH /api/v1/recruiter/companies/{companyId}/jobs/{jobId}/publish - Mở lại tin tuyển dụng
+    // 5. PATCH /api/v1/recruiter/companies/{companyId}/jobs/{jobId}/publish Mở lại tin tuyển dụng
     @PatchMapping("/companies/{companyId}/jobs/{jobId}/publish")
     public ResponseEntity<ApiResponse<JobResponse>> publishJob(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
@@ -118,7 +121,7 @@ public class RecruiterController {
         );
     }
 
-    // 6. DELETE /api/v1/recruiter/companies/{companyId}/jobs/{jobId} - Xóa tin tuyển dụng
+    // 6. DELETE /api/v1/recruiter/companies/{companyId}/jobs/{jobId} Xóa tin tuyển dụng
     @DeleteMapping("/companies/{companyId}/jobs/{jobId}")
     public ResponseEntity<ApiResponse<Void>> deleteJob(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
@@ -130,6 +133,31 @@ public class RecruiterController {
                 ApiResponse.success(
                         "Xóa tin tuyển dụng thành công",
                         null
+                )
+        );
+    }
+
+    // 7. GET /api/v1/recruiter/companies/{companyId}/jobs/{jobId}/recommended-candidates (MỚI)
+    // Gợi ý danh sách Ứng viên phù hợp cho 1 bài đăng tuyển dụng cụ thể
+    @GetMapping("/companies/{companyId}/jobs/{jobId}/recommended-candidates")
+    public ResponseEntity<ApiResponse<Page<CandidateRecommendationResponse>>> getRecommendedCandidates(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @PathVariable Long companyId,
+            @PathVariable Long jobId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        Page<CandidateRecommendationResponse> recommendations = aiJobMatchingService.getRecommendedCandidatesForJob(
+                userPrincipal.getUsername(),
+                companyId,
+                jobId,
+                page,
+                size
+        );
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "Lấy danh sách ứng viên gợi ý AI thành công",
+                        recommendations
                 )
         );
     }

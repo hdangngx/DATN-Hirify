@@ -5,12 +5,15 @@ import com.example.jobportal.dto.request.ResumeRequest;
 import com.example.jobportal.dto.response.ApiResponse;
 import com.example.jobportal.dto.response.CandidateProfileResponse;
 import com.example.jobportal.dto.response.CvParsedDataResponse;
+import com.example.jobportal.dto.response.JobRecommendationResponse;
 import com.example.jobportal.dto.response.ResumeResponse;
 import com.example.jobportal.dto.response.SkillResponse;
 import com.example.jobportal.security.UserPrincipal;
+import com.example.jobportal.service.AiJobMatchingService;
 import com.example.jobportal.service.CandidateService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,6 +28,7 @@ import java.util.List;
 public class CandidateController {
 
     private final CandidateService candidateService;
+    private final AiJobMatchingService aiJobMatchingService;
 
     @GetMapping("/profile")
     public ResponseEntity<ApiResponse<CandidateProfileResponse>> getProfile(
@@ -60,10 +64,10 @@ public class CandidateController {
             @RequestPart("file") MultipartFile file
     ) {
         ResumeResponse resume = candidateService.uploadResume(
-                userPrincipal.getUsername(),
-                title,
-                isDefault,
-                file
+            userPrincipal.getUsername(),
+            title,
+            isDefault,
+            file
         );
         return ResponseEntity.ok(ApiResponse.success("Tải CV lên thành công", resume));
     }
@@ -113,9 +117,47 @@ public class CandidateController {
             @PathVariable Long resumeId
     ) {
         CandidateProfileResponse profile = candidateService.autoFillProfileFromCv(
-                userPrincipal.getUsername(),
-                resumeId
+            userPrincipal.getUsername(),
+            resumeId
         );
         return ResponseEntity.ok(ApiResponse.success("Tự động cập nhật hồ sơ từ CV thành công", profile));
+    }
+
+    // =========================================================================
+    // 2.1. ENDPOINT GỢI Ý VIỆC LÀM DÀNH RIÊNG CHO ỨNG VIÊN ĐĂNG NHẬP
+    // =========================================================================
+
+    /**
+     * GET /api/v1/candidate/recommendations
+     * Lấy danh sách tin tuyển dụng được AI phân tích & gợi ý cho Ứng viên đang đăng nhập
+     */
+    @GetMapping("/recommendations")
+    public ResponseEntity<ApiResponse<Page<JobRecommendationResponse>>> getRecommendedJobs(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        Page<JobRecommendationResponse> recommendations = aiJobMatchingService.getRecommendedJobs(
+            userPrincipal.getUsername(),
+            page,
+            size
+        );
+        return ResponseEntity.ok(ApiResponse.success("Lấy danh sách việc làm gợi ý AI thành công", recommendations));
+    }
+
+    /**
+     * GET /api/v1/candidate/recommendations/jobs/{jobId}
+     * Xem phân tích chi tiết điểm số phù hợp với 1 công việc cụ thể
+     */
+    @GetMapping("/recommendations/jobs/{jobId}")
+    public ResponseEntity<ApiResponse<JobRecommendationResponse>> getJobMatchDetail(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @PathVariable Long jobId
+    ) {
+        JobRecommendationResponse matchDetail = aiJobMatchingService.getJobMatchDetail(
+            userPrincipal.getUsername(),
+            jobId
+        );
+        return ResponseEntity.ok(ApiResponse.success("Phân tích điểm phù hợp công việc thành công", matchDetail));
     }
 }

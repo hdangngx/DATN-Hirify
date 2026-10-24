@@ -18,6 +18,12 @@ const candidateApi = {
     return response.data?.data
   },
 
+  // Bổ sung getMyResumes để tương thích đồng thời cả CV.jsx và JobDetail.jsx
+  getMyResumes: async () => {
+    const response = await api.get('/candidate/resumes')
+    return response.data?.data
+  },
+
   createResume: async (resumeData) => {
     const response = await api.post('/candidate/resumes', resumeData)
     return response.data?.data
@@ -39,6 +45,18 @@ const candidateApi = {
 
   deleteResume: async (id) => {
     const response = await api.delete(`/candidate/resumes/${id}`)
+    return response.data?.data
+  },
+
+  // Bổ sung API phân tích CV bằng AI cho CV.jsx
+  parseResume: async (id) => {
+    const response = await api.post(`/candidate/resumes/${id}/parse`)
+    return response.data?.data
+  },
+
+  // Bổ sung API tự động điền hồ sơ cá nhân từ CV cho CV.jsx
+  autofillProfileFromCv: async (resumeId) => {
+    const response = await api.post(`/candidate/profile/auto-fill-from-cv/${resumeId}`)
     return response.data?.data
   },
 

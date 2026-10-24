@@ -1,0 +1,25 @@
+package com.example.jobportal.dto.response;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class JobRecommendationResponse {
+    private JobResponse job;
+    private Integer matchScore;               // Điểm tổng thể (0 - 100%)
+    @JsonProperty("reasons")
+    private List<String> matchReasons;        // Danh sách các lý do phù hợp
+    private Double skillMatchScore;           // Điểm khớp kỹ năng
+    private Double locationMatchScore;        // Điểm khớp địa điểm
+    private Double experienceMatchScore;      // Điểm khớp kinh nghiệm
+    private Double titleCategoryMatchScore;   // Điểm khớp vị trí / ngành nghề
+}

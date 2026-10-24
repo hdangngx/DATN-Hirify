@@ -17,6 +17,7 @@ import PageHeader from '../../components/PageHeader'
 import Modal from '../../components/Modal'
 import EmptyState from '../../components/EmptyState'
 import candidateApi from '../../services/candidateApi'
+import { openResumePdf } from '../../services/resumeFileService'
 
 export default function CandidateCV() {
   const [resumes, setResumes] = useState([])
@@ -24,6 +25,7 @@ export default function CandidateCV() {
   const [uploading, setUploading] = useState(false)
   const [parsingId, setParsingId] = useState(null)
   const [autofillingId, setAutofillingId] = useState(null)
+  const [viewingId, setViewingId] = useState(null)
   const [showUploadModal, setShowUploadModal] = useState(false)
   const [showParsedModal, setShowParsedModal] = useState(false)
   const [parsedData, setParsedData] = useState(null)
@@ -114,11 +116,25 @@ export default function CandidateCV() {
     }
   }
 
+  const handleViewPdf = async (resume) => {
+    if (!resume.fileUrl) {
+      showNotification('CV chưa có đường dẫn tệp.', 'error')
+      return
+    }
+    try {
+      setViewingId(resume.id)
+      await openResumePdf(resume.fileUrl)
+    } catch (err) {
+      showNotification(err?.message || 'Không thể mở CV của bạn.', 'error')
+    } finally {
+      setViewingId(null)
+    }
+  }
+
   const handleSetDefault = async (resumeId) => {
     try {
       const target = resumes.find((r) => r.id === resumeId)
       if (!target) return
-
       await candidateApi.updateResume(resumeId, {
         title: target.title,
         fileUrl: target.fileUrl,
@@ -217,8 +233,8 @@ export default function CandidateCV() {
             toast.type === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
               : toast.type === 'error'
-                ? 'border-rose-200 bg-rose-50 text-rose-800'
-                : 'border-blue-200 bg-blue-50 text-blue-800'
+              ? 'border-rose-200 bg-rose-50 text-rose-800'
+              : 'border-blue-200 bg-blue-50 text-blue-800'
           }`}
         >
           {toast.type === 'error' ? (
@@ -230,7 +246,7 @@ export default function CandidateCV() {
         </div>
       )}
 
-      {/* Stats Header */}
+      {/* Thẻ thống kê */}
       <div className="grid gap-5 sm:grid-cols-3">
         <div className="card p-5">
           <div className="flex items-center justify-between">
@@ -271,7 +287,7 @@ export default function CandidateCV() {
         </div>
       </div>
 
-      {/* CV List */}
+      {/* Danh sách CV */}
       <div className="card overflow-hidden">
         {loading ? (
           <div className="p-12 text-center text-slate-500">
@@ -288,64 +304,81 @@ export default function CandidateCV() {
             {resumes.map((resume) => (
               <div
                 key={resume.id}
-                className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between hover:bg-[#fafbf9] transition-colors"
+                className="p-5 hover:bg-[#fafbf9] transition-colors space-y-4"
               >
-                <div className="flex items-start gap-4 min-w-0">
-                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-jade-200 bg-jade-50 text-jade-700">
-                    <FileText size={24} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-lg font-bold text-ink truncate">
-                        {resume.title}
-                      </h3>
-                      {resume.isDefault && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
-                          <Star size={12} fill="currentColor" /> Mặc định
-                        </span>
-                      )}
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                          resume.parsingStatus === 'SUCCESS'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {resume.parsingStatus === 'SUCCESS' ? (
-                          <>
-                            <FileCheck size={12} /> Đã phân tích AI
-                          </>
-                        ) : (
-                          'Chưa phân tích'
-                        )}
-                      </span>
+                {/* Hàng 1: Icon + Tiêu đề + Huy hiệu + Tên file + Nút Xóa */}
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                    <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-jade-200 bg-jade-50 text-jade-700">
+                      <FileText size={24} />
                     </div>
-
-                    <p className="mt-1 text-sm text-muted">
-                      {resume.originalFileName || 'CV_document.pdf'}
-                      {resume.fileSize &&
-                        ` · ${(resume.fileSize / (1024 * 1024)).toFixed(2)} MB`}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-lg font-bold text-ink break-words">
+                          {resume.title}
+                        </h3>
+                        {resume.isDefault && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800 whitespace-nowrap shrink-0">
+                            <Star size={12} fill="currentColor" /> Mặc định
+                          </span>
+                        )}
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap shrink-0 ${
+                            resume.parsingStatus === 'SUCCESS'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {resume.parsingStatus === 'SUCCESS' ? (
+                            <>
+                              <FileCheck size={12} /> Đã phân tích AI
+                            </>
+                          ) : (
+                            'Chưa phân tích'
+                          )}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm text-muted break-all sm:break-normal">
+                        {resume.originalFileName || 'CV_document.pdf'}
+                        {resume.fileSize &&
+                          ` · ${(resume.fileSize / (1024 * 1024)).toFixed(2)} MB`}
+                      </p>
+                    </div>
                   </div>
+
+                  {/* Nút xóa đặt ở góc trên bên phải của thẻ */}
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(resume.id)}
+                    className="p-2 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors shrink-0"
+                    title="Xóa CV"
+                  >
+                    <Trash2 size={18} />
+                  </button>
                 </div>
 
-                {/* Actions */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <a
-                    href={resume.fileUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn-secondary py-2 px-3 text-sm"
-                    title="Xem / Tải về"
+                {/* Hàng 2: Cả 4 nút cùng nằm ngay ngắn trên 1 dòng duy nhất */}
+                <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={viewingId === resume.id}
+                    onClick={() => handleViewPdf(resume)}
+                    className="btn-secondary py-2 px-3 text-sm whitespace-nowrap inline-flex items-center gap-1.5 disabled:opacity-50"
+                    title="Xem / Tải về qua trình duyệt"
                   >
-                    <ExternalLink size={15} /> Xem CV
-                  </a>
+                    {viewingId === resume.id ? (
+                      <Loader2 size={15} className="animate-spin" />
+                    ) : (
+                      <ExternalLink size={15} />
+                    )}
+                    {viewingId === resume.id ? 'Đang mở...' : 'Xem CV'}
+                  </button>
 
                   {!resume.isDefault && (
                     <button
                       type="button"
                       onClick={() => handleSetDefault(resume.id)}
-                      className="btn-secondary py-2 px-3 text-sm text-amber-700 hover:bg-amber-50"
+                      className="btn-secondary py-2 px-3 text-sm text-amber-700 hover:bg-amber-50 whitespace-nowrap inline-flex items-center gap-1.5"
                       title="Đặt CV này làm mặc định khi ứng tuyển"
                     >
                       <Star size={15} /> Đặt mặc định
@@ -356,7 +389,7 @@ export default function CandidateCV() {
                     type="button"
                     disabled={parsingId === resume.id}
                     onClick={() => handleParseCv(resume.id)}
-                    className="btn-secondary py-2 px-3 text-sm text-purple-700 hover:bg-purple-50 disabled:opacity-50"
+                    className="btn-secondary py-2 px-3 text-sm text-purple-700 hover:bg-purple-50 disabled:opacity-50 whitespace-nowrap inline-flex items-center gap-1.5"
                   >
                     {parsingId === resume.id ? (
                       <Loader2 size={15} className="animate-spin" />
@@ -370,7 +403,7 @@ export default function CandidateCV() {
                     type="button"
                     disabled={autofillingId === resume.id}
                     onClick={() => handleAutoFillProfile(resume.id)}
-                    className="btn-secondary py-2 px-3 text-sm text-jade-800 hover:bg-jade-100 disabled:opacity-50"
+                    className="btn-secondary py-2 px-3 text-sm text-jade-800 hover:bg-jade-100 disabled:opacity-50 whitespace-nowrap inline-flex items-center gap-1.5"
                     title="Tự động điền dữ liệu hồ sơ cá nhân từ CV này"
                   >
                     {autofillingId === resume.id ? (
@@ -380,15 +413,6 @@ export default function CandidateCV() {
                     )}
                     Cập nhật Hồ sơ
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(resume.id)}
-                    className="p-2 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
-                    title="Xóa CV"
-                  >
-                    <Trash2 size={18} />
-                  </button>
                 </div>
               </div>
             ))}
@@ -396,7 +420,7 @@ export default function CandidateCV() {
         )}
       </div>
 
-      {/* Upload CV Modal */}
+      {/* Modal tải CV */}
       <Modal
         open={showUploadModal}
         onClose={() => !uploading && setShowUploadModal(false)}
@@ -437,7 +461,6 @@ export default function CandidateCV() {
               required
             />
           </div>
-
           <div>
             <label className="label">
               Tệp CV (Định dạng PDF, tối đa 5MB){' '}
@@ -452,7 +475,6 @@ export default function CandidateCV() {
               required
             />
           </div>
-
           <div className="flex items-center gap-3 pt-2">
             <input
               type="checkbox"
@@ -471,7 +493,7 @@ export default function CandidateCV() {
         </form>
       </Modal>
 
-      {/* AI Parsed Results Modal */}
+      {/* Modal hiển thị dữ liệu AI bóc tách */}
       <Modal
         open={showParsedModal}
         onClose={() => setShowParsedModal(false)}

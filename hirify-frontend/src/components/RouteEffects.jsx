@@ -40,18 +40,18 @@ export default function RouteEffects() {
     // Sửa triệt để lỗi reading 'startTime' khi trình duyệt quan sát performance entries bị undefined
     if (typeof window !== 'undefined' && window.performance && typeof window.performance.getEntriesByType === 'function') {
       try {
-        const entries = window.performance.getEntriesByType('navigation') || []
-        entries.forEach((entry) => {
-          if (entry && typeof entry.startTime === 'undefined') {
-            entry.startTime = 0
-          }
-        })
+        const originalGetEntriesByType = window.performance.getEntriesByType.bind(window.performance)
+        window.performance.getEntriesByType = function (type) {
+          const list = originalGetEntriesByType(type)
+          if (!Array.isArray(list)) return []
+          return list.filter((item) => item && typeof item.startTime !== 'undefined')
+        }
       } catch (e) {
         // Bỏ qua lỗi performance timing của trình duyệt
       }
     }
 
-    const match = routeTitles.find(([path]) => path === '/' ? pathname === '/' : pathname.startsWith(path))
+    const match = routeTitles.find(([path]) => (path === '/' ? pathname === '/' : pathname.startsWith(path)))
     document.title = `${match?.[1] || 'Tuyển dụng'} · Hirify`
   }, [pathname])
 

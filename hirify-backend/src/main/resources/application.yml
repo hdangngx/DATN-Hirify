@@ -36,6 +36,8 @@ app:
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
 
 ai:
+  matching:
+    strategy: ${AI_MATCHING_STRATEGY:BOTH}
   gemini:
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_MODEL:gemini-3.8-flash}
