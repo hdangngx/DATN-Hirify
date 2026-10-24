@@ -12,6 +12,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Base64;
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/v1/resumes")
 @RequiredArgsConstructor
@@ -23,14 +26,19 @@ public class ResumeFileController {
     @GetMapping("/files/{storedFileName:.+}")
     public ResponseEntity<?> getResumeFile(
             @PathVariable String storedFileName,
+            @RequestParam(value = "base64", defaultValue = "false") boolean base64,
             @AuthenticationPrincipal UserPrincipal userPrincipal
     ) {
         if (userPrincipal == null) {
             throw new UnauthorizedException("Chưa đăng nhập hoặc phiên làm việc không hợp lệ.");
         }
 
+        String lookupFileName = (storedFileName != null && !storedFileName.endsWith(".pdf"))
+                ? storedFileName + ".pdf"
+                : storedFileName;
+
         ResumeFileResponse file = candidateService.getResumeFile(
-                storedFileName,
+                lookupFileName,
                 userPrincipal.getUsername()
         );
 
@@ -41,7 +49,21 @@ public class ResumeFileController {
             mediaType = MediaType.APPLICATION_PDF;
         }
 
-        // SỬA TẠI ĐÂY: Dùng .filename(file.getFileName()) thay vì truyền thêm StandardCharsets.UTF_8
+        // Chế độ Base64 JSON: Tránh bị các extension download như IDM trên Windows chặn file nhị phân
+        if (base64) {
+            try (var is = file.getResource().getInputStream()) {
+                byte[] bytes = is.readAllBytes();
+                String base64Data = Base64.getEncoder().encodeToString(bytes);
+                return ResponseEntity.ok(Map.of(
+                        "base64", base64Data,
+                        "fileName", file.getFileName(),
+                        "contentType", mediaType.toString()
+                ));
+            } catch (Exception e) {
+                return ResponseEntity.internalServerError().body("Không thể đọc tệp CV.");
+            }
+        }
+
         ContentDisposition disposition = ContentDisposition.inline()
                 .filename(file.getFileName())
                 .build();

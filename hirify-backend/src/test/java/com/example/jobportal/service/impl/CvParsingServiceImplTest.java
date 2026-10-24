@@ -8,7 +8,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SuppressWarnings("null")
 class CvParsingServiceImplTest {
 
     private CvParsingServiceImpl cvParsingService;

@@ -58,7 +58,6 @@ public class JobServiceImpl implements JobService {
             Long companyId
     ) {
         User recruiter = getUserByEmail(recruiterEmail);
-
         CompanyRecruiter membership =
                 companyRecruiterRepository
                         .findByRecruiter_IdAndCompany_Id(
@@ -125,11 +124,11 @@ public class JobServiceImpl implements JobService {
                 .level(request.getLevel())
                 .location(request.getLocation())
                 .category(request.getCategory())
-                .jobType(request.getJobType())
+                .jobType(request.getJobType() != null ? request.getJobType() : JobType.FULL_TIME)
                 .minSalary(request.getMinSalary())
                 .maxSalary(request.getMaxSalary())
                 .deadline(request.getDeadline())
-                .status(JobStatus.PENDING_APPROVAL) // Chuyển sang chờ Admin duyệt
+                .status(JobStatus.PENDING_APPROVAL)
                 .company(company)
                 .skills(skills)
                 .build();
@@ -138,17 +137,17 @@ public class JobServiceImpl implements JobService {
         return mapToJobResponse(savedJob);
     }
 
-@Override
-@Transactional
-public JobResponse updateJob(
-        String recruiterEmail,
-        Long companyId,
-        Long jobId,
-        JobCreateRequest request
-        ) {
+    @Override
+    @Transactional
+    public JobResponse updateJob(
+            String recruiterEmail,
+            Long companyId,
+            Long jobId,
+            JobCreateRequest request
+    ) {
         requireCompanyMembership(recruiterEmail, companyId);
         Job job = requireCompanyJob(companyId, jobId);
-        
+
         job.setTitle(request.getTitle());
         job.setDescription(request.getDescription());
         job.setRequirements(request.getRequirements());
@@ -156,21 +155,20 @@ public JobResponse updateJob(
         job.setLevel(request.getLevel());
         job.setLocation(request.getLocation());
         job.setCategory(request.getCategory());
-        job.setJobType(request.getJobType());
+        job.setJobType(request.getJobType() != null ? request.getJobType() : JobType.FULL_TIME);
         job.setMinSalary(request.getMinSalary());
         job.setMaxSalary(request.getMaxSalary());
         job.setDeadline(request.getDeadline());
-        
+
         if (request.getSkillIds() != null) {
-                job.setSkills(resolveSkills(request.getSkillIds()));
+            job.setSkills(resolveSkills(request.getSkillIds()));
         }
-        
-        // Bổ sung: Chuyển trạng thái tin về chờ Admin duyệt lại khi Recruiter sửa tin
+
         job.setStatus(JobStatus.PENDING_APPROVAL);
-        
+
         Job updatedJob = jobRepository.save(job);
         return mapToJobResponse(updatedJob);
-}
+    }
 
     @Override
     @Transactional
@@ -212,18 +210,14 @@ public JobResponse updateJob(
                 recruiterEmail,
                 companyId
         );
-
         Job job =
                 requireCompanyJob(
                         companyId,
                         jobId
                 );
-
         job.setStatus(status);
-
         Job updatedJob =
                 jobRepository.save(job);
-
         return mapToJobResponse(updatedJob);
     }
 
@@ -258,32 +252,32 @@ public JobResponse updateJob(
     }
 
     @Override
-@Transactional(readOnly = true)
-public Page<JobResponse> getPublishedJobsByCompany(
-        Long companyId,
-        int page,
-        int size
-) {
-    int safePage = Math.max(page, 0);
-    int safeSize = size <= 0 ? 10 : size;
+    @Transactional(readOnly = true)
+    public Page<JobResponse> getPublishedJobsByCompany(
+            Long companyId,
+            int page,
+            int size
+    ) {
+        int safePage = Math.max(page, 0);
+        int safeSize = size <= 0 ? 10 : size;
 
-    Pageable pageable =
-            PageRequest.of(
-                    safePage,
-                    safeSize,
-                    Sort.by(
-                            "createdAt"
-                    ).descending()
-            );
+        Pageable pageable =
+                PageRequest.of(
+                        safePage,
+                        safeSize,
+                        Sort.by(
+                                "createdAt"
+                        ).descending()
+                );
 
-    return jobRepository
-            .findByCompanyIdAndStatus(
-                    companyId,
-                    JobStatus.PUBLISHED,
-                    pageable
-            )
-            .map(this::mapToJobResponse);
-}
+        return jobRepository
+                .findByCompanyIdAndStatus(
+                        companyId,
+                        JobStatus.PUBLISHED,
+                        pageable
+                )
+                .map(this::mapToJobResponse);
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -302,7 +296,6 @@ public Page<JobResponse> getPublishedJobsByCompany(
 
         boolean filterMinSalary =
                 params.getMinSalary() != null;
-
         boolean filterMaxSalary =
                 params.getMaxSalary() != null;
 
@@ -323,11 +316,11 @@ public Page<JobResponse> getPublishedJobsByCompany(
         Set<JobType> jobTypes =
                 filterJobTypes
                         ? EnumSet.copyOf(
-                                params.getJobTypes()
-                        )
+                        params.getJobTypes()
+                )
                         : EnumSet.allOf(
-                                JobType.class
-                        );
+                        JobType.class
+                );
 
         int page =
                 params.getPage() == null
@@ -440,12 +433,11 @@ public Page<JobResponse> getPublishedJobsByCompany(
 
         return switch (sortBy) {
             case "createdAt",
-                 "updatedAt",
-                 "title",
-                 "minSalary",
-                 "maxSalary",
-                 "deadline" -> sortBy;
-
+                    "updatedAt",
+                    "title",
+                    "minSalary",
+                    "maxSalary",
+                    "deadline" -> sortBy;
             default -> "createdAt";
         };
     }
@@ -484,8 +476,8 @@ public Page<JobResponse> getPublishedJobsByCompany(
                 .title(job.getTitle())
                 .description(job.getDescription())
                 .requirements(job.getRequirements())
-                .benefits(job.getBenefits()) // 👈 Bổ sung
-                .level(job.getLevel())       // 👈 Bổ sung
+                .benefits(job.getBenefits())
+                .level(job.getLevel())
                 .location(job.getLocation())
                 .category(job.getCategory())
                 .jobType(job.getJobType())

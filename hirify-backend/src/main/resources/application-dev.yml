@@ -46,6 +46,8 @@ spring:
 
   # --- CẤU HÌNH AI API KEYS (CHATBOT & RECOMMENDATIONS) ---
   ai:
+    matching:
+      strategy: ${AI_MATCHING_STRATEGY:BOTH}
     openai:
       api-key: ${OPENAI_API_KEY:}
       model: ${OPENAI_MODEL:gpt-3.5-turbo}

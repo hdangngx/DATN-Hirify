@@ -76,13 +76,11 @@ public class CandidateServiceImpl implements CandidateService {
         if (request.getFullName() != null && !request.getFullName().trim().isEmpty()) {
             user.setFullName(request.getFullName().trim());
         }
-
         user.setPhoneNumber(
                 request.getPhoneNumber() == null || request.getPhoneNumber().trim().isEmpty()
                         ? null
                         : request.getPhoneNumber().trim()
         );
-
         userRepository.save(user);
 
         profile.setHeadline(request.getHeadline());
@@ -138,6 +136,7 @@ public class CandidateServiceImpl implements CandidateService {
     ) {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
+
         String cleanTitle = title == null ? "" : title.trim();
         if (cleanTitle.isEmpty()) {
             throw new BadRequestException("Tiêu đề CV không được để trống");
@@ -168,26 +167,18 @@ public class CandidateServiceImpl implements CandidateService {
                 fileBytes = file.getBytes();
             } catch (Exception ignored) {
             }
+
             String fullTextToScan = cleanTitle + "\n" + (extractedText != null ? extractedText : "");
             SecurityTransformerScannerService.SecurityResult scanResult =
                     securityScannerService.scanContent(fullTextToScan, fileBytes);
 
-            // =========================================================================
-            // 3. XỬ LÝ PHÂN CẤP RỦI RO (SAFE / SUSPICIOUS / MALICIOUS) - MỤC 3.2
-            // =========================================================================
-
-            // --- 3.2.1: MALICIOUS -> Tự động chặn tệp, báo lỗi BadRequestException ---
-            // Trong phương thức uploadResume:
-            // --- 3.2.1: MALICIOUS -> Tự động chặn tệp, ném BadRequestException ---
+            // 3. XỬ LÝ PHÂN CẤP RỦI RO
             if (scanResult.riskLevel() == SecurityRiskLevel.MALICIOUS) {
-                // Loại bỏ lời gọi delete() ở đây vì khối catch (RuntimeException) bên ngoài
-                // sẽ tự động thực hiện dọn dẹp tệp đĩa chuẩn xác 1 lần duy nhất khi Exception được ném ra.
                 throw new BadRequestException(
-                    "Tải CV thất bại: Tệp bị tự động chặn do vi phạm quy định an toàn (" + scanResult.details() + ")"
+                        "Tải CV thất bại: Tệp bị tự động chặn do vi phạm quy định an toàn (" + scanResult.details() + ")"
                 );
             }
 
-            // --- 3.2.2: SUSPICIOUS -> Gắn cờ trạng thái chờ Admin duyệt ---
             if (scanResult.riskLevel() == SecurityRiskLevel.SUSPICIOUS) {
                 parsingStatus = "SUSPICIOUS";
             }
@@ -222,7 +213,7 @@ public class CandidateServiceImpl implements CandidateService {
                 // Bắt ngoại lệ để không gián đoạn tiến trình lưu CV
             }
 
-            // --- 3.2.3: SAFE -> Cho phép tự động phân tích AI & ghép nối dữ liệu bình thường ---
+            // 4. SAFE -> Cho phép tự động phân tích AI & ghép nối dữ liệu
             if (scanResult.riskLevel() == SecurityRiskLevel.SAFE && extractedText != null && !extractedText.isBlank()) {
                 try {
                     CvParsedDataResponse parsedData = cvParsingService.parseCvText(extractedText);
@@ -262,7 +253,6 @@ public class CandidateServiceImpl implements CandidateService {
             }
 
             return mapToResumeResponse(savedResume);
-
         } catch (RuntimeException exception) {
             resumeStorageService.delete(storedFileName);
             throw exception;
@@ -295,7 +285,6 @@ public class CandidateServiceImpl implements CandidateService {
 
         resume.setTitle(request.getTitle());
         resume.setFileUrl(request.getFileUrl());
-
         if (Boolean.TRUE.equals(request.getIsDefault())) {
             clearDefaultResumes(profile.getId());
             resume.setIsDefault(true);
@@ -320,9 +309,17 @@ public class CandidateServiceImpl implements CandidateService {
             throw new UnauthorizedException("Bạn không có quyền xóa CV này!");
         }
 
+        // 1. Xóa các bản ghi liên kết trong cv_security_checks trước để không vi phạm ràng buộc khóa ngoại
+        List<CvSecurityCheck> securityChecks = cvSecurityCheckRepository.findByResumeId(resumeId);
+        if (securityChecks != null && !securityChecks.isEmpty()) {
+            cvSecurityCheckRepository.deleteAll(securityChecks);
+        }
+
+        // 2. Xóa bản ghi CV trong database
         String storedFileName = resume.getStoredFileName();
         resumeRepository.delete(resume);
 
+        // 3. Xóa file vật lý lưu trên đĩa
         if (storedFileName != null) {
             resumeStorageService.delete(storedFileName);
         }
@@ -331,7 +328,13 @@ public class CandidateServiceImpl implements CandidateService {
     @Override
     @Transactional(readOnly = true)
     public ResumeFileResponse getResumeFile(String storedFileName, String userEmail) {
-        Resume resume = resumeRepository.findByStoredFileName(storedFileName)
+        // Tự động đối soát cả có đuôi .pdf hoặc không có đuôi để khớp chính xác trong CSDL
+        String lookupFileName = (storedFileName != null && !storedFileName.endsWith(".pdf"))
+                ? storedFileName + ".pdf"
+                : storedFileName;
+
+        Resume resume = resumeRepository.findByStoredFileName(lookupFileName)
+                .or(() -> resumeRepository.findByStoredFileName(storedFileName))
                 .orElseThrow(() -> new ResourceNotFoundException("CV", "file", storedFileName));
 
         User viewer = getUserByEmail(userEmail);
@@ -347,9 +350,10 @@ public class CandidateServiceImpl implements CandidateService {
             throw new UnauthorizedException("Bạn không có quyền xem CV này.");
         }
 
+        // Luôn sử dụng đúng tên file lưu thực tế (đầy đủ .pdf) để đọc từ ổ đĩa
         return ResumeFileResponse.builder()
-                .resource(resumeStorageService.load(storedFileName))
-                .fileName(resume.getOriginalFileName() != null ? resume.getOriginalFileName() : storedFileName)
+                .resource(resumeStorageService.load(resume.getStoredFileName()))
+                .fileName(resume.getOriginalFileName() != null ? resume.getOriginalFileName() : resume.getStoredFileName())
                 .contentType(resume.getContentType() != null ? resume.getContentType() : "application/pdf")
                 .build();
     }
