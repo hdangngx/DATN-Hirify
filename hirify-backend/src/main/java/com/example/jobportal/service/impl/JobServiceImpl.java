@@ -6,6 +6,7 @@ import com.example.jobportal.dto.request.JobFilterParams;
 import com.example.jobportal.dto.response.JobResponse;
 import com.example.jobportal.dto.response.SkillResponse;
 import com.example.jobportal.entity.*;
+import com.example.jobportal.exception.BadRequestException;
 import com.example.jobportal.exception.ResourceNotFoundException;
 import com.example.jobportal.exception.UnauthorizedException;
 import com.example.jobportal.repository.CompanyRecruiterRepository;
@@ -13,6 +14,7 @@ import com.example.jobportal.repository.JobRepository;
 import com.example.jobportal.repository.SkillRepository;
 import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.service.JobService;
+import com.example.jobportal.service.SecurityTransformerScannerService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -33,88 +35,66 @@ import java.util.stream.Collectors;
 public class JobServiceImpl implements JobService {
 
     private static final BigDecimal DEFAULT_MIN_SALARY = BigDecimal.ZERO;
-    private static final BigDecimal DEFAULT_MAX_SALARY =
-            new BigDecimal("999999999999999");
+    private static final BigDecimal DEFAULT_MAX_SALARY = new BigDecimal("999999999999999");
 
     private final UserRepository userRepository;
     private final CompanyRecruiterRepository companyRecruiterRepository;
     private final JobRepository jobRepository;
     private final SkillRepository skillRepository;
+    private final SecurityTransformerScannerService securityScannerService;
 
     private User getUserByEmail(String email) {
-        return userRepository
-                .findByEmail(email)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Người dùng",
-                                "email",
-                                email
-                        )
-                );
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "email", email));
     }
 
-    private CompanyRecruiter requireCompanyMembership(
-            String recruiterEmail,
-            Long companyId
-    ) {
+    private CompanyRecruiter requireCompanyMembership(String recruiterEmail, Long companyId) {
         User recruiter = getUserByEmail(recruiterEmail);
-        CompanyRecruiter membership =
-                companyRecruiterRepository
-                        .findByRecruiter_IdAndCompany_Id(
-                                recruiter.getId(),
-                                companyId
-                        )
-                        .orElseThrow(() ->
-                                new UnauthorizedException(
-                                        "Bạn không thuộc công ty này!"
-                                )
-                        );
+        CompanyRecruiter membership = companyRecruiterRepository
+                .findByRecruiter_IdAndCompany_Id(recruiter.getId(), companyId)
+                .orElseThrow(() -> new UnauthorizedException("Bạn không thuộc công ty này!"));
 
         if (membership.getStatus() != CompanyRecruiterStatus.APPROVED) {
-            throw new UnauthorizedException(
-                    "Bạn chưa được cấp quyền quản lý công ty này!"
-            );
+            throw new UnauthorizedException("Bạn chưa được cấp quyền quản lý công ty này!");
         }
-
         return membership;
     }
 
-    private Job requireCompanyJob(
-            Long companyId,
-            Long jobId
-    ) {
-        Job job = jobRepository
-                .findById(jobId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Job",
-                                "id",
-                                jobId
-                        )
-                );
+    private Job requireCompanyJob(Long companyId, Long jobId) {
+        Job job = jobRepository.findById(jobId)
+                .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
 
-        if (
-                job.getCompany() == null
-                        || !job.getCompany().getId().equals(companyId)
-        ) {
-            throw new UnauthorizedException(
-                    "Tin tuyển dụng không thuộc công ty này!"
-            );
+        if (job.getCompany() == null || !job.getCompany().getId().equals(companyId)) {
+            throw new UnauthorizedException("Tin tuyển dụng không thuộc công ty này!");
         }
-
         return job;
     }
 
     @Override
     @Transactional
-    public JobResponse createJob(
-            String recruiterEmail,
-            Long companyId,
-            JobCreateRequest request
-    ) {
+    public JobResponse createJob(String recruiterEmail, Long companyId, JobCreateRequest request) {
         CompanyRecruiter membership = requireCompanyMembership(recruiterEmail, companyId);
         Company company = membership.getCompany();
         Set<Skill> skills = resolveSkills(request.getSkillIds());
+
+        // 1. KIỂM DUYỆT NỘI DUNG TỰ ĐỘNG BẰNG AI / SECURITY SCANNER
+        String fullJobContent = (request.getTitle() != null ? request.getTitle() : "") + "\n"
+                + (request.getDescription() != null ? request.getDescription() : "") + "\n"
+                + (request.getRequirements() != null ? request.getRequirements() : "") + "\n"
+                + (request.getBenefits() != null ? request.getBenefits() : "");
+
+        SecurityTransformerScannerService.SecurityResult scanResult =
+                securityScannerService.scanContent(fullJobContent, null);
+
+        // 2. PHÂN CẤP XỬ LÝ VI PHẠM TỰ ĐỘNG
+        if (scanResult.riskLevel() == SecurityRiskLevel.MALICIOUS) {
+            // Vi phạm nghiêm trọng: Ném ngoại lệ báo lỗi về client mà không save Entity trong transaction bị rollback
+            throw new BadRequestException("Tạo bài đăng thất bại: Bài đăng bị hệ thống từ chối tự động do vi phạm tiêu chuẩn an toàn ("
+                    + scanResult.details() + ")");
+        }
+
+        // Với trường hợp SAFE hoặc SUSPICIOUS: Chuyển về trạng thái PENDING_APPROVAL để Admin phê duyệt/kiểm tra thủ công
+        JobStatus initialStatus = JobStatus.PENDING_APPROVAL;
 
         Job job = Job.builder()
                 .title(request.getTitle())
@@ -128,7 +108,7 @@ public class JobServiceImpl implements JobService {
                 .minSalary(request.getMinSalary())
                 .maxSalary(request.getMaxSalary())
                 .deadline(request.getDeadline())
-                .status(JobStatus.PENDING_APPROVAL)
+                .status(initialStatus)
                 .company(company)
                 .skills(skills)
                 .build();
@@ -139,14 +119,23 @@ public class JobServiceImpl implements JobService {
 
     @Override
     @Transactional
-    public JobResponse updateJob(
-            String recruiterEmail,
-            Long companyId,
-            Long jobId,
-            JobCreateRequest request
-    ) {
+    public JobResponse updateJob(String recruiterEmail, Long companyId, Long jobId, JobCreateRequest request) {
         requireCompanyMembership(recruiterEmail, companyId);
         Job job = requireCompanyJob(companyId, jobId);
+
+        // 1. KIỂM DUYỆT NỘI DUNG TỰ ĐỘNG KHI CẬP NHẬT TIN
+        String fullJobContent = (request.getTitle() != null ? request.getTitle() : "") + "\n"
+                + (request.getDescription() != null ? request.getDescription() : "") + "\n"
+                + (request.getRequirements() != null ? request.getRequirements() : "") + "\n"
+                + (request.getBenefits() != null ? request.getBenefits() : "");
+
+        SecurityTransformerScannerService.SecurityResult scanResult =
+                securityScannerService.scanContent(fullJobContent, null);
+
+        if (scanResult.riskLevel() == SecurityRiskLevel.MALICIOUS) {
+            throw new BadRequestException("Cập nhật bài đăng thất bại: Bài đăng bị tự động từ chối do chứa nội dung độc hại ("
+                    + scanResult.details() + ")");
+        }
 
         job.setTitle(request.getTitle());
         job.setDescription(request.getDescription());
@@ -164,6 +153,7 @@ public class JobServiceImpl implements JobService {
             job.setSkills(resolveSkills(request.getSkillIds()));
         }
 
+        // Đưa về PENDING_APPROVAL khi chỉnh sửa để chờ Admin kiểm duyệt lại
         job.setStatus(JobStatus.PENDING_APPROVAL);
 
         Job updatedJob = jobRepository.save(job);
@@ -172,283 +162,113 @@ public class JobServiceImpl implements JobService {
 
     @Override
     @Transactional
-    public JobResponse closeJob(
-            String recruiterEmail,
-            Long companyId,
-            Long jobId
-    ) {
-        return changeJobStatus(
-                recruiterEmail,
-                companyId,
-                jobId,
-                JobStatus.CLOSED
-        );
+    public JobResponse closeJob(String recruiterEmail, Long companyId, Long jobId) {
+        return changeJobStatus(recruiterEmail, companyId, jobId, JobStatus.CLOSED);
     }
 
     @Override
     @Transactional
-    public JobResponse publishJob(
-            String recruiterEmail,
-            Long companyId,
-            Long jobId
-    ) {
-        return changeJobStatus(
-                recruiterEmail,
-                companyId,
-                jobId,
-                JobStatus.PUBLISHED
-        );
+    public JobResponse publishJob(String recruiterEmail, Long companyId, Long jobId) {
+        return changeJobStatus(recruiterEmail, companyId, jobId, JobStatus.PUBLISHED);
     }
 
-    private JobResponse changeJobStatus(
-            String recruiterEmail,
-            Long companyId,
-            Long jobId,
-            JobStatus status
-    ) {
-        requireCompanyMembership(
-                recruiterEmail,
-                companyId
-        );
-        Job job =
-                requireCompanyJob(
-                        companyId,
-                        jobId
-                );
+    private JobResponse changeJobStatus(String recruiterEmail, Long companyId, Long jobId, JobStatus status) {
+        requireCompanyMembership(recruiterEmail, companyId);
+        Job job = requireCompanyJob(companyId, jobId);
         job.setStatus(status);
-        Job updatedJob =
-                jobRepository.save(job);
+        Job updatedJob = jobRepository.save(job);
         return mapToJobResponse(updatedJob);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<JobResponse> getCompanyJobs(
-            String recruiterEmail,
-            Long companyId,
-            int page,
-            int size
-    ) {
-        requireCompanyMembership(
-                recruiterEmail,
-                companyId
-        );
-
-        Pageable pageable =
-                PageRequest.of(
-                        page,
-                        size,
-                        Sort.by(
-                                "createdAt"
-                        ).descending()
-                );
-
-        return jobRepository
-                .findByCompanyId(
-                        companyId,
-                        pageable
-                )
-                .map(this::mapToJobResponse);
+    public Page<JobResponse> getCompanyJobs(String recruiterEmail, Long companyId, int page, int size) {
+        requireCompanyMembership(recruiterEmail, companyId);
+        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        return jobRepository.findByCompanyId(companyId, pageable).map(this::mapToJobResponse);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<JobResponse> getPublishedJobsByCompany(
-            Long companyId,
-            int page,
-            int size
-    ) {
+    public Page<JobResponse> getPublishedJobsByCompany(Long companyId, int page, int size) {
         int safePage = Math.max(page, 0);
         int safeSize = size <= 0 ? 10 : size;
-
-        Pageable pageable =
-                PageRequest.of(
-                        safePage,
-                        safeSize,
-                        Sort.by(
-                                "createdAt"
-                        ).descending()
-                );
-
-        return jobRepository
-                .findByCompanyIdAndStatus(
-                        companyId,
-                        JobStatus.PUBLISHED,
-                        pageable
-                )
+        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by("createdAt").descending());
+        return jobRepository.findByCompanyIdAndStatus(companyId, JobStatus.PUBLISHED, pageable)
                 .map(this::mapToJobResponse);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<JobResponse> filterJobs(
-            JobFilterParams params
-    ) {
-        String keyword =
-                normalizeText(
-                        params.getKeyword()
-                );
+    public Page<JobResponse> filterJobs(JobFilterParams params) {
+        String keyword = normalizeText(params.getKeyword());
+        String location = normalizeText(params.getLocation());
+        boolean filterMinSalary = params.getMinSalary() != null;
+        boolean filterMaxSalary = params.getMaxSalary() != null;
 
-        String location =
-                normalizeText(
-                        params.getLocation()
-                );
+        BigDecimal minSalary = filterMinSalary ? params.getMinSalary() : DEFAULT_MIN_SALARY;
+        BigDecimal maxSalary = filterMaxSalary ? params.getMaxSalary() : DEFAULT_MAX_SALARY;
 
-        boolean filterMinSalary =
-                params.getMinSalary() != null;
-        boolean filterMaxSalary =
-                params.getMaxSalary() != null;
+        boolean filterJobTypes = params.getJobTypes() != null && !params.getJobTypes().isEmpty();
+        Set<JobType> jobTypes = filterJobTypes ? EnumSet.copyOf(params.getJobTypes()) : EnumSet.allOf(JobType.class);
 
-        BigDecimal minSalary =
-                filterMinSalary
-                        ? params.getMinSalary()
-                        : DEFAULT_MIN_SALARY;
+        int page = params.getPage() == null || params.getPage() < 0 ? 0 : params.getPage();
+        int size = params.getSize() == null || params.getSize() <= 0 ? 10 : params.getSize();
 
-        BigDecimal maxSalary =
-                filterMaxSalary
-                        ? params.getMaxSalary()
-                        : DEFAULT_MAX_SALARY;
+        String sortBy = normalizeSortBy(params.getSortBy());
+        Sort.Direction direction = "asc".equalsIgnoreCase(params.getSortDir()) ? Sort.Direction.ASC : Sort.Direction.DESC;
+        Sort.Order order = new Sort.Order(direction, sortBy).nullsLast();
+        Pageable pageable = PageRequest.of(page, size, Sort.by(order));
 
-        boolean filterJobTypes =
-                params.getJobTypes() != null
-                        && !params.getJobTypes().isEmpty();
-
-        Set<JobType> jobTypes =
-                filterJobTypes
-                        ? EnumSet.copyOf(
-                        params.getJobTypes()
-                )
-                        : EnumSet.allOf(
-                        JobType.class
-                );
-
-        int page =
-                params.getPage() == null
-                        || params.getPage() < 0
-                        ? 0
-                        : params.getPage();
-
-        int size =
-                params.getSize() == null
-                        || params.getSize() <= 0
-                        ? 10
-                        : params.getSize();
-
-        String sortBy =
-                normalizeSortBy(
-                        params.getSortBy()
-                );
-
-        Sort.Direction direction =
-                "asc".equalsIgnoreCase(
-                        params.getSortDir()
-                )
-                        ? Sort.Direction.ASC
-                        : Sort.Direction.DESC;
-
-        Sort.Order order =
-                new Sort.Order(
-                        direction,
-                        sortBy
-                ).nullsLast();
-
-        Pageable pageable =
-                PageRequest.of(
-                        page,
-                        size,
-                        Sort.by(order)
-                );
-
-        Page<Job> jobs =
-                jobRepository.filterJobs(
-                        keyword,
-                        location,
-                        params.getCategory(),
-                        jobTypes,
-                        filterJobTypes,
-                        minSalary,
-                        maxSalary,
-                        filterMinSalary,
-                        filterMaxSalary,
-                        JobStatus.PUBLISHED,
-                        pageable
-                );
-
-        return jobs.map(
-                this::mapToJobResponse
+        Page<Job> jobs = jobRepository.filterJobs(
+                keyword,
+                location,
+                params.getCategory(),
+                jobTypes,
+                filterJobTypes,
+                minSalary,
+                maxSalary,
+                filterMinSalary,
+                filterMaxSalary,
+                JobStatus.PUBLISHED,
+                pageable
         );
+        return jobs.map(this::mapToJobResponse);
     }
 
     @Override
     @Transactional(readOnly = true)
     public JobResponse getJobById(Long id) {
-        Job job =
-                jobRepository
-                        .findById(id)
-                        .orElseThrow(() ->
-                                new ResourceNotFoundException(
-                                        "Job",
-                                        "id",
-                                        id
-                                )
-                        );
-
+        Job job = jobRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Job", "id", id));
         return mapToJobResponse(job);
     }
 
-    private Set<Skill> resolveSkills(
-            Set<Long> skillIds
-    ) {
-        if (
-                skillIds == null
-                        || skillIds.isEmpty()
-        ) {
+    private Set<Skill> resolveSkills(Set<Long> skillIds) {
+        if (skillIds == null || skillIds.isEmpty()) {
             return new HashSet<>();
         }
-
-        return new HashSet<>(
-                skillRepository.findAllById(
-                        skillIds
-                )
-        );
+        return new HashSet<>(skillRepository.findAllById(skillIds));
     }
 
-    private String normalizeText(
-            String value
-    ) {
-        return value == null
-                ? ""
-                : value.trim();
+    private String normalizeText(String value) {
+        return value == null ? "" : value.trim();
     }
 
-    private String normalizeSortBy(
-            String sortBy
-    ) {
-        if (
-                sortBy == null
-                        || sortBy.isBlank()
-        ) {
+    private String normalizeSortBy(String sortBy) {
+        if (sortBy == null || sortBy.isBlank()) {
             return "createdAt";
         }
-
         return switch (sortBy) {
-            case "createdAt",
-                    "updatedAt",
-                    "title",
-                    "minSalary",
-                    "maxSalary",
-                    "deadline" -> sortBy;
+            case "createdAt", "updatedAt", "title", "minSalary", "maxSalary", "deadline" -> sortBy;
             default -> "createdAt";
         };
     }
 
-    private CompanyDTO mapToCompanyDTO(
-            Company company
-    ) {
+    private CompanyDTO mapToCompanyDTO(Company company) {
         if (company == null) {
             return null;
         }
-
         return CompanyDTO.builder()
                 .id(company.getId())
                 .name(company.getName())

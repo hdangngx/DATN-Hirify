@@ -4,11 +4,14 @@ import com.example.jobportal.dto.request.JobCreateRequest;
 import com.example.jobportal.dto.request.JobFilterParams;
 import com.example.jobportal.dto.response.JobResponse;
 import com.example.jobportal.entity.*;
+import com.example.jobportal.exception.BadRequestException;
+import com.example.jobportal.exception.ResourceNotFoundException;
 import com.example.jobportal.exception.UnauthorizedException;
 import com.example.jobportal.repository.CompanyRecruiterRepository;
 import com.example.jobportal.repository.JobRepository;
 import com.example.jobportal.repository.SkillRepository;
 import com.example.jobportal.repository.UserRepository;
+import com.example.jobportal.service.SecurityTransformerScannerService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,13 +23,16 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -38,86 +44,254 @@ class JobServiceImplTest {
     @Mock private CompanyRecruiterRepository companyRecruiterRepository;
     @Mock private JobRepository jobRepository;
     @Mock private SkillRepository skillRepository;
+    @Mock private SecurityTransformerScannerService securityScannerService;
 
     @InjectMocks
     private JobServiceImpl jobService;
 
     private User recruiterUser;
     private Company company;
-    private CompanyRecruiter approvedMembership;
+    private CompanyRecruiter membership;
+    private Skill skillJava;
     private Job sampleJob;
+    private JobCreateRequest jobRequest;
 
     @BeforeEach
     void setUp() {
-        recruiterUser = User.builder().id(2L).email("recruiter@hirify.vn").build();
-        company = Company.builder().id(10L).name("FPT Software").status("APPROVED").build();
-        approvedMembership = CompanyRecruiter.builder()
-                .id(50L)
+        // Mock phản hồi mặc định an toàn cho Security Scanner để tránh NullPointerException khi gọi scanContent
+        lenient().when(securityScannerService.scanContent(anyString(), any()))
+                .thenReturn(new SecurityTransformerScannerService.SecurityResult(
+                        SecurityRiskLevel.SAFE, 0.05, "CV/Bài đăng an toàn."
+                ));
+
+        recruiterUser = User.builder()
+                .id(1L)
+                .email("recruiter@hirify.vn")
+                .fullName("Nguyễn Văn Tuyển")
+                .build();
+
+        company = Company.builder()
+                .id(100L)
+                .name("FPT Software")
+                .status("APPROVED")
+                .build();
+
+        membership = CompanyRecruiter.builder()
+                .id(10L)
                 .recruiter(recruiterUser)
                 .company(company)
                 .role(CompanyRecruiterRole.MAIN_HR)
                 .status(CompanyRecruiterStatus.APPROVED)
                 .build();
 
-        sampleJob = Job.builder()
-                .id(200L)
-                .title("Java Developer")
-                .description("Tuyển Lập trình viên Java")
-                .company(company)
-                .status(JobStatus.PUBLISHED)
+        skillJava = Skill.builder()
+                .id(5L)
+                .name("Java")
+                .category("Backend")
                 .build();
+
+        sampleJob = Job.builder()
+                .id(50L)
+                .title("Java Backend Developer")
+                .description("Mô tả công việc Java Developer")
+                .requirements("Spring Boot, PostgreSQL")
+                .benefits("Bảo hiểm, thưởng tháng 13")
+                .level("Middle")
+                .location("Hà Nội")
+                .category(JobCategory.INFORMATION_TECHNOLOGY)
+                .jobType(JobType.FULL_TIME)
+                .minSalary(new BigDecimal("15000000"))
+                .maxSalary(new BigDecimal("25000000"))
+                .status(JobStatus.PUBLISHED)
+                .deadline(LocalDate.now().plusDays(30))
+                .company(company)
+                .skills(Set.of(skillJava))
+                .build();
+
+        jobRequest = new JobCreateRequest();
+        jobRequest.setTitle("Java Backend Developer");
+        jobRequest.setDescription("Mô tả công việc Java Developer");
+        jobRequest.setRequirements("Spring Boot, PostgreSQL");
+        jobRequest.setBenefits("Bảo hiểm, thưởng tháng 13");
+        jobRequest.setLevel("Middle");
+        jobRequest.setLocation("Hà Nội");
+        jobRequest.setCategory(JobCategory.INFORMATION_TECHNOLOGY);
+        jobRequest.setJobType(JobType.FULL_TIME);
+        jobRequest.setMinSalary(new BigDecimal("15000000"));
+        jobRequest.setMaxSalary(new BigDecimal("25000000"));
+        jobRequest.setDeadline(LocalDate.now().plusDays(30));
+        jobRequest.setSkillIds(Set.of(5L));
     }
 
+    // =========================================================================
+    // 1. TẠO TIN TUYỂN DỤNG (createJob)
+    // =========================================================================
+
     @Test
-    @DisplayName("Tạo tin tuyển dụng mới thành công (trạng thái chuyển thành PENDING_APPROVAL)")
+    @DisplayName("Tạo bài đăng tuyển dụng thành công với trạng thái PENDING_APPROVAL")
     void createJob_Success() {
-        JobCreateRequest request = new JobCreateRequest();
-        request.setTitle("Backend Engineer");
-        request.setDescription("Phát triển REST API");
-        request.setLocation("Hà Nội");
-        request.setCategory(JobCategory.INFORMATION_TECHNOLOGY);
-        request.setJobType(JobType.FULL_TIME);
-
         when(userRepository.findByEmail("recruiter@hirify.vn")).thenReturn(Optional.of(recruiterUser));
-        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(2L, 10L)).thenReturn(Optional.of(approvedMembership));
-        when(jobRepository.save(any(Job.class))).thenReturn(sampleJob);
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 100L)).thenReturn(Optional.of(membership));
+        when(skillRepository.findAllById(Set.of(5L))).thenReturn(List.of(skillJava));
+        when(jobRepository.save(any(Job.class))).thenAnswer(invocation -> {
+            Job saved = invocation.getArgument(0);
+            saved.setId(50L);
+            return saved;
+        });
 
-        JobResponse response = jobService.createJob("recruiter@hirify.vn", 10L, request);
+        JobResponse response = jobService.createJob("recruiter@hirify.vn", 100L, jobRequest);
 
         assertThat(response).isNotNull();
-        verify(jobRepository).save(argThat(job -> job.getStatus() == JobStatus.PENDING_APPROVAL));
+        assertThat(response.getId()).isEqualTo(50L);
+        assertThat(response.getTitle()).isEqualTo("Java Backend Developer");
+        assertThat(response.getStatus()).isEqualTo(JobStatus.PENDING_APPROVAL);
+        verify(jobRepository, times(1)).save(any(Job.class));
     }
 
     @Test
-    @DisplayName("Tạo tin tuyển dụng thất bại nếu Recruiter không thuộc công ty")
-    void createJob_NotCompanyMember_ThrowsUnauthorizedException() {
-        JobCreateRequest request = new JobCreateRequest();
+    @DisplayName("Tạo bài đăng thất bại và gắn trạng thái REJECTED khi nội dung vi phạm an toàn (MALICIOUS)")
+    void createJob_MaliciousContent_ThrowsException() {
+        when(userRepository.findByEmail("recruiter@hirify.vn")).thenReturn(Optional.of(recruiterUser));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 100L)).thenReturn(Optional.of(membership));
+        when(skillRepository.findAllById(Set.of(5L))).thenReturn(List.of(skillJava));
+
+        when(securityScannerService.scanContent(anyString(), eq(null)))
+                .thenReturn(new SecurityTransformerScannerService.SecurityResult(
+                        SecurityRiskLevel.MALICIOUS, 0.95, "Phát hiện từ khóa lừa đảo tuyển dụng!"
+                ));
+
+        assertThatThrownBy(() -> jobService.createJob("recruiter@hirify.vn", 100L, jobRequest))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Bài đăng bị hệ thống từ chối tự động do vi phạm tiêu chuẩn an toàn");
+
+        verify(jobRepository, times(1)).save(argThat(job -> job.getStatus() == JobStatus.REJECTED));
+    }
+
+    @Test
+    @DisplayName("Tạo bài đăng thất bại nếu tài khoản HR chưa được phê duyệt trong công ty")
+    void createJob_UnapprovedHR_ThrowsUnauthorizedException() {
+        membership.setStatus(CompanyRecruiterStatus.PENDING);
+        when(userRepository.findByEmail("recruiter@hirify.vn")).thenReturn(Optional.of(recruiterUser));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 100L)).thenReturn(Optional.of(membership));
+
+        assertThatThrownBy(() -> jobService.createJob("recruiter@hirify.vn", 100L, jobRequest))
+                .isInstanceOf(UnauthorizedException.class)
+                .hasMessageContaining("Bạn chưa được cấp quyền quản lý công ty này!");
+    }
+
+    // =========================================================================
+    // 2. CẬP NHẬT TIN TUYỂN DỤNG (updateJob)
+    // =========================================================================
+
+    @Test
+    @DisplayName("Cập nhật bài đăng tuyển dụng thành công và trả về trạng thái PENDING_APPROVAL")
+    void updateJob_Success() {
+        when(userRepository.findByEmail("recruiter@hirify.vn")).thenReturn(Optional.of(recruiterUser));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 100L)).thenReturn(Optional.of(membership));
+        when(jobRepository.findById(50L)).thenReturn(Optional.of(sampleJob));
+        when(skillRepository.findAllById(Set.of(5L))).thenReturn(List.of(skillJava));
+        when(jobRepository.save(any(Job.class))).thenAnswer(i -> i.getArgument(0));
+
+        jobRequest.setTitle("Senior Java Developer");
+        JobResponse response = jobService.updateJob("recruiter@hirify.vn", 100L, 50L, jobRequest);
+
+        assertThat(response).isNotNull();
+        assertThat(response.getTitle()).isEqualTo("Senior Java Developer");
+        assertThat(response.getStatus()).isEqualTo(JobStatus.PENDING_APPROVAL);
+    }
+
+    @Test
+    @DisplayName("Cập nhật bài đăng thất bại nếu tin tuyển dụng không thuộc công ty")
+    void updateJob_NotCompanyJob_ThrowsUnauthorizedException() {
+        Company anotherCompany = Company.builder().id(999L).name("Other Corp").build();
+        sampleJob.setCompany(anotherCompany);
 
         when(userRepository.findByEmail("recruiter@hirify.vn")).thenReturn(Optional.of(recruiterUser));
-        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(2L, 10L)).thenReturn(Optional.empty());
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 100L)).thenReturn(Optional.of(membership));
+        when(jobRepository.findById(50L)).thenReturn(Optional.of(sampleJob));
 
-        assertThatThrownBy(() -> jobService.createJob("recruiter@hirify.vn", 10L, request))
+        assertThatThrownBy(() -> jobService.updateJob("recruiter@hirify.vn", 100L, 50L, jobRequest))
                 .isInstanceOf(UnauthorizedException.class)
-                .hasMessageContaining("Bạn không thuộc công ty này");
+                .hasMessageContaining("Tin tuyển dụng không thuộc công ty này!");
+    }
+
+    // =========================================================================
+    // 3. ĐÓNG VÀ XUẤT BẢN TIN TUYỂN DỤNG (closeJob & publishJob)
+    // =========================================================================
+
+    @Test
+    @DisplayName("Đóng bài đăng tuyển dụng (closeJob) thành công")
+    void closeJob_Success() {
+        when(userRepository.findByEmail("recruiter@hirify.vn")).thenReturn(Optional.of(recruiterUser));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 100L)).thenReturn(Optional.of(membership));
+        when(jobRepository.findById(50L)).thenReturn(Optional.of(sampleJob));
+        when(jobRepository.save(any(Job.class))).thenAnswer(i -> i.getArgument(0));
+
+        JobResponse response = jobService.closeJob("recruiter@hirify.vn", 100L, 50L);
+
+        assertThat(response).isNotNull();
+        assertThat(response.getStatus()).isEqualTo(JobStatus.CLOSED);
     }
 
     @Test
-    @DisplayName("Lọc danh sách tin tuyển dụng (filterJobs)")
+    @DisplayName("Mở lại / Xuất bản tin tuyển dụng (publishJob) thành công")
+    void publishJob_Success() {
+        sampleJob.setStatus(JobStatus.CLOSED);
+        when(userRepository.findByEmail("recruiter@hirify.vn")).thenReturn(Optional.of(recruiterUser));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 100L)).thenReturn(Optional.of(membership));
+        when(jobRepository.findById(50L)).thenReturn(Optional.of(sampleJob));
+        when(jobRepository.save(any(Job.class))).thenAnswer(i -> i.getArgument(0));
+
+        JobResponse response = jobService.publishJob("recruiter@hirify.vn", 100L, 50L);
+
+        assertThat(response).isNotNull();
+        assertThat(response.getStatus()).isEqualTo(JobStatus.PUBLISHED);
+    }
+
+    // =========================================================================
+    // 4. LẤY DANH SÁCH & TÌM KIẾM CÔNG VIỆC
+    // =========================================================================
+
+    @Test
+    @DisplayName("Lấy bài đăng theo ID (getJobById) thành công")
+    void getJobById_Success() {
+        when(jobRepository.findById(50L)).thenReturn(Optional.of(sampleJob));
+
+        JobResponse response = jobService.getJobById(50L);
+
+        assertThat(response).isNotNull();
+        assertThat(response.getId()).isEqualTo(50L);
+        assertThat(response.getTitle()).isEqualTo("Java Backend Developer");
+    }
+
+    @Test
+    @DisplayName("Lấy bài đăng theo ID thất bại khi không tìm thấy công việc")
+    void getJobById_NotFound_ThrowsResourceNotFoundException() {
+        when(jobRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> jobService.getJobById(99L))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("Job không tìm thấy với id: '99'");
+    }
+
+    @Test
+    @DisplayName("Lọc danh sách tin tuyển dụng công khai (filterJobs) thành công")
     void filterJobs_Success() {
         JobFilterParams params = new JobFilterParams();
         params.setKeyword("Java");
+        params.setLocation("Hà Nội");
         params.setPage(0);
         params.setSize(10);
 
-        Page<Job> jobPage = new PageImpl<>(List.of(sampleJob));
+        when(jobRepository.filterJobs(
+                anyString(), anyString(), any(), any(), anyBoolean(),
+                any(), any(), anyBoolean(), anyBoolean(), eq(JobStatus.PUBLISHED), any(Pageable.class)
+        )).thenReturn(new PageImpl<>(List.of(sampleJob)));
 
-        when(jobRepository.filterJobs(any(), any(), any(), any(), anyBoolean(), any(), any(), anyBoolean(), anyBoolean(), eq(JobStatus.PUBLISHED), any(Pageable.class)))
-                .thenReturn(jobPage);
+        Page<JobResponse> pageResponse = jobService.filterJobs(params);
 
-        Page<JobResponse> result = jobService.filterJobs(params);
-
-        assertThat(result).isNotNull();
-        assertThat(result.getContent()).hasSize(1);
-        assertThat(result.getContent().get(0).getTitle()).isEqualTo("Java Developer");
+        assertThat(pageResponse).isNotNull();
+        assertThat(pageResponse.getContent()).hasSize(1);
+        assertThat(pageResponse.getContent().get(0).getTitle()).isEqualTo("Java Backend Developer");
     }
 }

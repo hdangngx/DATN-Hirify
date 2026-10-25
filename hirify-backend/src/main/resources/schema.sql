@@ -243,6 +243,26 @@ CREATE TABLE chat_sessions (
 );
 
 -- =============================================================================
+-- 13. CV SECURITY CHECKS (Bổ sung lưu vết kiểm tra an toàn tệp)
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS cv_security_checks (
+    id BIGSERIAL PRIMARY KEY,
+    resume_id BIGINT NOT NULL,
+    risk_level VARCHAR(20) NOT NULL,
+    malicious_score DOUBLE PRECISION,
+    scan_details TEXT,
+    is_auto_blocked BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_cv_security_checks_resume
+        FOREIGN KEY (resume_id)
+        REFERENCES resumes(id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_cv_security_checks_resume ON cv_security_checks(resume_id);
+
+-- =============================================================================
 -- INDEXES
 -- =============================================================================
 CREATE INDEX idx_users_email ON users(email);

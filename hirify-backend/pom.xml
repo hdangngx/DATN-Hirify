@@ -24,8 +24,11 @@
         <jjwt.version>0.11.5</jjwt.version>
         <springdoc.version>2.8.5</springdoc.version>
         <postgresql.version>42.7.12</postgresql.version>
+        <tika.version>2.9.2</tika.version>
+        <pdfbox.version>2.0.31</pdfbox.version>
         <commons-codec.version>1.16.1</commons-codec.version>
         <bouncycastle.version>1.78.1</bouncycastle.version>
+        <commons-io.version>2.16.1</commons-io.version>
     </properties>
 
     <dependencies>
@@ -94,7 +97,7 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- 9. OpenAPI / Swagger UI (Đã cập nhật bản 2.8.5 tương thích Spring Boot 3.5.6) -->
+        <!-- 9. OpenAPI / Swagger UI (Tương thích Spring Boot) -->
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
@@ -113,19 +116,24 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- 11. Apache Tika: Xử lý và trích xuất nội dung từ file CV (PDF, DOCX, DOC) -->
+        <!-- 11. Apache Tika & Apache PDFBox: Xử lý và trích xuất nội dung chuyên sâu từ file CV (PDF, DOCX, DOC) -->
         <dependency>
             <groupId>org.apache.tika</groupId>
             <artifactId>tika-core</artifactId>
-            <version>2.9.2</version>
+            <version>${tika.version}</version>
         </dependency>
         <dependency>
             <groupId>org.apache.tika</groupId>
             <artifactId>tika-parsers-standard-package</artifactId>
-            <version>2.9.2</version>
+            <version>${tika.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>${pdfbox.version}</version>
         </dependency>
 
-        <!-- 12. Bổ sung Jackson Databind để parse JSON phản hồi từ Gemini / LLM AI -->
+        <!-- 12. Jackson Databind để parse JSON phản hồi từ Gemini / LLM AI -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
@@ -138,22 +146,25 @@
             <artifactId>commons-codec</artifactId>
             <version>${commons-codec.version}</version>
         </dependency>
+
         <!-- Bouncy Castle: Hỗ trợ thuật toán mã hóa nâng cao (AES, RSA, kiểm tra an toàn tệp) -->
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcprov-jdk18on</artifactId>
             <version>${bouncycastle.version}</version>
         </dependency>
+
         <!-- Apache Commons IO: Tiện ích xử lý luồng byte tệp tin và kiểm tra dữ liệu an toàn -->
         <dependency>
             <groupId>commons-io</groupId>
             <artifactId>commons-io</artifactId>
-            <version>2.16.1</version>
+            <version>${commons-io.version}</version>
         </dependency>
     </dependencies>
 
     <build>
         <plugins>
+            <!-- Plugin Compiler hỗ trợ Lombok và mã hóa UTF-8 -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
@@ -167,6 +178,8 @@
                     </annotationProcessorPaths>
                 </configuration>
             </plugin>
+
+            <!-- Spring Boot Maven Plugin với cờ ép UTF-8 toàn cục -->
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
@@ -180,6 +193,8 @@
                     </excludes>
                 </configuration>
             </plugin>
+
+            <!-- Surefire Plugin phục vụ chạy kiểm thử (Unit Tests) với UTF-8 -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>

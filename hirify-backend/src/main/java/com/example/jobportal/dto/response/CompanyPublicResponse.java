@@ -19,4 +19,7 @@ public class CompanyPublicResponse {
     private String companySize;
     private String status;
     private long openJobs;
+    private String riskLevel;     // SAFE, SUSPICIOUS, MALICIOUS
+    private Double trustScore;    // Điểm tin cậy từ 0 - 100%
+    private String aiWarning;     // Chi tiết cảnh báo AI
 }

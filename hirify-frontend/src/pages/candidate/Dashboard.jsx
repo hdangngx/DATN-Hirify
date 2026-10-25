@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext'
 import candidateApi from '../../services/candidateApi'
 import applicationApi from '../../services/applicationApi'
 import publicJobService from '../../services/publicJobService'
+import { getCandidateRecommendations } from '../../services/api'
 import { buildRecommendations, getProfileCompletion, getSavedJobIds } from '../../utils/candidateData'
 
 export default function CandidateDashboard() {
@@ -20,20 +21,47 @@ export default function CandidateDashboard() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  useEffect(() => { loadData() }, [])
+  useEffect(() => {
+    loadData()
+  }, [])
 
   async function loadData() {
     try {
       setLoading(true)
       setError('')
-      const [profileData, appPage, jobPage] = await Promise.all([
-        candidateApi.getProfile(),
-        applicationApi.getMyApplications(0, 20),
-        publicJobService.getJobs({ page: 0, size: 100 }),
+
+      // Tải song song Hồ sơ ứng viên, Đơn ứng tuyển, Tin tuyển dụng và Gợi ý AI từ Backend
+      const [profileData, appPage, jobPage, aiRecData] = await Promise.all([
+        candidateApi.getProfile().catch(() => null),
+        applicationApi.getMyApplications(0, 20).catch(() => null),
+        publicJobService.getJobs({ page: 0, size: 100 }).catch(() => null),
+        getCandidateRecommendations(0, 5).catch(() => null),
       ])
+
       setProfile(profileData)
       setApplications(appPage?.content || [])
-      setRecommendations(buildRecommendations(profileData, jobPage?.content || []).slice(0, 5))
+
+      // Ưu tiên nạp danh sách tin tuyển dụng từ API AI Matching của Backend
+      const rawAiContent = aiRecData?.data?.content || aiRecData?.content
+      if (Array.isArray(rawAiContent) && rawAiContent.length > 0) {
+        const mappedAiJobs = rawAiContent.map((item) => {
+          const job = item.job || {}
+          return {
+            ...job,
+            matchScore: item.matchScore ?? 0,
+            matchReasons: item.reasons || item.matchReasons || [],
+            skillMatchScore: item.skillMatchScore,
+            locationMatchScore: item.locationMatchScore,
+            experienceMatchScore: item.experienceMatchScore,
+            titleCategoryMatchScore: item.titleCategoryMatchScore,
+          }
+        })
+        setRecommendations(mappedAiJobs.slice(0, 5))
+      } else {
+        // Fallback thuật toán tính điểm nội bộ nếu backend chưa trả về dữ liệu
+        setRecommendations(buildRecommendations(profileData, jobPage?.content || []).slice(0, 5))
+      }
+
       setSavedCount(getSavedJobIds().length)
     } catch (err) {
       setError(err?.response?.data?.message || 'Không thể tải dữ liệu tổng quan.')
@@ -46,7 +74,7 @@ export default function CandidateDashboard() {
 
   const completion = getProfileCompletion(profile)
   const recent = applications.slice(0, 5)
-  const strongMatches = recommendations.filter((job) => job.matchScore >= 50).length
+  const strongMatches = recommendations.filter((job) => (job.matchScore || 0) >= 50).length
   const missing = [
     !profile?.headline && 'tiêu đề nghề nghiệp',
     !profile?.summary && 'giới thiệu bản thân',
@@ -66,39 +94,80 @@ export default function CandidateDashboard() {
       {error && <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">{error}</div>}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={FileText} label="Độ hoàn thiện hồ sơ" value={`${completion}%`} hint={missing.length ? `Còn thiếu: ${missing[0]}` : 'Thông tin chính đã đầy đủ'} />
-        <StatCard icon={FolderKanban} label="Đã ứng tuyển" value={String(applications.length)} hint="Theo dữ liệu ứng tuyển hiện tại" />
-        <StatCard icon={BriefcaseBusiness} label="Việc đã lưu" value={String(savedCount)} hint="Lưu trên trình duyệt này" />
-        <StatCard icon={Sparkles} label="Gợi ý từ 50%" value={String(strongMatches)} hint="Tính từ hồ sơ và job đang mở" />
+        <StatCard
+          icon={FileText}
+          label="Độ hoàn thiện hồ sơ"
+          value={`${completion}%`}
+          hint={missing.length ? `Còn thiếu: ${missing[0]}` : 'Thông tin chính đã đầy đủ'}
+        />
+        <StatCard
+          icon={FolderKanban}
+          label="Đã ứng tuyển"
+          value={String(applications.length)}
+          hint="Theo dữ liệu ứng tuyển hiện tại"
+        />
+        <StatCard
+          icon={BriefcaseBusiness}
+          label="Việc đã lưu"
+          value={String(savedCount)}
+          hint="Lưu trên trình duyệt này"
+        />
+        <StatCard
+          icon={Sparkles}
+          label="Gợi ý từ 50%"
+          value={String(strongMatches)}
+          hint="Tính từ hồ sơ và job đang mở"
+        />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.35fr_.65fr]">
         <section className="card p-5 sm:p-6">
           <div className="flex items-center justify-between gap-4">
-            <div><h2 className="text-lg font-semibold text-ink">Ứng tuyển gần đây</h2><p className="mt-1 text-sm text-muted">Trạng thái mới nhất từ backend.</p></div>
-            <Link viewTransition to="/candidate/applications" className="text-base font-semibold text-jade-700">Xem tất cả</Link>
+            <div>
+              <h2 className="text-lg font-semibold text-ink">Ứng tuyển gần đây</h2>
+              <p className="mt-1 text-sm text-muted">Trạng thái mới nhất từ backend.</p>
+            </div>
+            <Link viewTransition to="/candidate/applications" className="text-base font-semibold text-jade-700">
+              Xem tất cả
+            </Link>
           </div>
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[620px] text-left text-base">
-              <thead><tr className="border-b border-[#e7eae4] text-sm text-muted"><th className="pb-3 font-medium">Vị trí</th><th className="pb-3 font-medium">Ngày nộp</th><th className="pb-3 font-medium">Trạng thái</th></tr></thead>
+              <thead>
+                <tr className="border-b border-[#e7eae4] text-sm text-muted">
+                  <th className="pb-3 font-medium">Vị trí</th>
+                  <th className="pb-3 font-medium">Ngày nộp</th>
+                  <th className="pb-3 font-medium">Trạng thái</th>
+                </tr>
+              </thead>
               <tbody>
                 {recent.map((app) => (
                   <tr key={app.id} className="border-b border-[#f0f2ee] last:border-0">
-                    <td className="py-4"><p className="font-medium text-ink">{app.jobTitle}</p><p className="mt-1 text-sm text-muted">{app.companyName}</p></td>
+                    <td className="py-4">
+                      <p className="font-medium text-ink">{app.jobTitle}</p>
+                      <p className="mt-1 text-sm text-muted">{app.companyName}</p>
+                    </td>
                     <td className="py-4 text-muted">{formatDate(app.appliedAt)}</td>
                     <td className="py-4"><StatusBadge status={app.status} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {recent.length === 0 && <p className="py-8 text-center text-muted">Bạn chưa ứng tuyển công việc nào.</p>}
+            {recent.length === 0 && (
+              <p className="py-8 text-center text-muted">Bạn chưa ứng tuyển công việc nào.</p>
+            )}
           </div>
         </section>
 
         <aside className="soft-surface p-5 sm:p-6">
           <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-lg bg-jade-200 text-jade-800"><Bot size={19} /></span>
-            <div><p className="text-sm font-medium text-jade-700">Hồ sơ nghề nghiệp</p><h2 className="text-lg font-semibold text-ink">Gợi ý từ dữ liệu hiện tại</h2></div>
+            <span className="grid h-10 w-10 place-items-center rounded-lg bg-jade-200 text-jade-800">
+              <Bot size={19} />
+            </span>
+            <div>
+              <p className="text-sm font-medium text-jade-700">Hồ sơ nghề nghiệp</p>
+              <h2 className="text-lg font-semibold text-ink">Gợi ý từ dữ liệu hiện tại</h2>
+            </div>
           </div>
           <p className="mt-4 text-base leading-6 text-muted">
             {missing.length
@@ -106,20 +175,34 @@ export default function CandidateDashboard() {
               : 'Các trường hồ sơ chính đã đầy đủ. Bạn có thể xem danh sách gợi ý để so sánh mức phù hợp.'}
           </p>
           <div className="mt-5 rounded-lg bg-white p-4">
-            <div className="flex items-center justify-between text-sm"><span className="text-muted">Mức hoàn thiện hồ sơ</span><strong className="text-ink">{completion}/100</strong></div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#e9ede6]"><div className="h-full rounded-full bg-jade-600" style={{ width: `${completion}%` }} /></div>
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted">Mức hoàn thiện hồ sơ</span>
+              <strong className="text-ink">{completion}/100</strong>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#e9ede6]">
+              <div className="h-full rounded-full bg-jade-600" style={{ width: `${completion}%` }} />
+            </div>
           </div>
-          <Link viewTransition to="/candidate/profile" className="mt-5 inline-flex text-base font-semibold text-jade-700">Cập nhật hồ sơ →</Link>
+          <Link viewTransition to="/candidate/profile" className="mt-5 inline-flex text-base font-semibold text-jade-700">
+            Cập nhật hồ sơ →
+          </Link>
         </aside>
       </div>
 
       <section className="mt-7">
         <div className="mb-4 flex items-end justify-between gap-4">
-          <div><h2 className="text-lg font-semibold text-ink">Gợi ý nổi bật cho bạn</h2><p className="mt-1 text-sm text-muted">Tính từ hồ sơ hiện tại và các tin tuyển dụng đang mở.</p></div>
-          <Link viewTransition to="/candidate/recommendations" className="text-base font-semibold text-jade-700">Xem thêm →</Link>
+          <div>
+            <h2 className="text-lg font-semibold text-ink">Gợi ý nổi bật cho bạn</h2>
+            <p className="mt-1 text-sm text-muted">Tính từ hồ sơ hiện tại và các tin tuyển dụng đang mở.</p>
+          </div>
+          <Link viewTransition to="/candidate/recommendations" className="text-base font-semibold text-jade-700">
+            Xem thêm →
+          </Link>
         </div>
         <div className="grid gap-4 xl:grid-cols-2">
-          {recommendations.slice(0, 2).map((job) => <JobCard key={job.id} job={job} showMatch />)}
+          {recommendations.slice(0, 2).map((job) => (
+            <JobCard key={job.id} job={job} showMatchDetails={true} />
+          ))}
         </div>
       </section>
     </div>

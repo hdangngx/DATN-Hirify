@@ -35,4 +35,8 @@ public class JobResponse {
     private Set<SkillResponse> skills;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    // Bổ sung các trường đánh giá độ tin cậy AI (Giữ nguyên toàn bộ các trường cũ)
+    private String riskLevel;     // SAFE, SUSPICIOUS, MALICIOUS
+    private Double trustScore;    // Điểm tin cậy từ 0 - 100%
+    private String aiWarning;     // Chi tiết cảnh báo AI (ví dụ: "Phát hiện từ khóa nghi vấn / Prompt Injection")
 }
