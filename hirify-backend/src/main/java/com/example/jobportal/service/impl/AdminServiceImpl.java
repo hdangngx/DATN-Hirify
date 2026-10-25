@@ -25,6 +25,7 @@ import com.example.jobportal.repository.JobRepository;
 import com.example.jobportal.repository.SkillRepository;
 import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.service.AdminService;
+import com.example.jobportal.service.SecurityTransformerScannerService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -46,6 +47,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @SuppressWarnings("null")
 public class AdminServiceImpl implements AdminService {
+
     private final SkillRepository skillRepository;
     private final UserRepository userRepository;
     private final CompanyRepository companyRepository;
@@ -53,6 +55,7 @@ public class AdminServiceImpl implements AdminService {
     private final JobRepository jobRepository;
     private final ApplicationRepository applicationRepository;
     private final ChatSessionRepository chatSessionRepository;
+    private final SecurityTransformerScannerService securityScannerService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
@@ -118,10 +121,12 @@ public class AdminServiceImpl implements AdminService {
         if (skillRepository.existsByName(request.getName().trim())) {
             throw new BadRequestException("Kỹ năng " + request.getName() + " đã tồn tại.");
         }
+
         Skill skill = Skill.builder()
                 .name(request.getName().trim())
                 .category(request.getCategory())
                 .build();
+
         return mapToSkillResponse(skillRepository.save(skill));
     }
 
@@ -173,6 +178,7 @@ public class AdminServiceImpl implements AdminService {
                 }
             }
         }
+
         return jobRepository.findAll(pageable).map(this::mapToJobResponse);
     }
 
@@ -262,7 +268,6 @@ public class AdminServiceImpl implements AdminService {
         companyRepository.delete(company);
     }
 
-    // BỔ SUNG 3.1: Xử lý Lấy danh sách nhật ký trò chuyện AI toàn hệ thống cho Admin
     @Override
     @Transactional(readOnly = true)
     public Page<AdminChatLogResponse> getChatLogs(String keyword, int page, int size) {
@@ -277,24 +282,24 @@ public class AdminServiceImpl implements AdminService {
         if (session.getMessages() != null && !session.getMessages().isBlank()) {
             try {
                 parsedMessages = objectMapper.readValue(
-                    session.getMessages(), 
-                    new TypeReference<List<Map<String, String>>>() {}
+                        session.getMessages(),
+                        new TypeReference<List<Map<String, String>>>() {}
                 );
             } catch (Exception ignored) {
-                // Xử lý ngoại lệ nếu JSON không đúng định dạng
             }
         }
+
         return AdminChatLogResponse.builder()
-            .id(session.getId())
-            .userId(user != null ? user.getId() : null)
-            .userFullName(user != null ? user.getFullName() : "Không xác định")
-            .userEmail(user != null ? user.getEmail() : "N/A")
-            .userRole(user != null && user.getRole() != null ? user.getRole().getName().name() : "ROLE_CANDIDATE")
-            .title(session.getTitle())
-            .messages(parsedMessages)
-            .createdAt(session.getCreatedAt())
-            .updatedAt(session.getUpdatedAt())
-            .build();
+                .id(session.getId())
+                .userId(user != null ? user.getId() : null)
+                .userFullName(user != null ? user.getFullName() : "Không xác định")
+                .userEmail(user != null ? user.getEmail() : "N/A")
+                .userRole(user != null && user.getRole() != null ? user.getRole().getName().name() : "ROLE_CANDIDATE")
+                .title(session.getTitle())
+                .messages(parsedMessages)
+                .createdAt(session.getCreatedAt())
+                .updatedAt(session.getUpdatedAt())
+                .build();
     }
 
     private SkillResponse mapToSkillResponse(Skill skill) {
@@ -319,6 +324,12 @@ public class AdminServiceImpl implements AdminService {
 
     private CompanyPublicResponse mapToCompanyPublicResponse(Company company) {
         long openJobs = jobRepository.countByCompanyIdAndStatus(company.getId(), JobStatus.PUBLISHED);
+
+        String contentToScan = (company.getName() != null ? company.getName() : "") + " " + (company.getDescription() != null ? company.getDescription() : "");
+        SecurityTransformerScannerService.SecurityResult result = 
+                securityScannerService.scanContent(contentToScan, null);
+        double trustScore = Math.round((1.0 - result.score()) * 100.0);
+
         return CompanyPublicResponse.builder()
                 .id(company.getId())
                 .name(company.getName())
@@ -329,6 +340,9 @@ public class AdminServiceImpl implements AdminService {
                 .companySize(company.getCompanySize())
                 .status(company.getStatus() != null ? company.getStatus() : "PENDING")
                 .openJobs(openJobs)
+                .riskLevel(result.riskLevel() != null ? result.riskLevel().name() : "SAFE")
+                .trustScore(trustScore)
+                .aiWarning(result.details())
                 .build();
     }
 
@@ -353,6 +367,11 @@ public class AdminServiceImpl implements AdminService {
                         .map(this::mapToSkillResponse)
                         .collect(Collectors.toSet());
 
+        // Quét an toàn nội dung bài đăng để tính điểm tin cậy cho Admin
+        SecurityTransformerScannerService.SecurityResult result = 
+                securityScannerService.scanContent((job.getTitle() != null ? job.getTitle() : "") + " " + (job.getDescription() != null ? job.getDescription() : ""), null);
+        double trustScore = Math.round((1.0 - result.score()) * 100.0);
+
         return JobResponse.builder()
                 .id(job.getId())
                 .title(job.getTitle())
@@ -371,6 +390,9 @@ public class AdminServiceImpl implements AdminService {
                 .skills(skills)
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())
+                .riskLevel(result.riskLevel() != null ? result.riskLevel().name() : "SAFE")
+                .trustScore(trustScore)
+                .aiWarning(result.details())
                 .build();
     }
 }

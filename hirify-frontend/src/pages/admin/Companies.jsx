@@ -1,596 +1,587 @@
-import React, { useState, useEffect, useCallback } from 'react'
-import adminApi from '../../services/adminApi'
-import PageHeader from '../../components/PageHeader'
-import {
-  Search,
-  Eye,
-  CheckCircle,
-  XCircle,
-  Trash2,
-  AlertTriangle,
-  Building2,
-  Mail,
-  Phone,
-  MapPin,
-  Globe,
-  Filter,
-  RefreshCw,
-  X,
-} from 'lucide-react'
+import React, { useState, useEffect, useCallback } from 'react';
+import { 
+  Search, Filter, CheckCircle, XCircle, Trash2, Eye, 
+  Building2, MapPin, Globe, Users, Briefcase, AlertCircle, 
+  RefreshCw, ChevronLeft, ChevronRight, X, ExternalLink
+} from 'lucide-react';
+import api from '../../services/api';
 
 const Companies = () => {
-  const [companies, setCompanies] = useState([])
-  const [loading, setLoading] = useState(false)
-  const [page, setPage] = useState(0)
-  const [size, setSize] = useState(10)
-  const [totalPages, setTotalPages] = useState(0)
-  const [totalElements, setTotalElements] = useState(0)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [selectedCompany, setSelectedCompany] = useState(null)
-  const [showDetailModal, setShowDetailModal] = useState(false)
-  const [showRejectModal, setShowRejectModal] = useState(false)
-  const [rejectReason, setRejectReason] = useState('')
-  const [rejecting, setRejecting] = useState(false)
-  const [showDeleteModal, setShowDeleteModal] = useState(false)
-  const [companyToDelete, setCompanyToDelete] = useState(null)
-  const [deleting, setDeleting] = useState(false)
-  const [toast, setToast] = useState({ show: false, message: '', type: 'info' })
+  // State quản lý dữ liệu & phân trang
+  const [companies, setCompanies] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  const showToastNotification = (message, type = 'success') => {
-    setToast({ show: true, message, type })
-    setTimeout(() => setToast({ show: false, message: '', type: 'info' }), 4000)
-  }
+  // Bộ lọc
+  const [keyword, setKeyword] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalElements, setTotalElements] = useState(0);
 
+  // State Modal Chi tiết
+  const [selectedCompany, setSelectedCompany] = useState(null);
+
+  // State Modal Từ chối
+  const [rejectModalOpen, setRejectModalOpen] = useState(false);
+  const [rejectTargetId, setRejectTargetId] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
+
+  // State Modal Xóa
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState(null);
+
+  // State xử lý loading
+  const [actionLoading, setActionLoading] = useState(false);
+  const [notification, setNotification] = useState(null);
+
+  const showToast = (message, type = 'success') => {
+    setNotification({ message, type });
+    setTimeout(() => setNotification(null), 3000);
+  };
+
+  // Gọi API lấy danh sách doanh nghiệp
   const fetchCompanies = useCallback(async () => {
-    setLoading(true)
+    setLoading(true);
+    setError(null);
     try {
       const params = {
-        page,
-        size,
-        keyword: searchTerm.trim() || undefined,
-        status: statusFilter || undefined,
-      }
-      const response = await adminApi.getCompanies(params)
-      let pageObj = null
-      if (response?.data?.data?.content) {
-        pageObj = response.data.data
-      } else if (response?.data?.content) {
-        pageObj = response.data
-      } else if (response?.content) {
-        pageObj = response
-      } else if (Array.isArray(response?.data?.data)) {
-        setCompanies(response.data.data)
-        setTotalPages(1)
-        setTotalElements(response.data.data.length)
-        return
-      } else if (Array.isArray(response?.data)) {
-        setCompanies(response.data)
-        setTotalPages(1)
-        setTotalElements(response.data.length)
-        return
-      } else if (Array.isArray(response)) {
-        setCompanies(response)
-        setTotalPages(1)
-        setTotalElements(response.length)
-        return
-      }
+        page: page,
+        size: 10,
+      };
+      if (keyword.trim()) params.keyword = keyword.trim();
+      if (statusFilter !== 'ALL') params.status = statusFilter;
 
-      if (pageObj) {
-        const content = pageObj.content || []
-        setCompanies(content)
-        setTotalPages(pageObj.totalPages ?? 1)
-        setTotalElements(pageObj.totalElements ?? content.length)
+      const response = await api.get('/admin/companies', { params });
+      
+      // Response dạng ApiResponse<Page<CompanyPublicResponse>> hoặc ApiResponse<List>
+      const responseData = response.data?.data || response.data;
+      if (responseData && responseData.content) {
+        setCompanies(responseData.content);
+        setTotalPages(responseData.totalPages || 1);
+        setTotalElements(responseData.totalElements || 0);
+      } else if (Array.isArray(responseData)) {
+        setCompanies(responseData);
+        setTotalPages(1);
+        setTotalElements(responseData.length);
       } else {
-        setCompanies([])
-        setTotalPages(0)
-        setTotalElements(0)
+        setCompanies([]);
       }
-    } catch (error) {
-      console.error('Lỗi khi tải danh sách công ty:', error)
-      showToastNotification('Không thể tải danh sách doanh nghiệp. Vui lòng thử lại!', 'error')
-      setCompanies([])
+    } catch (err) {
+      console.error('Lỗi khi tải danh sách doanh nghiệp:', err);
+      setError('Không thể tải danh sách doanh nghiệp. Vui lòng thử lại!');
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }, [page, size, searchTerm, statusFilter])
+  }, [page, keyword, statusFilter]);
 
   useEffect(() => {
-    fetchCompanies()
-  }, [fetchCompanies])
+    fetchCompanies();
+  }, [fetchCompanies]);
 
-  const handleApproveCompany = async (companyId) => {
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    setPage(0);
+    fetchCompanies();
+  };
+
+  // 1. Phê duyệt doanh nghiệp
+  const handleApprove = async (companyId) => {
+    setActionLoading(true);
     try {
-      await adminApi.approveCompany(companyId)
-      showToastNotification('Đã phê duyệt doanh nghiệp thành công!', 'success')
-      fetchCompanies()
-    } catch (error) {
-      console.error('Lỗi khi phê duyệt công ty:', error)
-      showToastNotification(error.response?.data?.message || 'Phê duyệt thất bại!', 'error')
+      await api.patch(`/admin/companies/${companyId}/approve`);
+      showToast('Đã phê duyệt công ty thành công!');
+      fetchCompanies();
+      if (selectedCompany && selectedCompany.id === companyId) {
+        setSelectedCompany(prev => ({ ...prev, status: 'APPROVED' }));
+      }
+    } catch (err) {
+      console.error('Lỗi phê duyệt công ty:', err);
+      showToast(err.response?.data?.message || 'Không thể phê duyệt công ty', 'error');
+    } finally {
+      setActionLoading(false);
     }
-  }
+  };
 
-  const handleOpenRejectModal = (company) => {
-    setSelectedCompany(company)
-    setRejectReason('')
-    setShowRejectModal(true)
-  }
+  // 2. Từ chối xác minh doanh nghiệp
+  const openRejectModal = (companyId) => {
+    setRejectTargetId(companyId);
+    setRejectReason('');
+    setRejectModalOpen(true);
+  };
 
   const handleConfirmReject = async () => {
-    if (!rejectReason.trim()) {
-      showToastNotification('Vui lòng nhập lý do từ chối!', 'warning')
-      return
-    }
-    setRejecting(true)
+    if (!rejectTargetId) return;
+    setActionLoading(true);
     try {
-      await adminApi.rejectCompany(selectedCompany.id, rejectReason.trim())
-      showToastNotification('Đã từ chối doanh nghiệp!', 'success')
-      setShowRejectModal(false)
-      setSelectedCompany(null)
-      fetchCompanies()
-    } catch (error) {
-      console.error('Lỗi khi từ chối công ty:', error)
-      showToastNotification(error.response?.data?.message || 'Từ chối thất bại!', 'error')
+      await api.patch(`/admin/companies/${rejectTargetId}/reject`, null, {
+        params: { reason: rejectReason }
+      });
+      showToast('Đã từ chối hồ sơ doanh nghiệp!');
+      setRejectModalOpen(false);
+      setRejectTargetId(null);
+      fetchCompanies();
+      if (selectedCompany && selectedCompany.id === rejectTargetId) {
+        setSelectedCompany(prev => ({ ...prev, status: 'REJECTED' }));
+      }
+    } catch (err) {
+      console.error('Lỗi từ chối công ty:', err);
+      showToast(err.response?.data?.message || 'Không thể từ chối hồ sơ công ty', 'error');
     } finally {
-      setRejecting(false)
+      setActionLoading(false);
     }
-  }
+  };
 
-  const handleOpenDeleteModal = (company) => {
-    setCompanyToDelete(company)
-    setShowDeleteModal(true)
-  }
+  // 3. Xóa doanh nghiệp
+  const openDeleteModal = (companyId) => {
+    setDeleteTargetId(companyId);
+    setDeleteModalOpen(true);
+  };
 
   const handleConfirmDelete = async () => {
-    if (!companyToDelete) return
-    setDeleting(true)
+    if (!deleteTargetId) return;
+    setActionLoading(true);
     try {
-      await adminApi.deleteCompany(companyToDelete.id)
-      showToastNotification(
-        `Đã xóa công ty "${companyToDelete.name || companyToDelete.companyName}" thành công!`,
-        'success'
-      )
-      setShowDeleteModal(false)
-      setCompanyToDelete(null)
-      if (companies.length === 1 && page > 0) {
-        setPage((prev) => prev - 1)
-      } else {
-        fetchCompanies()
+      await api.delete(`/admin/companies/${deleteTargetId}`);
+      showToast('Đã xóa doanh nghiệp thành công!');
+      setDeleteModalOpen(false);
+      if (selectedCompany && selectedCompany.id === deleteTargetId) {
+        setSelectedCompany(null);
       }
-    } catch (error) {
-      console.error('Lỗi khi xóa công ty:', error)
-      showToastNotification(
-        error.response?.data?.message || 'Không thể xóa doanh nghiệp này!',
-        'error'
-      )
+      setDeleteTargetId(null);
+      fetchCompanies();
+    } catch (err) {
+      console.error('Lỗi xóa doanh nghiệp:', err);
+      showToast(err.response?.data?.message || 'Không thể xóa công ty', 'error');
     } finally {
-      setDeleting(false)
+      setActionLoading(false);
     }
-  }
+  };
 
+  // Status Badge Component
   const renderStatusBadge = (status) => {
     switch (status) {
       case 'APPROVED':
-      case 'ACTIVE':
-      case 'PUBLISHED':
         return (
-          <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
-            Đã duyệt
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+            <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-emerald-500"></span>
+            Đã xác minh
           </span>
-        )
+        );
       case 'PENDING':
-      case 'PENDING_APPROVAL':
         return (
-          <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+            <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-amber-500 animate-pulse"></span>
             Chờ duyệt
           </span>
-        )
+        );
       case 'REJECTED':
         return (
-          <span className="inline-flex rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-800">
-            Đã từ chối
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+            <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-rose-500"></span>
+            Từ chối
           </span>
-        )
+        );
       default:
         return (
-          <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">
-            {status || 'Chờ duyệt'}
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+            {status || 'PENDING'}
           </span>
-        )
+        );
     }
-  }
+  };
 
   return (
-    <div className="space-y-6">
-      {toast.show && (
-        <div
-          className={`fixed top-5 right-5 z-50 rounded-xl px-4 py-3 font-medium text-white shadow-lg transition-all ${
-            toast.type === 'error'
-              ? 'bg-rose-600'
-              : toast.type === 'warning'
-              ? 'bg-amber-600'
-              : 'bg-jade-700'
-          }`}
-        >
-          {toast.message}
+    <div className="space-y-6 p-6">
+      {/* Toast Notification */}
+      {notification && (
+        <div className={`fixed top-4 right-4 z-50 p-4 rounded-xl shadow-lg border text-sm font-medium transition-all transform duration-300 ${
+          notification.type === 'error'
+            ? 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950 dark:border-rose-800 dark:text-rose-200'
+            : 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950 dark:border-emerald-800 dark:text-emerald-200'
+        }`}>
+          {notification.message}
         </div>
       )}
 
-      <PageHeader
-        eyebrow="Quản trị hệ thống"
-        title="Quản lý Doanh nghiệp"
-        description="Quản lý thông tin, kiểm duyệt tài khoản đăng ký và giám sát danh sách công ty trên hệ thống."
-        action={
-          <button onClick={fetchCompanies} className="btn-secondary py-2.5">
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Làm mới
-          </button>
-        }
-      />
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <Building2 className="w-7 h-7 text-emerald-600 dark:text-emerald-400" />
+            Quản lý doanh nghiệp
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Xác minh hồ sơ công ty và quản lý đối tác tuyển dụng trên hệ thống (Tổng: {totalElements} doanh nghiệp)
+          </p>
+        </div>
+        <button
+          onClick={fetchCompanies}
+          disabled={loading}
+          className="inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors shadow-sm disabled:opacity-50"
+        >
+          <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin text-emerald-600' : ''}`} />
+          Làm mới
+        </button>
+      </div>
 
-      <div className="card p-4">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="relative md:col-span-2">
-            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-            <input
-              type="text"
-              placeholder="Tìm theo tên công ty, email, số điện thoại..."
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value)
-                setPage(0)
+      {/* Tìm kiếm & Bộ lọc */}
+      <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4 md:space-y-0 md:flex md:items-center md:justify-between md:gap-4">
+        <form onSubmit={handleSearchSubmit} className="relative flex-1">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Tìm theo tên công ty, địa chỉ..."
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-900 dark:text-white placeholder-slate-400"
+          />
+        </form>
+
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 md:pb-0">
+          <Filter className="w-4 h-4 text-slate-400 shrink-0 ml-1" />
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider shrink-0 mr-1">
+            Trạng thái:
+          </span>
+          {[
+            { id: 'ALL', label: 'Tất cả' },
+            { id: 'PENDING', label: 'Chờ duyệt' },
+            { id: 'APPROVED', label: 'Đã xác minh' },
+            { id: 'REJECTED', label: 'Từ chối' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => {
+                setStatusFilter(tab.id);
+                setPage(0);
               }}
-              className="input pl-10 py-2.5 text-sm"
-            />
-          </div>
-          <div className="relative">
-            <Filter className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-            <select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value)
-                setPage(0)
-              }}
-              className="input pl-10 py-2.5 text-sm bg-white"
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
+                statusFilter === tab.id
+                  ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/20'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+              }`}
             >
-              <option value="">Tất cả trạng thái</option>
-              <option value="PENDING">Chờ duyệt</option>
-              <option value="APPROVED">Đã duyệt</option>
-              <option value="REJECTED">Đã từ chối</option>
-            </select>
-          </div>
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-[#e1e5de] bg-[#fafbf9] font-semibold text-ink">
-              <tr>
-                <th className="p-4">STT</th>
-                <th className="p-4">Doanh nghiệp</th>
-                <th className="p-4">Liên hệ</th>
-                <th className="p-4">Địa chỉ</th>
-                <th className="p-4">Trạng thái</th>
-                <th className="p-4 text-center">Hành động</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#edf0eb] text-muted">
-              {loading ? (
-                <tr>
-                  <td colSpan="6" className="p-12 text-center">
-                    <div className="flex items-center justify-center gap-2 text-jade-700 font-medium">
-                      <RefreshCw className="h-5 w-5 animate-spin" />
-                      <span>Đang tải dữ liệu...</span>
-                    </div>
-                  </td>
+      {/* Bảng Doanh nghiệp */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+        {loading ? (
+          <div className="p-12 text-center">
+            <RefreshCw className="w-8 h-8 text-emerald-600 animate-spin mx-auto mb-3" />
+            <p className="text-sm text-slate-500 dark:text-slate-400">Đang tải danh sách doanh nghiệp...</p>
+          </div>
+        ) : error ? (
+          <div className="p-12 text-center">
+            <AlertCircle className="w-10 h-10 text-rose-500 mx-auto mb-3" />
+            <p className="text-sm text-rose-600 font-medium mb-3">{error}</p>
+            <button
+              onClick={fetchCompanies}
+              className="px-4 py-2 text-xs font-medium text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 transition-colors"
+            >
+              Thử lại
+            </button>
+          </div>
+        ) : companies.length === 0 ? (
+          <div className="p-12 text-center">
+            <Building2 className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto mb-3" />
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">Không tìm thấy doanh nghiệp nào</h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Thử điều chỉnh từ khóa hoặc bộ lọc trạng thái.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="py-4 px-6">Doanh nghiệp</th>
+                  <th className="py-4 px-6">Quy mô & Địa chỉ</th>
+                  <th className="py-4 px-6">Tin đang mở</th>
+                  <th className="py-4 px-6">Trạng thái</th>
+                  <th className="py-4 px-6 text-right">Thao tác</th>
                 </tr>
-              ) : companies.length === 0 ? (
-                <tr>
-                  <td colSpan="6" className="p-12 text-center">
-                    Không tìm thấy doanh nghiệp nào phù hợp.
-                  </td>
-                </tr>
-              ) : (
-                companies.map((company, index) => {
-                  const companyName = company.name || company.companyName || 'N/A'
-                  const companyEmail = company.email || company.user?.email || 'N/A'
-                  const companyPhone = company.phone || company.phoneNumber || 'N/A'
-                  const companyAddress = company.address || company.location || 'N/A'
-                  const companyStatus = company.status || company.companyStatus || 'PENDING'
-
-                  return (
-                    <tr key={company.id || index} className="transition-colors hover:bg-jade-50/50">
-                      <td className="p-4 font-medium text-ink">{page * size + index + 1}</td>
-                      <td className="p-4">
-                        <div className="flex items-center gap-3">
-                          {company.logoUrl || company.logo ? (
-                            <img
-                              src={company.logoUrl || company.logo}
-                              alt={companyName}
-                              className="h-10 w-10 rounded-xl border border-[#dde2d9] object-cover bg-white"
-                            />
-                          ) : (
-                            <div className="grid h-10 w-10 place-items-center rounded-xl bg-jade-100 font-bold text-jade-800">
-                              {companyName.charAt(0).toUpperCase()}
-                            </div>
-                          )}
-                          <div>
-                            <div className="font-semibold text-ink">{companyName}</div>
-                            {company.website && (
-                              <a
-                                href={
-                                  company.website.startsWith('http')
-                                    ? company.website
-                                    : `https://${company.website}`
-                                }
-                                target="_blank"
-                                rel="noreferrer"
-                                className="mt-0.5 inline-flex items-center gap-1 text-xs text-jade-700 hover:underline"
-                              >
-                                <Globe className="h-3 w-3" />
-                                {company.website}
-                              </a>
-                            )}
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+                {companies.map((company) => (
+                  <tr key={company.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                    {/* Tên & Website */}
+                    <td className="py-4 px-6">
+                      <div className="flex items-center gap-3">
+                        {company.logoUrl ? (
+                          <img src={company.logoUrl} alt={company.name} className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700" />
+                        ) : (
+                          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-bold text-sm">
+                            <Building2 className="w-5 h-5" />
                           </div>
-                        </div>
-                      </td>
-                      <td className="p-4">
-                        <div className="space-y-1 text-xs">
-                          <div className="flex items-center gap-1.5 text-muted">
-                            <Mail className="h-3.5 w-3.5" />
-                            <span>{companyEmail}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5 text-muted">
-                            <Phone className="h-3.5 w-3.5" />
-                            <span>{companyPhone}</span>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="p-4 max-w-xs truncate">
-                        <div className="flex items-center gap-1.5 text-xs text-muted">
-                          <MapPin className="h-3.5 w-3.5 shrink-0" />
-                          <span className="truncate">{companyAddress}</span>
-                        </div>
-                      </td>
-                      <td className="p-4">{renderStatusBadge(companyStatus)}</td>
-                      <td className="p-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            onClick={() => {
-                              setSelectedCompany(company)
-                              setShowDetailModal(true)
-                            }}
-                            title="Xem chi tiết"
-                            className="rounded-lg p-2 text-muted hover:bg-jade-100 hover:text-ink"
+                        )}
+                        <div>
+                          <div
+                            onClick={() => setSelectedCompany(company)}
+                            className="font-semibold text-slate-900 dark:text-white hover:text-emerald-600 transition-colors cursor-pointer"
                           >
-                            <Eye className="h-4 w-4" />
-                          </button>
-
-                          {/* CHỈ HIỂN THỊ NÚT DUYỆT VÀ TỪ CHỐI KHI Ở TRẠNG THÁI CHỜ DUYỆT */}
-                          {(companyStatus === 'PENDING' || companyStatus === 'PENDING_APPROVAL') && (
-                            <>
-                              <button
-                                onClick={() => handleApproveCompany(company.id)}
-                                title="Duyệt doanh nghiệp"
-                                className="rounded-lg p-2 text-emerald-700 hover:bg-emerald-50"
-                              >
-                                <CheckCircle className="h-4 w-4" />
-                              </button>
-                              <button
-                                onClick={() => handleOpenRejectModal(company)}
-                                title="Từ chối doanh nghiệp"
-                                className="rounded-lg p-2 text-amber-700 hover:bg-amber-50"
-                              >
-                                <XCircle className="h-4 w-4" />
-                              </button>
-                            </>
+                            {company.name}
+                          </div>
+                          {company.website && (
+                            <a
+                              href={company.website.startsWith('http') ? company.website : `https://${company.website}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-xs text-slate-400 hover:text-emerald-500 flex items-center gap-1 mt-0.5"
+                            >
+                              <Globe className="w-3 h-3" />
+                              {company.website}
+                              <ExternalLink className="w-2.5 h-2.5" />
+                            </a>
                           )}
-
-                          {/* NÚT XÓA LUÔN HIỂN THỊ CHO TẤT CẢ TRẠNG THÁI */}
-                          <button
-                            onClick={() => handleOpenDeleteModal(company)}
-                            title="Xóa doanh nghiệp"
-                            className="rounded-lg p-2 text-rose-700 hover:bg-rose-50"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
                         </div>
-                      </td>
-                    </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                      </div>
+                    </td>
 
+                    {/* Quy mô & Địa chỉ */}
+                    <td className="py-4 px-6">
+                      <div className="flex items-center gap-1 text-slate-700 dark:text-slate-300 font-medium">
+                        <Users className="w-3.5 h-3.5 text-slate-400 mr-1" />
+                        {company.companySize || 'Chưa cập nhật'}
+                      </div>
+                      <div className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
+                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                        {company.address || 'N/A'}
+                      </div>
+                    </td>
+
+                    {/* Số tin tuyển dụng đang mở */}
+                    <td className="py-4 px-6 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                        <Briefcase className="w-3.5 h-3.5 text-emerald-600" />
+                        {company.openJobs || 0} tin đăng
+                      </span>
+                    </td>
+
+                    {/* Trạng thái xác minh */}
+                    <td className="py-4 px-6 whitespace-nowrap">
+                      {renderStatusBadge(company.status)}
+                    </td>
+
+                    {/* Nút thao tác */}
+                    <td className="py-4 px-6 text-right whitespace-nowrap">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => setSelectedCompany(company)}
+                          title="Xem chi tiết"
+                          className="p-2 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+
+                        {company.status !== 'APPROVED' && (
+                          <button
+                            onClick={() => handleApprove(company.id)}
+                            disabled={actionLoading}
+                            title="Xác minh công ty"
+                            className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors disabled:opacity-50"
+                          >
+                            <CheckCircle className="w-4 h-4" />
+                          </button>
+                        )}
+
+                        {company.status !== 'REJECTED' && (
+                          <button
+                            onClick={() => openRejectModal(company.id)}
+                            disabled={actionLoading}
+                            title="Từ chối xác minh"
+                            className="p-2 rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition-colors disabled:opacity-50"
+                          >
+                            <XCircle className="w-4 h-4" />
+                          </button>
+                        )}
+
+                        <button
+                          onClick={() => openDeleteModal(company.id)}
+                          disabled={actionLoading}
+                          title="Xóa công ty"
+                          className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors disabled:opacity-50"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Phân trang */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-[#e1e5de] px-6 py-4 text-sm">
-            <div className="text-muted">
-              Hiển thị <span className="font-semibold text-ink">{companies.length}</span> trên{' '}
-              <span className="font-semibold text-ink">{totalElements}</span> doanh nghiệp
-            </div>
+          <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/30">
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              Trang <span className="font-semibold text-slate-900 dark:text-white">{page + 1}</span> / {totalPages} (Tổng số {totalElements} kết quả)
+            </span>
             <div className="flex items-center gap-2">
               <button
-                disabled={page === 0}
-                onClick={() => setPage((prev) => Math.max(0, prev - 1))}
-                className="btn-secondary py-1.5 px-3 text-xs disabled:opacity-50"
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                disabled={page === 0 || loading}
+                className="p-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 disabled:opacity-40"
               >
-                Trước
+                <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="text-xs font-semibold text-ink">
-                Trang {page + 1} / {totalPages}
-              </span>
               <button
-                disabled={page >= totalPages - 1}
-                onClick={() => setPage((prev) => Math.min(totalPages - 1, prev + 1))}
-                className="btn-secondary py-1.5 px-3 text-xs disabled:opacity-50"
+                onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                disabled={page >= totalPages - 1 || loading}
+                className="p-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 disabled:opacity-40"
               >
-                Sau
+                <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           </div>
         )}
       </div>
 
-      {/* Modal Xóa công ty */}
-      {showDeleteModal && companyToDelete && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-[#e1e5de] bg-white p-6 shadow-2xl">
-            <div className="flex items-center gap-3 text-rose-700 mb-4">
-              <div className="grid h-10 w-10 place-items-center rounded-xl bg-rose-50">
-                <AlertTriangle className="h-6 w-6" />
+      {/* Modal Chi tiết Doanh nghiệp */}
+      {selectedCompany && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden my-8">
+            <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between">
+              <div className="flex items-center gap-4">
+                {selectedCompany.logoUrl ? (
+                  <img src={selectedCompany.logoUrl} alt={selectedCompany.name} className="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-700" />
+                ) : (
+                  <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-emerald-600 font-bold text-lg">
+                    <Building2 className="w-6 h-6" />
+                  </div>
+                )}
+                <div>
+                  <h3 className="text-xl font-bold text-slate-900 dark:text-white">{selectedCompany.name}</h3>
+                  <div className="mt-1">{renderStatusBadge(selectedCompany.status)}</div>
+                </div>
               </div>
+              <button
+                onClick={() => setSelectedCompany(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto text-sm">
+              <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-800">
+                <div>
+                  <span className="text-xs text-slate-400 block">Quy mô</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedCompany.companySize || 'Chưa cập nhật'}</span>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-400 block">Website</span>
+                  {selectedCompany.website ? (
+                    <a href={selectedCompany.website.startsWith('http') ? selectedCompany.website : `https://${selectedCompany.website}`} target="_blank" rel="noreferrer" className="font-medium text-emerald-600 hover:underline flex items-center gap-1">
+                      {selectedCompany.website} <ExternalLink className="w-3 h-3" />
+                    </a>
+                  ) : (
+                    <span className="text-slate-400">N/A</span>
+                  )}
+                </div>
+                <div className="col-span-2">
+                  <span className="text-xs text-slate-400 block">Địa điểm trụ sở</span>
+                  <span className="font-medium text-slate-800 dark:text-slate-200">{selectedCompany.address || 'Chưa thông báo'}</span>
+                </div>
+              </div>
+
               <div>
-                <h3 className="text-lg font-bold text-ink">Xác nhận xóa doanh nghiệp</h3>
-                <p className="text-xs text-muted">Hành động này không thể hoàn tác!</p>
+                <h4 className="font-bold text-slate-900 dark:text-white mb-2">Giới thiệu doanh nghiệp:</h4>
+                <div className="whitespace-pre-line text-slate-600 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800/30 p-4 rounded-xl">
+                  {selectedCompany.description || 'Chưa có thông tin giới thiệu.'}
+                </div>
               </div>
             </div>
-            <p className="text-sm text-muted mb-6 leading-relaxed">
-              Bạn có chắc chắn muốn xóa doanh nghiệp{' '}
-              <strong className="text-ink font-semibold">
-                "{companyToDelete.name || companyToDelete.companyName}"
-              </strong>{' '}
-              khỏi hệ thống?
+
+            <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3 bg-slate-50/50 dark:bg-slate-800/50">
+              <button
+                onClick={() => setSelectedCompany(null)}
+                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100"
+              >
+                Đóng
+              </button>
+              {selectedCompany.status !== 'APPROVED' && (
+                <button
+                  onClick={() => handleApprove(selectedCompany.id)}
+                  disabled={actionLoading}
+                  className="px-4 py-2 text-xs font-medium rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm"
+                >
+                  Phê duyệt công ty
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Nhập lý do từ chối */}
+      {rejectModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl p-6">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Từ chối xác minh doanh nghiệp</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              Vui lòng nhập lý do từ chối hồ sơ doanh nghiệp này.
             </p>
+            <textarea
+              rows={4}
+              placeholder="VD: Không đủ thông tin xác minh tính hợp pháp của doanh nghiệp..."
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              className="w-full p-3 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 text-slate-900 dark:text-white placeholder-slate-400 mb-4"
+            />
             <div className="flex justify-end gap-3">
               <button
-                type="button"
-                onClick={() => {
-                  setShowDeleteModal(false)
-                  setCompanyToDelete(null)
-                }}
-                disabled={deleting}
-                className="btn-secondary py-2 text-sm"
+                onClick={() => setRejectModalOpen(false)}
+                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100"
               >
                 Hủy bỏ
               </button>
               <button
-                type="button"
-                onClick={handleConfirmDelete}
-                disabled={deleting}
-                className="rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800"
+                onClick={handleConfirmReject}
+                disabled={actionLoading}
+                className="px-4 py-2 text-xs font-medium rounded-xl bg-amber-600 text-white hover:bg-amber-700 shadow-sm disabled:opacity-50"
               >
-                {deleting ? 'Đang xóa...' : 'Xác nhận Xóa'}
+                {actionLoading ? 'Đang xử lý...' : 'Xác nhận từ chối'}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Modal Từ chối công ty */}
-      {showRejectModal && selectedCompany && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-[#e1e5de] bg-white p-6 shadow-2xl">
-            <h3 className="text-lg font-bold text-ink mb-1">Từ chối duyệt doanh nghiệp</h3>
-            <p className="text-xs text-muted mb-4">
-              Doanh nghiệp: <strong className="text-ink">{selectedCompany.name || selectedCompany.companyName}</strong>
+      {/* Modal Xác nhận xóa */}
+      {deleteModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full border border-slate-200 dark:border-slate-800 shadow-2xl p-6 text-center">
+            <div className="w-12 h-12 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto mb-4">
+              <AlertCircle className="w-6 h-6" />
+            </div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1">Xác nhận xóa doanh nghiệp?</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
+              Lưu ý: Thao tác này sẽ đồng thời xóa toàn bộ các tin tuyển dụng và hồ sơ ứng tuyển liên quan tới công ty này.
             </p>
-            <textarea
-              rows="4"
-              placeholder="Nhập lý do từ chối..."
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              className="input text-sm mb-4"
-            />
-            <div className="flex justify-end gap-3">
+            <div className="flex justify-center gap-3">
               <button
-                onClick={() => {
-                  setShowRejectModal(false)
-                  setSelectedCompany(null)
-                }}
-                disabled={rejecting}
-                className="btn-secondary py-2 text-sm"
+                onClick={() => setDeleteModalOpen(false)}
+                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100"
               >
                 Hủy
               </button>
               <button
-                onClick={handleConfirmReject}
-                disabled={rejecting}
-                className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800"
+                onClick={handleConfirmDelete}
+                disabled={actionLoading}
+                className="px-4 py-2 text-xs font-medium rounded-xl bg-rose-600 text-white hover:bg-rose-700 shadow-sm disabled:opacity-50"
               >
-                {rejecting ? 'Đang xử lý...' : 'Gửi từ chối'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal Chi tiết doanh nghiệp */}
-      {showDetailModal && selectedCompany && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-[#e1e5de] bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-4 border-b border-[#edf0eb] pb-3">
-              <h3 className="text-lg font-bold text-ink">Chi tiết Doanh nghiệp</h3>
-              <button
-                onClick={() => {
-                  setShowDetailModal(false)
-                  setSelectedCompany(null)
-                }}
-                className="text-muted hover:text-ink"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <div className="space-y-3 text-sm">
-              <div className="flex items-center gap-3">
-                {selectedCompany.logoUrl || selectedCompany.logo ? (
-                  <img
-                    src={selectedCompany.logoUrl || selectedCompany.logo}
-                    alt="Logo"
-                    className="h-12 w-12 rounded-xl object-cover border border-[#e1e5de]"
-                  />
-                ) : (
-                  <div className="grid h-12 w-12 place-items-center rounded-xl bg-jade-100 font-bold text-jade-800">
-                    {(selectedCompany.name || selectedCompany.companyName || 'C').charAt(0).toUpperCase()}
-                  </div>
-                )}
-                <div>
-                  <h4 className="font-bold text-ink text-base">
-                    {selectedCompany.name || selectedCompany.companyName}
-                  </h4>
-                  <p className="text-xs text-muted">Mã ID: #{selectedCompany.id}</p>
-                </div>
-              </div>
-              <hr className="border-[#edf0eb]" />
-              <div>
-                <strong className="text-ink">Email:</strong> {selectedCompany.email || 'N/A'}
-              </div>
-              <div>
-                <strong className="text-ink">Số điện thoại:</strong>{' '}
-                {selectedCompany.phone || selectedCompany.phoneNumber || 'N/A'}
-              </div>
-              <div>
-                <strong className="text-ink">Địa chỉ:</strong>{' '}
-                {selectedCompany.address || selectedCompany.location || 'N/A'}
-              </div>
-              <div>
-                <strong className="text-ink">Website:</strong> {selectedCompany.website || 'N/A'}
-              </div>
-              <div>
-                <strong className="text-ink">Mô tả:</strong>
-                <p className="mt-1 rounded-xl border border-[#e1e5de] bg-[#fafbf9] p-3 text-xs leading-5 text-muted whitespace-pre-line">
-                  {selectedCompany.description || 'Chưa có mô tả.'}
-                </p>
-              </div>
-            </div>
-            <div className="mt-6 flex justify-end">
-              <button
-                onClick={() => {
-                  setShowDetailModal(false)
-                  setSelectedCompany(null)
-                }}
-                className="btn-secondary py-2 text-sm"
-              >
-                Đóng
+                {actionLoading ? 'Đang xóa...' : 'Xóa vĩnh viễn'}
               </button>
             </div>
           </div>
         </div>
       )}
     </div>
-  )
-}
+  );
+};
 
-export default Companies
+export default Companies;

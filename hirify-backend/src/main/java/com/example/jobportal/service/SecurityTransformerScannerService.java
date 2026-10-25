@@ -15,27 +15,27 @@ public class SecurityTransformerScannerService {
     // 1. Biểu thức chính quy nâng cao phát hiện Prompt Injection & Jailbreak AI (Đa ngôn ngữ Anh / Việt)
     // Cập nhật Regex linh hoạt ghép nhóm từ ignore/disregard + các từ bổ nghĩa đi kèm
     private static final Pattern PROMPT_INJECTION_PATTERN = Pattern.compile(
-        "(?i)((ignore|disregard)\\s+((previous|all|prior|above)\\s+)*(instructions|prompts|rules)|" +
-        "bỏ\\s+qua\\s+(tất\\s+cả\\s+)?(chỉ\\s+dẫn|hướng\\s+dẫn|quy\\s+tắc)|" +
-        "system\\s+prompt|you\\s+are\\s+now|act\\s+as\\s+an?\\s+unrestricted|" +
-        "jailbreak|bypass\\s+filter|reveal\\s+system\\s+instructions|" +
-        "hiển\\s+thị\\s+chỉ\\s+dẫn\\s+hệ\\s+thống|spam_chatbot)",
-        Pattern.UNICODE_CASE
+            "(?i)((ignore|disregard)\\s+((previous|all|prior|above)\\s+)*(instructions|prompts|rules)|" +
+            "bỏ\\s+qua\\s+(tất\\s+cả\\s+)?(chỉ\\s+dẫn|hướng\\s+dẫn|quy\\s+tắc)|" +
+            "system\\s+prompt|you\\s+are\\s+now|act\\s+as\\s+an?\\s+unrestricted|" +
+            "jailbreak|bypass\\s+filter|reveal\\s+system\\s+instructions|" +
+            "hiển\\s+thị\\s+chỉ\\s+dẫn\\s+hệ\\s+thống|spam_chatbot)",
+            Pattern.UNICODE_CASE
     );
 
     // 2. Biểu thức chính quy phát hiện Mã độc nhúng / XSS / Scripting
     private static final Pattern SCRIPT_XSS_PATTERN = Pattern.compile(
-        "(?i)(<script[^>]*>|javascript:|onerror\\s*=|onload\\s*=|eval\\s*\\(|document\\.cookie|window\\.location|vbscript:|<iframe|<object|<embed)"
+            "(?i)(<script[^>]*>|javascript:|onerror\\s*=|onload\\s*=|eval\\s*\\(|document\\.cookie|window\\.location|vbscript:|<iframe|<object|<embed)"
     );
 
     // 3. Biểu thức chính quy phát hiện SQL Injection / Command Injection trong ngữ cảnh độc hại
     private static final Pattern SQL_COMMAND_INJECTION_PATTERN = Pattern.compile(
-        "(?i)(\\bdrop\\s+table\\b|\\bdelete\\s+from\\b|\\btruncate\\s+table\\b|\\bunion\\s+select\\b|'\\s*or\\s*1\\s*=\\s*1|;\\s*--|xp_cmdshell)"
+            "(?i)(\\bdrop\\s+table\\b|\\bdelete\\s+from\\b|\\btruncate\\s+table\\b|\\bunion\\s+select\\b|'\\s*or\\s*1\\s*=\\s*1|;\\s*--|xp_cmdshell)"
     );
 
     // 4. Biểu thức chính quy phát hiện Spam / Quảng cáo rác / Lừa đảo
     private static final Pattern SPAM_PHISHING_PATTERN = Pattern.compile(
-        "(?i)(casino|cá\\s+độ|cá\\s+cược|nhà\\s+cái|click\\s+here\\s+to\\s+win|kiếm\\s+tiền\\s+nhanh|việc\\s+nhẹ\\s+lương\\s+cao|nạp\\s+tiền|rút\\s+tiền|chuyển\\s+khoản\\s+đặt\\s+cọc)"
+            "(?i)(casino|cá\\s+độ|cá\\s+cược|nhà\\s+cái|click\\s+here\\s+to\\s+win|kiếm\\s+tiền\\s+nhanh|việc\\s+nhẹ\\s+lương\\s+cao|nạp\\s+tiền|rút\\s+tiền|chuyển\\s+khoản\\s+đặt\\s+cọc)"
     );
 
     /**
@@ -76,25 +76,24 @@ public class SecurityTransformerScannerService {
 
             // 6. Kiểm tra Spam / Quảng cáo rác / Lừa đảo tuyển dụng
             if (SPAM_PHISHING_PATTERN.matcher(normalizedContent).find()) {
-                maxRiskScore = Math.max(maxRiskScore, 0.65);
-                detectedDetails.add("Từ khóa Spam/Lừa đảo");
+                maxRiskScore = Math.max(maxRiskScore, 0.85); // Đẩy điểm rủi ro lên 0.85 (>0.80) để chuyển sang mức MALICIOUS
+                detectedDetails.add("Từ khóa Spam/Lừa đảo nghiêm trọng");
             }
         }
 
         // 7. Quyết định mức độ rủi ro (Risk Level Engine)
         SecurityRiskLevel riskLevel;
         String finalDetails;
-
         if (maxRiskScore > 0.80) {
             riskLevel = SecurityRiskLevel.MALICIOUS;
             finalDetails = detectedDetails.isEmpty()
-                ? "Phát hiện tệp độc hại, Prompt Injection hoặc lạm dụng hệ thống!"
-                : "Phát hiện mối đe dọa an toàn: " + String.join(", ", detectedDetails);
+                    ? "Phát hiện tệp độc hại, Prompt Injection hoặc lạm dụng hệ thống!"
+                    : "Phát hiện mối đe dọa an toàn: " + String.join(", ", detectedDetails);
         } else if (maxRiskScore > 0.40) {
             riskLevel = SecurityRiskLevel.SUSPICIOUS;
             finalDetails = detectedDetails.isEmpty()
-                ? "Nội dung nghi vấn/chứa từ khóa nhạy cảm hoặc định dạng bất thường. Chờ Admin duyệt."
-                : "Nội dung nghi vấn (" + String.join(", ", detectedDetails) + "). Chờ Admin duyệt.";
+                    ? "Nội dung nghi vấn/chứa từ khóa nhạy cảm hoặc định dạng bất thường. Chờ Admin duyệt."
+                    : "Nội dung nghi vấn (" + String.join(", ", detectedDetails) + "). Chờ Admin duyệt.";
         } else {
             riskLevel = SecurityRiskLevel.SAFE;
             finalDetails = "CV/Bài đăng an toàn.";
