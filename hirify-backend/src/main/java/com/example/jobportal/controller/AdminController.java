@@ -1,6 +1,7 @@
 package com.example.jobportal.controller;
 
 import com.example.jobportal.dto.request.SkillRequest;
+import com.example.jobportal.dto.response.AdminChatLogResponse;
 import com.example.jobportal.dto.response.AdminDashboardResponse;
 import com.example.jobportal.dto.response.ApiResponse;
 import com.example.jobportal.dto.response.CompanyPublicResponse;
@@ -21,7 +22,6 @@ import java.util.List;
 @RequestMapping("/api/v1/admin")
 @RequiredArgsConstructor
 public class AdminController {
-
     private final AdminService adminService;
 
     // 1. Quản lý Tin tuyển dụng (Jobs)
@@ -123,5 +123,14 @@ public class AdminController {
     @GetMapping("/dashboard/stats")
     public ResponseEntity<ApiResponse<AdminDashboardResponse>> getDashboardStats() {
         return ResponseEntity.ok(ApiResponse.success(adminService.getDashboardStats()));
+    }
+
+    // 6. Quản lý Lịch sử Chatbot AI (Chat Logs)
+    @GetMapping("/chat-logs")
+    public ResponseEntity<ApiResponse<Page<AdminChatLogResponse>>> getChatLogs(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return ResponseEntity.ok(ApiResponse.success(adminService.getChatLogs(keyword, page, size)));
     }
 }

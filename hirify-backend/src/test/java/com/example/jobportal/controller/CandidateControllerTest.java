@@ -9,6 +9,7 @@ import com.example.jobportal.security.JwtAuthenticationFilter;
 import com.example.jobportal.security.JwtTokenProvider;
 import com.example.jobportal.security.UserPrincipal;
 import com.example.jobportal.service.CandidateService;
+import com.example.jobportal.service.AiJobMatchingService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -45,6 +46,7 @@ class CandidateControllerTest {
     @MockitoBean private JwtTokenProvider tokenProvider;
     @MockitoBean private JwtAuthenticationFilter jwtAuthenticationFilter;
     @MockitoBean private CustomUserDetailsService customUserDetailsService;
+    @MockitoBean private AiJobMatchingService aiJobMatchingService;
 
     @BeforeEach
     void setUpSecurityContext() {
