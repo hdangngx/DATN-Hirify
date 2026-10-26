@@ -9,7 +9,7 @@ import { useAuth } from '../../context/AuthContext'
 import candidateApi from '../../services/candidateApi'
 import applicationApi from '../../services/applicationApi'
 import publicJobService from '../../services/publicJobService'
-import { getCandidateRecommendations } from '../../services/api'
+import { candidateService } from '../../services/candidateService'
 import { buildRecommendations, getProfileCompletion, getSavedJobIds } from '../../utils/candidateData'
 
 export default function CandidateDashboard() {
@@ -23,6 +23,11 @@ export default function CandidateDashboard() {
 
   useEffect(() => {
     loadData()
+    const handleSavedJobsChange = () => {
+      setSavedCount(getSavedJobIds().length)
+    }
+    window.addEventListener('hirify:saved-jobs-changed', handleSavedJobsChange)
+    return () => window.removeEventListener('hirify:saved-jobs-changed', handleSavedJobsChange)
   }, [])
 
   async function loadData() {
@@ -30,19 +35,19 @@ export default function CandidateDashboard() {
       setLoading(true)
       setError('')
 
-      // Tải song song Hồ sơ ứng viên, Đơn ứng tuyển, Tin tuyển dụng và Gợi ý AI từ Backend
+      // Tải song song: Hồ sơ ứng viên, Đơn ứng tuyển, Tin tuyển dụng và Gợi ý AI từ Backend
       const [profileData, appPage, jobPage, aiRecData] = await Promise.all([
         candidateApi.getProfile().catch(() => null),
         applicationApi.getMyApplications(0, 20).catch(() => null),
         publicJobService.getJobs({ page: 0, size: 100 }).catch(() => null),
-        getCandidateRecommendations(0, 5).catch(() => null),
+        candidateService.getRecommendedJobs(0, 5).catch(() => null),
       ])
 
       setProfile(profileData)
-      setApplications(appPage?.content || [])
+      setApplications(appPage?.content || (Array.isArray(appPage) ? appPage : []))
 
-      // Ưu tiên nạp danh sách tin tuyển dụng từ API AI Matching của Backend
-      const rawAiContent = aiRecData?.data?.content || aiRecData?.content
+      // Ưu tiên danh sách việc làm gợi ý từ AI Backend
+      const rawAiContent = aiRecData?.content || aiRecData?.data?.content || (Array.isArray(aiRecData) ? aiRecData : null)
       if (Array.isArray(rawAiContent) && rawAiContent.length > 0) {
         const mappedAiJobs = rawAiContent.map((item) => {
           const job = item.job || {}
@@ -58,7 +63,7 @@ export default function CandidateDashboard() {
         })
         setRecommendations(mappedAiJobs.slice(0, 5))
       } else {
-        // Fallback thuật toán tính điểm nội bộ nếu backend chưa trả về dữ liệu
+        // Fallback thuật toán tính điểm nếu Backend AI chưa trả dữ liệu
         setRecommendations(buildRecommendations(profileData, jobPage?.content || []).slice(0, 5))
       }
 
@@ -131,6 +136,7 @@ export default function CandidateDashboard() {
               Xem tất cả
             </Link>
           </div>
+
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[620px] text-left text-base">
               <thead>
@@ -169,11 +175,13 @@ export default function CandidateDashboard() {
               <h2 className="text-lg font-semibold text-ink">Gợi ý từ dữ liệu hiện tại</h2>
             </div>
           </div>
+
           <p className="mt-4 text-base leading-6 text-muted">
             {missing.length
               ? `Bạn nên bổ sung ${missing.join(', ')} để matching chính xác hơn.`
               : 'Các trường hồ sơ chính đã đầy đủ. Bạn có thể xem danh sách gợi ý để so sánh mức phù hợp.'}
           </p>
+
           <div className="mt-5 rounded-lg bg-white p-4">
             <div className="flex items-center justify-between text-sm">
               <span className="text-muted">Mức hoàn thiện hồ sơ</span>
@@ -183,6 +191,7 @@ export default function CandidateDashboard() {
               <div className="h-full rounded-full bg-jade-600" style={{ width: `${completion}%` }} />
             </div>
           </div>
+
           <Link viewTransition to="/candidate/profile" className="mt-5 inline-flex text-base font-semibold text-jade-700">
             Cập nhật hồ sơ →
           </Link>

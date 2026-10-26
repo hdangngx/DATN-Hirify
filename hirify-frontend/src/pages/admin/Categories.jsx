@@ -53,7 +53,7 @@ export default function AdminCategories() {
     } catch (err) {
       setMessage({
         type: 'error',
-        text: err?.response?.data?.message || 'Không thể xóa kỹ năng.',
+        text: err?.response?.data?.message || 'Không thể xóa kỹ năng đang được liên kết trong hệ thống.',
       })
     }
   }

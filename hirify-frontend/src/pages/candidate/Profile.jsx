@@ -25,6 +25,7 @@ export default function CandidateProfile() {
   // Form State
   const [fullName, setFullName] = useState('')
   const [headline, setHeadline] = useState('')
+  const [desiredPosition, setDesiredPosition] = useState('')
   const [summary, setSummary] = useState('')
   const [experienceYears, setExperienceYears] = useState('')
   const [location, setLocation] = useState('')
@@ -50,6 +51,7 @@ export default function CandidateProfile() {
         setProfile(profileData)
         setFullName(profileData.fullName || '')
         setHeadline(profileData.headline || '')
+        setDesiredPosition(profileData.desiredPosition || '')
         setSummary(profileData.summary || '')
         setExperienceYears(profileData.experienceYears ?? '')
         setLocation(profileData.location || '')
@@ -57,8 +59,7 @@ export default function CandidateProfile() {
         setPortfolioUrl(profileData.portfolioUrl || '')
         setSelectedSkillIds(profileData.skills ? profileData.skills.map((s) => s.id) : [])
       }
-
-      setSkills(skillsData || [])
+      setSkills(Array.isArray(skillsData) ? skillsData : [])
     } catch (err) {
       setMessage({
         type: 'error',
@@ -86,7 +87,6 @@ export default function CandidateProfile() {
 
   const filteredSkills = useMemo(() => {
     const keyword = skillSearch.trim().toLowerCase()
-
     return skills
       .filter((skill) => {
         const matchesCategory =
@@ -105,10 +105,10 @@ export default function CandidateProfile() {
     try {
       setSaving(true)
       setMessage({ type: '', text: '' })
-
       const requestData = {
         fullName,
         headline,
+        desiredPosition: desiredPosition || profile?.desiredPosition,
         summary,
         experienceYears: experienceYears !== '' ? Number(experienceYears) : null,
         location,
@@ -118,7 +118,9 @@ export default function CandidateProfile() {
       }
 
       const updatedProfile = await candidateApi.updateProfile(requestData)
-      setProfile(updatedProfile)
+      if (updatedProfile) {
+        setProfile(updatedProfile)
+      }
       setIsEditing(false)
       setMessage({ type: 'success', text: 'Cập nhật hồ sơ cá nhân thành công!' })
     } catch (err) {
@@ -215,7 +217,6 @@ export default function CandidateProfile() {
                 <Mail size={16} className="text-slate-400 shrink-0" />
                 <span className="truncate">{profile?.email}</span>
               </div>
-
               <div className="flex items-center gap-2.5">
                 <Phone size={16} className="text-slate-400 shrink-0" />
                 {!isEditing ? (
@@ -229,7 +230,6 @@ export default function CandidateProfile() {
                   />
                 )}
               </div>
-
               <div className="flex items-center gap-2.5">
                 <MapPin size={16} className="text-slate-400 shrink-0" />
                 {!isEditing ? (
@@ -243,13 +243,12 @@ export default function CandidateProfile() {
                   />
                 )}
               </div>
-
               <div className="flex items-center gap-2.5">
                 <Globe size={16} className="text-slate-400 shrink-0" />
                 {!isEditing ? (
                   portfolioUrl ? (
                     <a
-                      href={portfolioUrl}
+                      href={portfolioUrl.startsWith('http') ? portfolioUrl : `https://${portfolioUrl}`}
                       target="_blank"
                       rel="noreferrer"
                       className="text-jade-700 hover:underline truncate"
@@ -277,12 +276,13 @@ export default function CandidateProfile() {
           {/* Số năm kinh nghiệm & Giới thiệu */}
           <div className="card p-6 space-y-4">
             <h3 className="text-lg font-bold text-ink">Giới thiệu bản thân</h3>
-
             <div>
               <label className="label">Số năm kinh nghiệm</label>
               {!isEditing ? (
                 <p className="text-base text-slate-700">
-                  {experienceYears != null ? `${experienceYears} năm kinh nghiệm` : 'Chưa cập nhật'}
+                  {experienceYears != null && experienceYears !== ''
+                    ? `${experienceYears} năm kinh nghiệm`
+                    : 'Chưa cập nhật'}
                 </p>
               ) : (
                 <input
@@ -342,7 +342,6 @@ export default function CandidateProfile() {
                     {skill.name}
                   </span>
                 ))}
-
                 {selectedSkills.length === 0 && (
                   <p className="text-sm text-slate-500">Chưa chọn kỹ năng nào.</p>
                 )}
@@ -358,7 +357,6 @@ export default function CandidateProfile() {
                       <span className="text-xs text-slate-500">Nhấp để bỏ chọn</span>
                     )}
                   </div>
-
                   <div className="flex flex-wrap gap-2">
                     {selectedSkills.map((skill) => (
                       <button
@@ -371,7 +369,6 @@ export default function CandidateProfile() {
                         {skill.name}
                       </button>
                     ))}
-
                     {selectedSkills.length === 0 && (
                       <p className="text-sm text-slate-500">Bạn chưa chọn kỹ năng nào.</p>
                     )}
@@ -395,7 +392,6 @@ export default function CandidateProfile() {
                 <div className="flex flex-wrap gap-2">
                   {SKILL_CATEGORIES.map((category) => {
                     const isActive = activeSkillCategory === category.value
-
                     return (
                       <button
                         key={category.value}
@@ -421,11 +417,9 @@ export default function CandidateProfile() {
                       {filteredSkills.length} kỹ năng
                     </span>
                   </div>
-
                   <div className="flex flex-wrap gap-2">
                     {filteredSkills.map((skill) => {
                       const isSelected = selectedSkillIds.includes(skill.id)
-
                       return (
                         <button
                           key={skill.id}
@@ -443,7 +437,6 @@ export default function CandidateProfile() {
                         </button>
                       )
                     })}
-
                     {filteredSkills.length === 0 && (
                       <div className="w-full rounded-xl border border-dashed border-slate-200 p-5 text-center text-sm text-slate-500">
                         Không tìm thấy kỹ năng phù hợp. Hãy thử từ khóa hoặc nhóm ngành khác.

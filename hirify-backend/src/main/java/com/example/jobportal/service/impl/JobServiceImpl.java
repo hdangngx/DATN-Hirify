@@ -88,7 +88,25 @@ public class JobServiceImpl implements JobService {
 
         // 2. PHÂN CẤP XỬ LÝ VI PHẠM TỰ ĐỘNG
         if (scanResult.riskLevel() == SecurityRiskLevel.MALICIOUS) {
-            // Vi phạm nghiêm trọng: Ném ngoại lệ báo lỗi về client mà không save Entity trong transaction bị rollback
+            // Lưu vết tin tuyển dụng với trạng thái REJECTED trước khi báo lỗi về client
+            Job rejectedJob = Job.builder()
+                    .title(request.getTitle())
+                    .description(request.getDescription())
+                    .requirements(request.getRequirements())
+                    .benefits(request.getBenefits())
+                    .level(request.getLevel())
+                    .location(request.getLocation())
+                    .category(request.getCategory())
+                    .jobType(request.getJobType() != null ? request.getJobType() : JobType.FULL_TIME)
+                    .minSalary(request.getMinSalary())
+                    .maxSalary(request.getMaxSalary())
+                    .deadline(request.getDeadline())
+                    .status(JobStatus.REJECTED)
+                    .company(company)
+                    .skills(skills)
+                    .build();
+            jobRepository.save(rejectedJob);
+
             throw new BadRequestException("Tạo bài đăng thất bại: Bài đăng bị hệ thống từ chối tự động do vi phạm tiêu chuẩn an toàn ("
                     + scanResult.details() + ")");
         }
@@ -133,6 +151,10 @@ public class JobServiceImpl implements JobService {
                 securityScannerService.scanContent(fullJobContent, null);
 
         if (scanResult.riskLevel() == SecurityRiskLevel.MALICIOUS) {
+            // Chuyển bài đăng gốc sang REJECTED và lưu lại
+            job.setStatus(JobStatus.REJECTED);
+            jobRepository.save(job);
+
             throw new BadRequestException("Cập nhật bài đăng thất bại: Bài đăng bị tự động từ chối do chứa nội dung độc hại ("
                     + scanResult.details() + ")");
         }
@@ -205,12 +227,14 @@ public class JobServiceImpl implements JobService {
         String location = normalizeText(params.getLocation());
         boolean filterMinSalary = params.getMinSalary() != null;
         boolean filterMaxSalary = params.getMaxSalary() != null;
-
         BigDecimal minSalary = filterMinSalary ? params.getMinSalary() : DEFAULT_MIN_SALARY;
         BigDecimal maxSalary = filterMaxSalary ? params.getMaxSalary() : DEFAULT_MAX_SALARY;
 
         boolean filterJobTypes = params.getJobTypes() != null && !params.getJobTypes().isEmpty();
         Set<JobType> jobTypes = filterJobTypes ? EnumSet.copyOf(params.getJobTypes()) : EnumSet.allOf(JobType.class);
+
+        // Quy ước: Khi bộ lọc bật và có chọn FULL_TIME, bao gồm cả các công việc legacy có jobType = NULL
+        boolean includeNullAsFullTime = filterJobTypes && jobTypes.contains(JobType.FULL_TIME);
 
         int page = params.getPage() == null || params.getPage() < 0 ? 0 : params.getPage();
         int size = params.getSize() == null || params.getSize() <= 0 ? 10 : params.getSize();
@@ -226,6 +250,7 @@ public class JobServiceImpl implements JobService {
                 params.getCategory(),
                 jobTypes,
                 filterJobTypes,
+                includeNullAsFullTime,
                 minSalary,
                 maxSalary,
                 filterMinSalary,
@@ -233,6 +258,7 @@ public class JobServiceImpl implements JobService {
                 JobStatus.PUBLISHED,
                 pageable
         );
+
         return jobs.map(this::mapToJobResponse);
     }
 

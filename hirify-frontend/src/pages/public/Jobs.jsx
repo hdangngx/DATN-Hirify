@@ -41,11 +41,11 @@ const salaryOptions = [
 const legacyCategoryMap = {
   'Công nghệ thông tin': 'INFORMATION_TECHNOLOGY',
   'Kinh doanh': 'BUSINESS',
-  Marketing: 'MARKETING',
+  'Marketing': 'MARKETING',
   'Tài chính': 'FINANCE',
   'Thiết kế': 'DESIGN',
   'Nhân sự': 'HUMAN_RESOURCES',
-  Khác: 'OTHER',
+  'Khác': 'OTHER',
 }
 
 function normalizeCategory(value) {
@@ -101,11 +101,11 @@ export default function Jobs() {
         sortDir: 'desc',
       })
 
-      setJobs(Array.isArray(data?.content) ? data.content : [])
+      setJobs(Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : [])
       setPageInfo({
         number: data?.number ?? 0,
-        totalPages: data?.totalPages ?? 0,
-        totalElements: data?.totalElements ?? 0,
+        totalPages: data?.totalPages ?? 1,
+        totalElements: data?.totalElements ?? (Array.isArray(data) ? data.length : 0),
         first: data?.first ?? true,
         last: data?.last ?? true,
       })
@@ -184,17 +184,15 @@ export default function Jobs() {
       <section className="border-b border-[#dde2d9] bg-[#eef1eb]">
         <div className="container-page py-12 sm:py-16">
           <div className="max-w-4xl">
-            <p className="text-base font-semibold text-jade-700">
-              Cơ hội nghề nghiệp
-            </p>
+            <p className="text-base font-semibold text-jade-700">Cơ hội nghề nghiệp</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-[48px]">
               Tìm việc làm phù hợp với bạn
             </h1>
             <p className="mt-3 max-w-3xl text-lg leading-8 text-muted">
-              Khám phá các cơ hội đang tuyển dụng và tìm vị trí phù hợp với mục
-              tiêu nghề nghiệp của bạn.
+              Khám phá các cơ hội đang tuyển dụng và tìm vị trí phù hợp với mục tiêu nghề nghiệp của bạn.
             </p>
           </div>
+
           <form
             onSubmit={handleSearch}
             className="mt-9 grid gap-3 rounded-2xl border border-[#dce2d8] bg-white p-3.5 shadow-sm md:grid-cols-[minmax(0,1.5fr)_minmax(240px,.7fr)_160px]"
@@ -208,6 +206,7 @@ export default function Jobs() {
                 placeholder="Vị trí, kỹ năng, công ty..."
               />
             </label>
+
             <label className="flex min-h-16 items-center gap-3 rounded-xl bg-[#f8f9f7] px-5">
               <MapPin size={20} className="shrink-0 text-jade-700" />
               <input
@@ -217,6 +216,7 @@ export default function Jobs() {
                 placeholder="Địa điểm"
               />
             </label>
+
             <button type="submit" className="btn-primary min-h-16">
               Tìm kiếm
             </button>
@@ -225,6 +225,7 @@ export default function Jobs() {
       </section>
 
       <div className="container-page grid items-start gap-8 py-10 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)]">
+        {/* Bộ lọc Sidebar */}
         <aside className="card h-fit p-6 lg:sticky lg:top-24">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 font-semibold text-ink">
@@ -267,7 +268,7 @@ export default function Jobs() {
                     type="checkbox"
                     checked={selectedJobTypes.includes(type.value)}
                     onChange={() => handleJobType(type.value)}
-                    className="h-5 w-5"
+                    className="h-5 w-5 rounded border-slate-300 text-jade-700 focus:ring-jade-500"
                   />
                   {type.label}
                 </label>
@@ -299,6 +300,7 @@ export default function Jobs() {
           </div>
         </aside>
 
+        {/* Danh sách bài đăng & Phân trang */}
         <main>
           <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -357,17 +359,19 @@ export default function Jobs() {
                   <JobCard key={job.id} job={job} />
                 ))}
               </div>
+
               {pageInfo.totalPages > 1 && (
                 <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                   <button
                     type="button"
                     disabled={pageInfo.first}
                     onClick={() => changePage(pageInfo.number - 1)}
-                    className="btn-secondary px-4 py-3"
+                    className="btn-secondary px-4 py-3 disabled:opacity-40"
                   >
                     <ChevronLeft size={18} />
                     Trước
                   </button>
+
                   {Array.from(
                     { length: pageInfo.totalPages },
                     (_, index) => index
@@ -385,11 +389,12 @@ export default function Jobs() {
                       {pageNumber + 1}
                     </button>
                   ))}
+
                   <button
                     type="button"
                     disabled={pageInfo.last}
                     onClick={() => changePage(pageInfo.number + 1)}
-                    className="btn-secondary px-4 py-3"
+                    className="btn-secondary px-4 py-3 disabled:opacity-40"
                   >
                     Sau
                     <ChevronRight size={18} />
@@ -408,8 +413,7 @@ export default function Jobs() {
                 Chưa có việc làm phù hợp
               </h3>
               <p className="mx-auto mt-2 max-w-md text-base text-muted">
-                Thử thay đổi từ khóa, địa điểm, ngành nghề, hình thức làm việc
-                hoặc mức lương.
+                Thử thay đổi từ khóa, địa điểm, ngành nghề, hình thức làm việc hoặc mức lương.
               </p>
               <button type="button" onClick={reset} className="btn-secondary mt-6">
                 <X size={16} />

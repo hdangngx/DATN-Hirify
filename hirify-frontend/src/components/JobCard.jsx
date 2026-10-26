@@ -1,20 +1,20 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router';
-import { 
-  Building2, 
-  MapPin, 
-  Briefcase, 
-  DollarSign, 
-  Clock, 
-  Bookmark, 
-  BookmarkCheck, 
-  Sparkles, 
-  ChevronDown, 
-  ChevronUp, 
-  CheckCircle2, 
+import {
+  Building2,
+  MapPin,
+  Briefcase,
+  DollarSign,
+  Clock,
+  Bookmark,
+  BookmarkCheck,
+  Sparkles,
+  ChevronDown,
+  ChevronUp,
+  CheckCircle2,
   ArrowUpRight,
   Award,
-  Zap
+  Zap,
 } from 'lucide-react';
 
 /**
@@ -22,23 +22,54 @@ import {
  * Hiển thị thẻ thông tin công việc dùng chung cho các màn hình:
  * - Màn hình công khai: Danh sách việc làm, Trang chủ, Chi tiết công ty
  * - Màn hình Candidate: Việc làm đã lưu, Gợi ý việc làm AI
- * 
+ *
  * Hỗ trợ cả 2 chuẩn dữ liệu:
  * 1. Backend REST API DTO (minSalary, maxSalary, company.name, skills: [{id, name}], matchScore, matchReasons)
  * 2. MockData Frontend Legacy (salary, company, skills: ["Java", "React"])
  */
-const JobCard = ({ 
-  job, 
-  isSaved: initialIsSaved = false, 
-  onSaveToggle, 
-  onApply, 
+const JobCard = ({
+  job,
+  isSaved: initialIsSaved = false,
+  onSaveToggle,
+  onApply,
   showMatchDetails = true,
-  compact = false 
+  compact = false,
 }) => {
   const [isSaved, setIsSaved] = useState(initialIsSaved);
   const [showMatchReasons, setShowMatchReasons] = useState(false);
 
   if (!job) return null;
+
+  // Chuẩn hóa hiển thị nhãn hình thức làm việc sang tiếng Việt chuẩn
+  const getJobTypeLabel = (type) => {
+    if (type == null || String(type).trim() === '') {
+      return 'Toàn thời gian';
+    }
+
+    const normalized = String(type)
+      .trim()
+      .toUpperCase()
+      .replace(/[\s-]+/g, '_');
+
+    switch (normalized) {
+      case 'FULL_TIME':
+      case 'TOAN_THOI_GIAN':
+        return 'Toàn thời gian';
+      case 'PART_TIME':
+      case 'BAN_THOI_GIAN':
+        return 'Bán thời gian';
+      case 'INTERNSHIP':
+      case 'INTERN':
+      case 'THUC_TAP':
+        return 'Thực tập';
+      case 'REMOTE':
+      case 'LAM_TU_XA':
+      case 'TU_XA':
+        return 'Làm từ xa';
+      default:
+        return String(type).trim();
+    }
+  };
 
   // Chuẩn hóa dữ liệu tương thích cả Backend API & MockData
   const id = job.id;
@@ -46,7 +77,7 @@ const JobCard = ({
   const companyName = job.company?.name || job.companyName || job.company || 'Doanh nghiệp Hirify';
   const companyLogo = job.company?.logoUrl || job.companyLogo || job.logo || null;
   const location = job.location || 'Hà Nội';
-  const jobType = job.jobType || job.type || 'Full-time';
+  const jobType = getJobTypeLabel(job.jobType || job.type);
   const level = job.level || job.experience || 'Junior / Middle';
   const category = job.category || 'Công nghệ thông tin';
 
@@ -63,8 +94,8 @@ const JobCard = ({
   };
 
   // Chuẩn hóa danh sách kỹ năng
-  const skillsList = Array.isArray(job.skills) 
-    ? job.skills.map(s => (typeof s === 'object' ? s.name : s))
+  const skillsList = Array.isArray(job.skills)
+    ? job.skills.map((s) => (typeof s === 'object' ? s.name : s))
     : [];
 
   // Thông tin AI Matching
@@ -88,15 +119,24 @@ const JobCard = ({
 
   // Xác định màu sắc điểm phù hợp AI
   const getMatchScoreBadgeColor = (score) => {
-    if (score >= 85) return 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-700';
-    if (score >= 70) return 'bg-teal-100 text-teal-800 border-teal-300 dark:bg-teal-900/40 dark:text-teal-300 dark:border-teal-700';
-    if (score >= 50) return 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700';
+    if (score >= 85) {
+      return 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-700';
+    }
+    if (score >= 70) {
+      return 'bg-teal-100 text-teal-800 border-teal-300 dark:bg-teal-900/40 dark:text-teal-300 dark:border-teal-700';
+    }
+    if (score >= 50) {
+      return 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700';
+    }
     return 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300';
   };
 
   return (
-    <div className={`group relative bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 dark:hover:border-emerald-500/50 hover:shadow-xl hover:shadow-emerald-950/5 transition-all duration-300 overflow-hidden ${compact ? 'p-4' : 'p-6'}`}>
-      
+    <div
+      className={`group relative bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 dark:hover:border-emerald-500/50 hover:shadow-xl hover:shadow-emerald-950/5 transition-all duration-300 overflow-hidden ${
+        compact ? 'p-4' : 'p-6'
+      }`}
+    >
       {/* Header thoi gian / Badge AI Phù hợp */}
       <div className="flex items-start justify-between gap-4 mb-4">
         <div className="flex items-center gap-3">
@@ -121,14 +161,18 @@ const JobCard = ({
         {/* Action Button: Save Job */}
         <button
           onClick={handleSaveClick}
-          title={isSaved ? "Bỏ lưu việc làm" : "Lưu việc làm"}
+          title={isSaved ? 'Bỏ lưu việc làm' : 'Lưu việc làm'}
           className={`p-2.5 rounded-xl border transition-all shrink-0 ${
             isSaved
               ? 'bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400 dark:border-emerald-800'
               : 'bg-slate-50 text-slate-400 border-slate-200 hover:text-emerald-600 hover:border-emerald-300 dark:bg-slate-800 dark:text-slate-500 dark:border-slate-700 dark:hover:text-emerald-400'
           }`}
         >
-          {isSaved ? <BookmarkCheck className="w-5 h-5 fill-emerald-600 dark:fill-emerald-400" /> : <Bookmark className="w-5 h-5" />}
+          {isSaved ? (
+            <BookmarkCheck className="w-5 h-5 fill-emerald-600 dark:fill-emerald-400" />
+          ) : (
+            <Bookmark className="w-5 h-5" />
+          )}
         </button>
       </div>
 
@@ -176,26 +220,33 @@ const JobCard = ({
         <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${getMatchScoreBadgeColor(matchScore)}`}>
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${getMatchScoreBadgeColor(
+                  matchScore
+                )}`}
+              >
                 <Sparkles className="w-3.5 h-3.5 animate-pulse" />
                 <span>Khớp AI: {matchScore}%</span>
               </span>
-              
               {/* Điểm chi tiết nhỏ */}
               {skillMatchScore !== undefined && (
                 <span className="hidden md:inline-flex text-[11px] text-slate-500 dark:text-slate-400">
-                  (Kỹ năng: {Math.round(skillMatchScore)}% | Vị trí: {Math.round(titleCategoryMatchScore || 0)}%)
+                  (Kỹ năng: {Math.round(skillMatchScore)}% | Vị trí:{' '}
+                  {Math.round(titleCategoryMatchScore || 0)}%)
                 </span>
               )}
             </div>
-
             {matchReasons.length > 0 && (
               <button
                 onClick={() => setShowMatchReasons(!showMatchReasons)}
                 className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
               >
                 <span>{showMatchReasons ? 'Ẩn lý do' : 'Xem lý do AI'}</span>
-                {showMatchReasons ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                {showMatchReasons ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
               </button>
             )}
           </div>
@@ -226,7 +277,6 @@ const JobCard = ({
           <Clock className="w-3.5 h-3.5" />
           <span>{job.createdAt ? new Date(job.createdAt).toLocaleDateString('vi-VN') : 'Đang tuyển'}</span>
         </span>
-
         <div className="flex items-center gap-2">
           {onApply && (
             <button
@@ -236,7 +286,6 @@ const JobCard = ({
               Ứng tuyển nhanh
             </button>
           )}
-
           <Link
             to={`/jobs/${id}`}
             className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition-all flex items-center gap-1"

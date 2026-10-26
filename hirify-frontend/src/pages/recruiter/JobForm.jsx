@@ -1,66 +1,25 @@
-import {
-  ArrowLeft,
-  Building2,
-  Send,
-} from 'lucide-react'
+import { ArrowLeft, Building2, Send } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import {
-  Link,
-  useNavigate,
-  useParams,
-} from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import PageHeader from '../../components/PageHeader'
 import { useCompany } from '../../context/CompanyContext'
 import jobService from '../../services/jobService'
 
 const categoryOptions = [
-  {
-    value: 'INFORMATION_TECHNOLOGY',
-    label: 'Công nghệ thông tin',
-  },
-  {
-    value: 'BUSINESS',
-    label: 'Kinh doanh',
-  },
-  {
-    value: 'MARKETING',
-    label: 'Marketing',
-  },
-  {
-    value: 'FINANCE',
-    label: 'Tài chính',
-  },
-  {
-    value: 'DESIGN',
-    label: 'Thiết kế',
-  },
-  {
-    value: 'HUMAN_RESOURCES',
-    label: 'Nhân sự',
-  },
-  {
-    value: 'OTHER',
-    label: 'Khác',
-  },
+  { value: 'INFORMATION_TECHNOLOGY', label: 'Công nghệ thông tin' },
+  { value: 'BUSINESS', label: 'Kinh doanh' },
+  { value: 'MARKETING', label: 'Marketing' },
+  { value: 'FINANCE', label: 'Tài chính' },
+  { value: 'DESIGN', label: 'Thiết kế' },
+  { value: 'HUMAN_RESOURCES', label: 'Nhân sự' },
+  { value: 'OTHER', label: 'Khác' },
 ]
 
 const jobTypeOptions = [
-  {
-    value: 'FULL_TIME',
-    label: 'Toàn thời gian',
-  },
-  {
-    value: 'PART_TIME',
-    label: 'Bán thời gian',
-  },
-  {
-    value: 'INTERNSHIP',
-    label: 'Thực tập',
-  },
-  {
-    value: 'REMOTE',
-    label: 'Làm từ xa',
-  },
+  { value: 'FULL_TIME', label: 'Toàn thời gian' },
+  { value: 'PART_TIME', label: 'Bán thời gian' },
+  { value: 'INTERNSHIP', label: 'Thực tập' },
+  { value: 'REMOTE', label: 'Làm từ xa' },
 ]
 
 const emptyForm = {
@@ -73,13 +32,12 @@ const emptyForm = {
   deadline: '',
   description: '',
   requirements: '',
+  benefits: '',
+  level: '',
 }
 
 function getErrorMessage(error) {
-  return (
-    error?.response?.data?.message ||
-    'Đã xảy ra lỗi. Vui lòng thử lại.'
-  )
+  return error?.response?.data?.message || error?.message || 'Đã xảy ra lỗi. Vui lòng thử lại.'
 }
 
 export default function RecruiterJobForm() {
@@ -88,20 +46,11 @@ export default function RecruiterJobForm() {
   const navigate = useNavigate()
   const editing = Boolean(id)
 
-  const [company, setCompany] =
-    useState(null)
-
-  const [form, setForm] =
-    useState(emptyForm)
-
-  const [loading, setLoading] =
-    useState(true)
-
-  const [saving, setSaving] =
-    useState(false)
-
-  const [error, setError] =
-    useState('')
+  const [company, setCompany] = useState(null)
+  const [form, setForm] = useState(emptyForm)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
 
   useEffect(() => {
     loadData()
@@ -111,60 +60,40 @@ export default function RecruiterJobForm() {
     try {
       setLoading(true)
       setError('')
-
       setCompany(selectedCompany)
-
       if (!selectedCompany) return
 
       if (editing) {
-        const job =
-          await jobService.getJobById(
-            Number(id),
-          )
-
-        if (
-          job.company?.id !==
-          selectedCompany.companyId
-        ) {
-          setError(
-            'Tin tuyển dụng này không thuộc công ty đang được chọn.',
-          )
+        const job = await jobService.getJobById(Number(id))
+        const jobCompanyId = job?.company?.id || job?.companyId
+        if (jobCompanyId && jobCompanyId !== selectedCompany.companyId) {
+          setError('Tin tuyển dụng này không thuộc công ty đang được chọn.')
           return
         }
 
         setForm({
           title: job.title || '',
-          location:
-            job.location || '',
-          category:
-            job.category || '',
-          jobType:
-            job.jobType || '',
-          minSalary:
-            job.minSalary ?? '',
-          maxSalary:
-            job.maxSalary ?? '',
-          deadline:
-            job.deadline || '',
-          description:
-            job.description || '',
-          requirements:
-            job.requirements || '',
+          location: job.location || '',
+          category: job.category || '',
+          jobType: job.jobType || '',
+          minSalary: job.minSalary ?? '',
+          maxSalary: job.maxSalary ?? '',
+          deadline: job.deadline || '',
+          description: job.description || '',
+          requirements: job.requirements || '',
+          benefits: job.benefits || '',
+          level: job.level || '',
         })
       }
     } catch (err) {
-      setError(
-        getErrorMessage(err),
-      )
+      setError(getErrorMessage(err))
     } finally {
       setLoading(false)
     }
   }
 
   function handleChange(event) {
-    const { name, value } =
-      event.target
-
+    const { name, value } = event.target
     setForm((current) => ({
       ...current,
       [name]: value,
@@ -173,87 +102,42 @@ export default function RecruiterJobForm() {
 
   async function handleSubmit(event) {
     event.preventDefault()
-
     if (!company) return
 
     try {
       setSaving(true)
       setError('')
-
       const payload = {
-        title:
-          form.title.trim(),
-
-        description:
-          form.description.trim(),
-
-        requirements:
-          form.requirements.trim() ||
-          null,
-
-        location:
-          form.location.trim(),
-
-        category:
-          form.category,
-
-        jobType:
-          form.jobType,
-
-        minSalary:
-          form.minSalary === ''
-            ? null
-            : Number(
-                form.minSalary,
-              ),
-
-        maxSalary:
-          form.maxSalary === ''
-            ? null
-            : Number(
-                form.maxSalary,
-              ),
-
-        deadline:
-          form.deadline || null,
-
-        skillIds: editing ? null : [],
+        title: form.title.trim(),
+        description: form.description.trim(),
+        requirements: form.requirements.trim() || null,
+        benefits: form.benefits.trim() || null,
+        level: form.level.trim() || null,
+        location: form.location.trim(),
+        category: form.category,
+        jobType: form.jobType,
+        minSalary: form.minSalary === '' ? null : Number(form.minSalary),
+        maxSalary: form.maxSalary === '' ? null : Number(form.maxSalary),
+        deadline: form.deadline || null,
+        skillIds: [],
       }
 
       if (editing) {
-        await jobService.updateJob(
-          company.companyId,
-          Number(id),
-          payload,
-        )
+        await jobService.updateJob(company.companyId, Number(id), payload)
       } else {
-        await jobService.createJob(
-          company.companyId,
-          payload,
-        )
+        await jobService.createJob(company.companyId, payload)
       }
 
-      navigate(
-        '/recruiter/jobs',
-        {
-          viewTransition: true,
-        },
-      )
+      navigate('/recruiter/jobs', { viewTransition: true })
     } catch (err) {
-      setError(
-        getErrorMessage(err),
-      )
+      setError(getErrorMessage(err))
     } finally {
       setSaving(false)
     }
   }
 
   if (loading) {
-    return (
-      <div className="card p-8 text-muted">
-        Đang tải dữ liệu...
-      </div>
-    )
+    return <div className="card p-8 text-muted">Đang tải dữ liệu...</div>
   }
 
   if (!company) {
@@ -264,30 +148,13 @@ export default function RecruiterJobForm() {
           to="/recruiter/jobs"
           className="mb-5 inline-flex items-center gap-2 font-semibold text-slate-500 hover:text-jade-800"
         >
-          <ArrowLeft size={17} />
-          Quay lại
+          <ArrowLeft size={17} /> Quay lại
         </Link>
-
         <div className="card p-10 text-center">
-          <Building2
-            size={32}
-            className="mx-auto text-jade-700"
-          />
-
-          <h2 className="mt-4 text-2xl font-semibold">
-            Chưa chọn công ty
-          </h2>
-
-          <p className="mt-2 text-muted">
-            Chọn công ty trước khi đăng tin
-            tuyển dụng.
-          </p>
-
-          <Link
-            viewTransition
-            to="/recruiter/company"
-            className="btn-primary mt-6"
-          >
+          <Building2 size={32} className="mx-auto text-jade-700" />
+          <h2 className="mt-4 text-2xl font-semibold">Chưa chọn công ty</h2>
+          <p className="mt-2 text-muted">Chọn công ty trước khi đăng tin tuyển dụng.</p>
+          <Link viewTransition to="/recruiter/company" className="btn-primary mt-6">
             Chọn công ty
           </Link>
         </div>
@@ -302,17 +169,12 @@ export default function RecruiterJobForm() {
         to="/recruiter/jobs"
         className="mb-5 inline-flex items-center gap-2 font-semibold text-slate-500 hover:text-jade-800"
       >
-        <ArrowLeft size={17} />
-        Quay lại danh sách
+        <ArrowLeft size={17} /> Quay lại danh sách
       </Link>
 
       <PageHeader
         eyebrow="Tin tuyển dụng"
-        title={
-          editing
-            ? 'Chỉnh sửa tin tuyển dụng'
-            : 'Đăng tin tuyển dụng mới'
-        }
+        title={editing ? 'Chỉnh sửa tin tuyển dụng' : 'Đăng tin tuyển dụng mới'}
         description={`Tin tuyển dụng này thuộc ${company.name}.`}
       />
 
@@ -324,33 +186,19 @@ export default function RecruiterJobForm() {
 
       <div className="mb-6 flex items-center gap-3 rounded-xl border border-jade-200 bg-jade-50 px-5 py-4">
         <div className="grid h-10 w-10 place-items-center rounded-lg bg-white font-semibold text-jade-800">
-          {company.name
-            ?.charAt(0)
-            .toUpperCase()}
+          {company.name?.charAt(0).toUpperCase()}
         </div>
-
         <div>
-          <p className="font-semibold">
-            {company.name}
-          </p>
-
+          <p className="font-semibold">{company.name}</p>
           <p className="text-sm text-muted">
-            {company.role === 'MAIN_HR'
-              ? 'Main HR'
-              : 'HR'}
+            {company.role === 'MAIN_HR' ? 'Main HR' : 'HR'}
           </p>
         </div>
       </div>
 
-      <form
-        className="space-y-6"
-        onSubmit={handleSubmit}
-      >
+      <form className="space-y-6" onSubmit={handleSubmit}>
         <section className="card p-6">
-          <h2 className="text-xl font-semibold">
-            Thông tin cơ bản
-          </h2>
-
+          <h2 className="text-xl font-semibold">Thông tin cơ bản</h2>
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Field
@@ -362,7 +210,6 @@ export default function RecruiterJobForm() {
                 required
               />
             </div>
-
             <Field
               label="Địa điểm"
               name="location"
@@ -371,7 +218,6 @@ export default function RecruiterJobForm() {
               placeholder="Ví dụ: Hà Nội"
               required
             />
-
             <Field
               label="Hạn nộp"
               type="date"
@@ -379,33 +225,26 @@ export default function RecruiterJobForm() {
               value={form.deadline}
               onChange={handleChange}
             />
-
             <SelectField
               label="Ngành nghề"
               name="category"
               value={form.category}
               onChange={handleChange}
-              options={
-                categoryOptions
-              }
+              options={categoryOptions}
               placeholder="Chọn ngành nghề"
               required
             />
-
             <SelectField
               label="Hình thức làm việc"
               name="jobType"
               value={form.jobType}
               onChange={handleChange}
-              options={
-                jobTypeOptions
-              }
+              options={jobTypeOptions}
               placeholder="Chọn hình thức"
               required
             />
-
             <Field
-              label="Lương tối thiểu"
+              label="Lương tối thiểu (VNĐ)"
               type="number"
               name="minSalary"
               value={form.minSalary}
@@ -413,9 +252,8 @@ export default function RecruiterJobForm() {
               placeholder="15000000"
               min="0"
             />
-
             <Field
-              label="Lương tối đa"
+              label="Lương tối đa (VNĐ)"
               type="number"
               name="maxSalary"
               value={form.maxSalary}
@@ -427,10 +265,7 @@ export default function RecruiterJobForm() {
         </section>
 
         <section className="card p-6">
-          <h2 className="text-xl font-semibold">
-            Nội dung tuyển dụng
-          </h2>
-
+          <h2 className="text-xl font-semibold">Nội dung tuyển dụng</h2>
           <div className="mt-5 grid gap-5">
             <Area
               label="Mô tả công việc"
@@ -440,7 +275,6 @@ export default function RecruiterJobForm() {
               placeholder="Mô tả nhiệm vụ và công việc chính..."
               required
             />
-
             <Area
               label="Yêu cầu ứng viên"
               name="requirements"
@@ -452,26 +286,12 @@ export default function RecruiterJobForm() {
         </section>
 
         <div className="flex justify-end gap-3">
-          <Link
-            viewTransition
-            to="/recruiter/jobs"
-            className="btn-secondary"
-          >
+          <Link viewTransition to="/recruiter/jobs" className="btn-secondary">
             Hủy
           </Link>
-
-          <button
-            type="submit"
-            className="btn-primary"
-            disabled={saving}
-          >
+          <button type="submit" className="btn-primary" disabled={saving}>
             <Send size={17} />
-
-            {saving
-              ? 'Đang lưu...'
-              : editing
-                ? 'Lưu thay đổi'
-                : 'Đăng tin'}
+            {saving ? 'Đang lưu...' : editing ? 'Lưu thay đổi' : 'Đăng tin'}
           </button>
         </div>
       </form>
@@ -479,22 +299,10 @@ export default function RecruiterJobForm() {
   )
 }
 
-function Field({
-  label,
-  name,
-  value,
-  onChange,
-  placeholder,
-  type = 'text',
-  required = false,
-  min,
-}) {
+function Field({ label, name, value, onChange, placeholder, type = 'text', required = false, min }) {
   return (
     <div>
-      <label className="label">
-        {label}
-      </label>
-
+      <label className="label">{label}</label>
       <input
         className="input"
         type={type}
@@ -509,37 +317,14 @@ function Field({
   )
 }
 
-function SelectField({
-  label,
-  name,
-  value,
-  onChange,
-  options,
-  placeholder,
-  required = false,
-}) {
+function SelectField({ label, name, value, onChange, options, placeholder, required = false }) {
   return (
     <div>
-      <label className="label">
-        {label}
-      </label>
-
-      <select
-        className="input"
-        name={name}
-        value={value}
-        onChange={onChange}
-        required={required}
-      >
-        <option value="">
-          {placeholder}
-        </option>
-
+      <label className="label">{label}</label>
+      <select className="input" name={name} value={value} onChange={onChange} required={required}>
+        <option value="">{placeholder}</option>
         {options.map((option) => (
-          <option
-            key={option.value}
-            value={option.value}
-          >
+          <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
@@ -548,20 +333,10 @@ function SelectField({
   )
 }
 
-function Area({
-  label,
-  name,
-  value,
-  onChange,
-  placeholder,
-  required = false,
-}) {
+function Area({ label, name, value, onChange, placeholder, required = false }) {
   return (
     <div>
-      <label className="label">
-        {label}
-      </label>
-
+      <label className="label">{label}</label>
       <textarea
         className="input min-h-40 resize-y"
         name={name}

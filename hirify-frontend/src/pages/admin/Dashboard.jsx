@@ -17,11 +17,13 @@ export default function AdminDashboard() {
   async function loadDashboardData() {
     try {
       setLoading(true)
+      // Tải song song: Thống kê số lượng, 5 người dùng mới nhất và 5 bài đăng mới nhất từ Backend CSDL
       const [statsData, usersData, jobsData] = await Promise.all([
         adminApi.getDashboardStats().catch(() => null),
         adminApi.getUsers({ page: 0, size: 5 }).catch(() => null),
         adminApi.getJobs({ page: 0, size: 5 }).catch(() => null),
       ])
+
       setStats(statsData)
 
       // Bóc tách dữ liệu người dùng an toàn đa tầng
@@ -51,6 +53,7 @@ export default function AdminDashboard() {
         title="Tổng quan hệ thống"
         description="Theo dõi người dùng, doanh nghiệp, tin tuyển dụng và hoạt động trên nền tảng từ CSDL."
       />
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           icon={UsersRound}
@@ -82,6 +85,7 @@ export default function AdminDashboard() {
         <section className="card p-5 sm:p-6">
           <h2 className="text-lg font-semibold text-ink">Người dùng mới (từ CSDL)</h2>
           <p className="mt-1 text-sm text-muted">Tài khoản vừa đăng ký trên hệ thống.</p>
+
           <div className="mt-4 divide-y divide-[#edf0eb]">
             {users.length === 0 ? (
               <p className="py-4 text-sm text-muted">Chưa có dữ liệu người dùng.</p>
@@ -107,6 +111,7 @@ export default function AdminDashboard() {
         <section className="card p-5 sm:p-6">
           <h2 className="text-lg font-semibold text-ink">Tin tuyển dụng mới nhất</h2>
           <p className="mt-1 text-sm text-muted">Bài đăng thực tế từ Nhà tuyển dụng.</p>
+
           <div className="mt-4 divide-y divide-[#edf0eb]">
             {jobs.length === 0 ? (
               <p className="py-4 text-sm text-muted">Chưa có bài đăng tuyển dụng nào.</p>
