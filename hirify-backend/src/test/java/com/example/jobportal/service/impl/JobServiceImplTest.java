@@ -32,6 +32,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -154,7 +155,6 @@ class JobServiceImplTest {
         when(userRepository.findByEmail("recruiter@hirify.vn")).thenReturn(Optional.of(recruiterUser));
         when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 100L)).thenReturn(Optional.of(membership));
         when(skillRepository.findAllById(Set.of(5L))).thenReturn(List.of(skillJava));
-
         when(securityScannerService.scanContent(anyString(), eq(null)))
                 .thenReturn(new SecurityTransformerScannerService.SecurityResult(
                         SecurityRiskLevel.MALICIOUS, 0.95, "Phát hiện từ khóa lừa đảo tuyển dụng!"
@@ -237,6 +237,7 @@ class JobServiceImplTest {
     @DisplayName("Mở lại / Xuất bản tin tuyển dụng (publishJob) thành công")
     void publishJob_Success() {
         sampleJob.setStatus(JobStatus.CLOSED);
+
         when(userRepository.findByEmail("recruiter@hirify.vn")).thenReturn(Optional.of(recruiterUser));
         when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 100L)).thenReturn(Optional.of(membership));
         when(jobRepository.findById(50L)).thenReturn(Optional.of(sampleJob));
@@ -283,8 +284,9 @@ class JobServiceImplTest {
         params.setPage(0);
         params.setSize(10);
 
+        // Khớp chính xác 12 tham số của phương thức filterJobs trong JobRepository
         when(jobRepository.filterJobs(
-                anyString(), anyString(), any(), any(), anyBoolean(),
+                anyString(), anyString(), any(), any(), anyBoolean(), anyBoolean(),
                 any(), any(), anyBoolean(), anyBoolean(), eq(JobStatus.PUBLISHED), any(Pageable.class)
         )).thenReturn(new PageImpl<>(List.of(sampleJob)));
 

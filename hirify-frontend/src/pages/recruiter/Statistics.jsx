@@ -12,7 +12,6 @@ export default function RecruiterStatistics() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [applications, setApplications] = useState([])
-
   const [stats, setStats] = useState({
     publishedJobs: 0,
     totalApplications: 0,
@@ -40,27 +39,24 @@ export default function RecruiterStatistics() {
       }
       setCompany(selectedCompany)
       const targetCompanyId = selectedCompany.companyId
-
       if (!targetCompanyId) {
         setError('Bạn chưa chọn công ty.')
         setLoading(false)
         return
       }
 
-      // Tải tin tuyển dụng và hồ sơ ứng tuyển
+      // Tải tin tuyển dụng và hồ sơ ứng tuyển từ server
       const [jobsData, appsData] = await Promise.all([
-        recruiterApi.getCompanyJobs(targetCompanyId).catch(() => null),
-        applicationApi.getCompanyApplications(targetCompanyId).catch(() => null),
+        recruiterApi.getCompanyJobs(targetCompanyId, 0, 100).catch(() => null),
+        applicationApi.getCompanyApplications(targetCompanyId, 0, 200).catch(() => null),
       ])
 
       const jobList = jobsData?.content || (Array.isArray(jobsData) ? jobsData : [])
       const appList = appsData?.content || (Array.isArray(appsData) ? appsData : [])
-
       setApplications(appList)
 
       const publishedCount = jobList.filter(j => j.status === 'PUBLISHED' || !j.status).length
       const totalApps = appList.length
-
       const pendingCount = appList.filter(a => a.status === 'PENDING').length
       const reviewingCount = appList.filter(a => a.status === 'REVIEWING').length
       const interviewCount = appList.filter(a => a.status === 'INTERVIEW').length
@@ -97,7 +93,7 @@ export default function RecruiterStatistics() {
     for (let i = 11; i >= 0; i--) {
       const d = new Date(now)
       d.setDate(d.getDate() - i * 7)
-      
+
       // Tìm Ngày thứ Hai của tuần đó
       const dayOfWeek = d.getDay()
       const diffToMonday = d.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1)
@@ -119,7 +115,6 @@ export default function RecruiterStatistics() {
       weeks.push({ label, count, startDate: monday, endDate: sunday })
     }
 
-    // Tìm giá trị lớn nhất để tính chiều cao tương đối của cột (tối thiểu là 1 để tránh chia cho 0)
     const maxCount = Math.max(...weeks.map((w) => w.count), 1)
 
     return weeks.map((w) => ({
@@ -191,7 +186,6 @@ export default function RecruiterStatistics() {
                   <div className="absolute -top-8 hidden rounded bg-slate-800 px-2 py-1 text-[10px] text-white group-hover:block whitespace-nowrap z-10 shadow-md">
                     {week.count} hồ sơ ({week.label})
                   </div>
-
                   {/* Cột biểu đồ động */}
                   <div className="w-full max-w-[28px] bg-slate-100 rounded-t flex items-end justify-center h-full">
                     <div
@@ -201,7 +195,6 @@ export default function RecruiterStatistics() {
                       }`}
                     />
                   </div>
-
                   {/* Nhãn ngày tuần bên dưới */}
                   <span className="mt-2 text-[11px] font-medium text-slate-500">
                     {week.label}
@@ -218,7 +211,6 @@ export default function RecruiterStatistics() {
             <h3 className="text-base font-bold text-ink">Trạng thái hồ sơ</h3>
             <p className="text-xs text-slate-500">Phân bổ hồ sơ hiện tại</p>
           </div>
-
           <div className="space-y-4 text-sm">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <span className="text-slate-600">Chờ xử lý</span>
@@ -241,7 +233,6 @@ export default function RecruiterStatistics() {
               <span className="font-bold text-slate-900">{stats.rejected}</span>
             </div>
           </div>
-
           <div className="pt-2 text-center text-xs text-slate-400">
             {stats.totalApplications === 0 ? 'Chưa có hồ sơ để thống kê.' : 'Dữ liệu được cập nhật tự động.'}
           </div>

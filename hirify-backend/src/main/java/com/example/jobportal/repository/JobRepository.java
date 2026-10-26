@@ -63,6 +63,10 @@ public interface JobRepository extends JpaRepository<Job, Long> {
             AND (
                 :filterJobTypes = false
                 OR j.jobType IN (:jobTypes)
+                OR (
+                    j.jobType IS NULL
+                    AND :includeNullAsFullTime = true
+                )
             )
             AND (
                 :filterMinSalary = false
@@ -90,6 +94,7 @@ public interface JobRepository extends JpaRepository<Job, Long> {
             @Param("category") JobCategory category,
             @Param("jobTypes") Set<JobType> jobTypes,
             @Param("filterJobTypes") boolean filterJobTypes,
+            @Param("includeNullAsFullTime") boolean includeNullAsFullTime,
             @Param("minSalary") BigDecimal minSalary,
             @Param("maxSalary") BigDecimal maxSalary,
             @Param("filterMinSalary") boolean filterMinSalary,

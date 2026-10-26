@@ -34,6 +34,7 @@ export default function AdminUsers() {
     }
   }
 
+  // Khóa / Mở khóa tài khoản người dùng
   const handleToggleStatus = async (userId) => {
     try {
       setMessage({ type: '', text: '' })

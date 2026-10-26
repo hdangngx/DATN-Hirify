@@ -29,12 +29,12 @@ export default function SavedJobs() {
       setLoading(true)
       setError('')
       const results = await Promise.allSettled(
-        ids.map((id) => publicJobService.getJobById(id)),
+        ids.map((id) => publicJobService.getJobById(id))
       )
       setJobs(
         results
-          .filter((result) => result.status === 'fulfilled')
-          .map((result) => result.value),
+          .filter((result) => result.status === 'fulfilled' && result.value)
+          .map((result) => result.value)
       )
     } catch {
       setError('Không thể tải danh sách việc làm đã lưu.')
@@ -50,12 +50,16 @@ export default function SavedJobs() {
         title="Việc làm đã lưu"
         description="Danh sách ID được lưu trên trình duyệt; thông tin việc làm luôn được tải lại từ backend."
       />
+
       {error && <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">{error}</div>}
+
       {loading ? (
         <div className="card p-8 text-muted">Đang tải việc làm đã lưu...</div>
       ) : jobs.length > 0 ? (
         <div className="grid gap-5 xl:grid-cols-2">
-          {jobs.map((job) => <JobCard key={job.id} job={job} />)}
+          {jobs.map((job) => (
+            <JobCard key={job.id} job={job} isSaved={true} />
+          ))}
         </div>
       ) : (
         <div className="card p-12 text-center">

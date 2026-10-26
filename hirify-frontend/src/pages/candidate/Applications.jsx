@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import PageHeader from '../../components/PageHeader'
 import StatusBadge from '../../components/StatusBadge'
 import applicationApi from '../../services/applicationApi'
+import { openResumePdf } from '../../services/resumeFileService'
 
 export default function CandidateApplications() {
   const [applications, setApplications] = useState([])
@@ -21,7 +22,7 @@ export default function CandidateApplications() {
       setLoading(true)
       setError('')
       const data = await applicationApi.getMyApplications(0, 100)
-      setApplications(Array.isArray(data?.content) ? data.content : [])
+      setApplications(Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : [])
     } catch (err) {
       setApplications([])
       setError(err?.response?.data?.message || 'Không thể tải hồ sơ đã ứng tuyển.')
@@ -42,6 +43,15 @@ export default function CandidateApplications() {
     })
   }, [applications, keyword, status])
 
+  const handleOpenResume = async (resumeUrl) => {
+    if (!resumeUrl) return
+    try {
+      await openResumePdf(resumeUrl)
+    } catch (err) {
+      alert(err?.message || 'Không thể mở CV.')
+    }
+  }
+
   return (
     <div>
       <PageHeader
@@ -54,7 +64,12 @@ export default function CandidateApplications() {
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">
             <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input className="input pl-10" value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Tìm theo vị trí hoặc công ty..." />
+            <input
+              className="input pl-10"
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="Tìm theo vị trí hoặc công ty..."
+            />
           </div>
           <select className="input sm:w-52" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">Tất cả trạng thái</option>
@@ -86,9 +101,13 @@ export default function CandidateApplications() {
                     {app.companyName} • Nộp ngày {formatDate(app.appliedAt)}
                   </p>
                   {app.resumeUrl && (
-                    <a href={app.resumeUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-semibold text-jade-700">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenResume(app.resumeUrl)}
+                      className="mt-2 inline-block text-sm font-semibold text-jade-700 hover:underline"
+                    >
                       Xem CV đã nộp
-                    </a>
+                    </button>
                   )}
                 </div>
                 <StatusBadge status={app.status} />

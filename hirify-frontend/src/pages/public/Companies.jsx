@@ -13,9 +13,7 @@ function getErrorMessage(error) {
   if (error?.response?.status === 404) {
     return 'API danh sách công ty chưa được kết nối.'
   }
-  return (
-    error?.response?.data?.message || 'Không thể tải danh sách công ty.'
-  )
+  return error?.response?.data?.message || 'Không thể tải danh sách công ty.'
 }
 
 export default function Companies() {
@@ -34,7 +32,7 @@ export default function Companies() {
       setLoading(true)
       setError('')
       const data = await publicService.getCompanies(searchKeyword)
-      setCompanies(Array.isArray(data) ? data : [])
+      setCompanies(Array.isArray(data) ? data : Array.isArray(data?.content) ? data.content : [])
     } catch (err) {
       setCompanies([])
       setError(getErrorMessage(err))
@@ -63,14 +61,11 @@ export default function Companies() {
               Khám phá nơi bạn muốn làm việc
             </h1>
             <p className="mt-4 max-w-3xl text-lg leading-8 text-muted">
-              Tìm hiểu doanh nghiệp, quy mô, địa điểm và các cơ hội tuyển dụng
-              đang có trên Hirify.
+              Tìm hiểu doanh nghiệp, quy mô, địa điểm và các cơ hội tuyển dụng đang có trên Hirify.
             </p>
           </div>
-          <form
-            onSubmit={handleSearch}
-            className="mt-8 flex max-w-4xl flex-col gap-3 sm:flex-row"
-          >
+
+          <form onSubmit={handleSearch} className="mt-8 flex max-w-4xl flex-col gap-3 sm:flex-row">
             <label className="flex min-h-16 flex-1 items-center gap-3 rounded-xl border border-[#dce2d8] bg-white px-5 shadow-sm">
               <Search size={21} className="shrink-0 text-jade-700" />
               <input
@@ -90,9 +85,7 @@ export default function Companies() {
       <main className="container-page py-10 sm:py-12">
         <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-2xl font-semibold text-ink">
-              Danh sách doanh nghiệp
-            </h2>
+            <h2 className="text-2xl font-semibold text-ink">Danh sách doanh nghiệp</h2>
             <p className="mt-1 text-base text-muted">
               {searchKeyword
                 ? `Kết quả tìm kiếm cho "${searchKeyword}".`
@@ -113,9 +106,7 @@ export default function Companies() {
                 <Building2 size={22} />
               </div>
               <div>
-                <p className="font-semibold text-ink">
-                  Chưa thể tải doanh nghiệp
-                </p>
+                <p className="font-semibold text-ink">Chưa thể tải doanh nghiệp</p>
                 <p className="mt-1 text-base text-muted">{error}</p>
               </div>
             </div>
@@ -127,9 +118,7 @@ export default function Companies() {
         {!loading && !error && companies.length === 0 && (
           <div className="card py-16 text-center">
             <Building2 size={34} className="mx-auto text-jade-600" />
-            <h3 className="mt-4 text-xl font-semibold">
-              Không tìm thấy công ty
-            </h3>
+            <h3 className="mt-4 text-xl font-semibold">Không tìm thấy công ty</h3>
             <p className="mt-2 text-muted">Thử tìm kiếm bằng tên khác.</p>
             {searchKeyword && (
               <button onClick={handleReset} className="btn-secondary mt-6">
@@ -175,9 +164,7 @@ function CompanyCard({ company }) {
             {company.name}
           </h3>
           {company.website && (
-            <p className="mt-1 truncate text-sm text-muted">
-              {company.website}
-            </p>
+            <p className="mt-1 truncate text-sm text-muted">{company.website}</p>
           )}
         </div>
       </div>

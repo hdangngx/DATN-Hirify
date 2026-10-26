@@ -1,4 +1,4 @@
-import { Briefcase, Plus, Search } from 'lucide-react'
+import { Briefcase, Plus, Power, PowerOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageHeader from '../../components/PageHeader'
@@ -10,6 +10,8 @@ export default function RecruiterJobs() {
   const [jobs, setJobs] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [actionId, setActionId] = useState(null)
   const [companyId, setCompanyId] = useState(null)
 
   useEffect(() => {
@@ -28,13 +30,50 @@ export default function RecruiterJobs() {
       }
       const targetCompanyId = selectedCompany.companyId
       setCompanyId(targetCompanyId)
-
       const jobsData = await recruiterApi.getCompanyJobs(targetCompanyId)
       setJobs(jobsData?.content || (Array.isArray(jobsData) ? jobsData : []))
     } catch (err) {
-      setError(err.message || 'Không thể tải danh sách công việc. Vui lòng thử lại sau!')
+      setError(err?.response?.data?.message || err.message || 'Không thể tải danh sách công việc. Vui lòng thử lại sau!')
     } finally {
       setLoading(false)
+    }
+  }
+
+  // Đóng tin tuyển dụng thật
+  const handleCloseJob = async (jobId) => {
+    if (!companyId) return
+    try {
+      setActionId(jobId)
+      setError('')
+      setSuccess('')
+      await recruiterApi.closeJob(companyId, jobId)
+      setSuccess('Đã đóng tin tuyển dụng thành công.')
+      setJobs((prev) =>
+        prev.map((j) => (j.id === jobId ? { ...j, status: 'CLOSED' } : j))
+      )
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Không thể đóng tin tuyển dụng.')
+    } finally {
+      setActionId(null)
+    }
+  }
+
+  // Mở lại tin tuyển dụng thật
+  const handlePublishJob = async (jobId) => {
+    if (!companyId) return
+    try {
+      setActionId(jobId)
+      setError('')
+      setSuccess('')
+      await recruiterApi.publishJob(companyId, jobId)
+      setSuccess('Đã mở lại bài đăng tuyển dụng thành công.')
+      setJobs((prev) =>
+        prev.map((j) => (j.id === jobId ? { ...j, status: 'PUBLISHED' } : j))
+      )
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Không thể mở lại tin tuyển dụng.')
+    } finally {
+      setActionId(null)
     }
   }
 
@@ -56,6 +95,12 @@ export default function RecruiterJobs() {
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-base font-medium text-rose-800">
           {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-base font-medium text-emerald-800">
+          {success}
         </div>
       )}
 
@@ -86,17 +131,45 @@ export default function RecruiterJobs() {
                       <td className="p-4">{job.location || '—'}</td>
                       <td className="p-4">{job.jobType || '—'}</td>
                       <td className="p-4">
-                        <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                        <span
+                          className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${
+                            job.status === 'PUBLISHED'
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                              : job.status === 'CLOSED'
+                              ? 'border-slate-200 bg-slate-100 text-slate-600'
+                              : 'border-amber-200 bg-amber-50 text-amber-700'
+                          }`}
+                        >
                           {job.status}
                         </span>
                       </td>
-                      <td className="p-4 text-right space-x-2">
+                      <td className="p-4 text-right space-x-3">
                         <Link
                           to={`/recruiter/jobs/${job.id}/edit`}
                           className="inline-flex items-center text-xs font-semibold text-jade-700 hover:underline"
                         >
                           Chỉnh sửa
                         </Link>
+
+                        {job.status === 'PUBLISHED' ? (
+                          <button
+                            type="button"
+                            disabled={actionId === job.id}
+                            onClick={() => handleCloseJob(job.id)}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:underline disabled:opacity-50"
+                          >
+                            <PowerOff size={13} /> Đóng tin
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={actionId === job.id}
+                            onClick={() => handlePublishJob(job.id)}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:underline disabled:opacity-50"
+                          >
+                            <Power size={13} /> Mở lại
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}

@@ -37,7 +37,7 @@ export default function CompanyDetail() {
       ])
 
       setCompany(companyData)
-      setJobs(Array.isArray(jobsData?.content) ? jobsData.content : [])
+      setJobs(Array.isArray(jobsData?.content) ? jobsData.content : Array.isArray(jobsData) ? jobsData : [])
     } catch (err) {
       setCompany(null)
       setJobs([])
@@ -62,12 +62,8 @@ export default function CompanyDetail() {
       <div className="container-page py-16">
         <div className="card p-10 text-center">
           <Building2 size={36} className="mx-auto text-jade-700" />
-          <h1 className="mt-4 text-2xl font-semibold">
-            Không thể tải công ty
-          </h1>
-          <p className="mt-2 text-muted">
-            {error || 'Không tìm thấy công ty này.'}
-          </p>
+          <h1 className="mt-4 text-2xl font-semibold">Không thể tải công ty</h1>
+          <p className="mt-2 text-muted">{error || 'Không tìm thấy công ty này.'}</p>
           <Link viewTransition to="/companies" className="btn-secondary mt-6">
             Quay lại danh sách công ty
           </Link>
@@ -113,6 +109,7 @@ export default function CompanyDetail() {
                 </div>
               </div>
             </div>
+
             {company.website && (
               <a
                 href={normalizeUrl(company.website)}
@@ -137,27 +134,19 @@ export default function CompanyDetail() {
                 {company.description}
               </p>
             ) : (
-              <p className="mt-4 text-base text-muted">
-                Công ty chưa cập nhật phần giới thiệu.
-              </p>
+              <p className="mt-4 text-base text-muted">Công ty chưa cập nhật phần giới thiệu.</p>
             )}
           </section>
 
           <section>
             <div className="mb-5 flex items-end justify-between gap-4">
               <div>
-                <h2 className="text-2xl font-semibold text-ink">
-                  Việc làm đang tuyển
-                </h2>
+                <h2 className="text-2xl font-semibold text-ink">Việc làm đang tuyển</h2>
                 <p className="mt-1 text-base text-muted">
                   {company.openJobs ?? 0} vị trí đang mở tại {company.name}.
                 </p>
               </div>
-              <Link
-                viewTransition
-                to="/jobs"
-                className="text-base font-semibold text-jade-700"
-              >
+              <Link viewTransition to="/jobs" className="text-base font-semibold text-jade-700">
                 Xem tất cả
                 <ArrowRight className="ml-1 inline" size={17} />
               </Link>
@@ -176,26 +165,14 @@ export default function CompanyDetail() {
         </main>
 
         <aside className="card h-fit p-6 lg:sticky lg:top-28">
-          <h3 className="text-xl font-semibold text-ink">
-            Thông tin doanh nghiệp
-          </h3>
+          <h3 className="text-xl font-semibold text-ink">Thông tin doanh nghiệp</h3>
           <div className="mt-5 divide-y divide-[#e7eae4]">
-            <Meta
-              label="Quy mô"
-              value={company.companySize || 'Chưa cập nhật'}
-            />
-            <Meta
-              label="Trụ sở"
-              value={company.address || 'Chưa cập nhật'}
-            />
-            <Meta
-              label="Đang tuyển"
-              value={`${company.openJobs ?? 0} vị trí`}
-            />
-            {company.website && (
-              <Meta label="Website" value={company.website} />
-            )}
+            <Meta label="Quy mô" value={company.companySize || 'Chưa cập nhật'} />
+            <Meta label="Trụ sở" value={company.address || 'Chưa cập nhật'} />
+            <Meta label="Đang tuyển" value={`${company.openJobs ?? 0} vị trí`} />
+            {company.website && <Meta label="Website" value={company.website} />}
           </div>
+
           <Link viewTransition to="/jobs" className="btn-secondary mt-6 w-full">
             Xem mọi việc làm
           </Link>
@@ -209,9 +186,7 @@ function Meta({ label, value }) {
   return (
     <div className="py-4">
       <p className="text-sm font-medium text-muted">{label}</p>
-      <p className="mt-1 break-words text-base font-semibold text-ink">
-        {value}
-      </p>
+      <p className="mt-1 break-words text-base font-semibold text-ink">{value}</p>
     </div>
   )
 }

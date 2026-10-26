@@ -41,18 +41,17 @@ export default function RecruiterDashboard() {
         return
       }
 
-      // Tải song song danh sách tin tuyển dụng và danh sách đơn ứng tuyển của công ty
+      // Tải song song danh sách tin tuyển dụng và danh sách đơn ứng tuyển thực tế của công ty
       const [jobsData, appsData] = await Promise.all([
-        recruiterApi.getCompanyJobs(targetCompanyId).catch(() => null),
-        applicationApi.getCompanyApplications(targetCompanyId).catch(() => null),
+        recruiterApi.getCompanyJobs(targetCompanyId, 0, 100).catch(() => null),
+        applicationApi.getCompanyApplications(targetCompanyId, 0, 200).catch(() => null),
       ])
 
       const jobList = jobsData?.content || (Array.isArray(jobsData) ? jobsData : [])
       const appList = appsData?.content || (Array.isArray(appsData) ? appsData : [])
-
       setRecentApplications(appList.slice(0, 5))
 
-      // Tính toán các số liệu chỉ số
+      // Tính toán các chỉ số thực tế
       const openJobsCount = jobList.filter(j => j.status === 'PUBLISHED' || !j.status).length
       const pendingCount = appList.filter(a => a.status === 'PENDING' || a.status === 'REVIEWING').length
       const acceptedCount = appList.filter(a => a.status === 'ACCEPTED').length
@@ -66,7 +65,8 @@ export default function RecruiterDashboard() {
     } catch (err) {
       console.error('Lỗi khi tải Dashboard Recruiter:', err)
       setError('Không thể lấy dữ liệu bảng điều khiển. Vui lòng kiểm tra lại kết nối.')
-    } finally {      setLoading(false)
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -74,6 +74,9 @@ export default function RecruiterDashboard() {
   const totalApps = stats.newCandidates
   const processedApps = totalApps - stats.pendingReviews
   const processedPercent = totalApps > 0 ? Math.round((processedApps / totalApps) * 100) : 0
+  const interviewCount = recentApplications.filter(a => a.status === 'INTERVIEW' || a.status === 'ACCEPTED').length
+  const interviewPercent = totalApps > 0 ? Math.round((interviewCount / totalApps) * 100) : 0
+  const acceptedPercent = totalApps > 0 ? Math.round((stats.acceptedCandidates / totalApps) * 100) : 0
 
   return (
     <div className="space-y-6">
@@ -162,7 +165,9 @@ export default function RecruiterDashboard() {
                 <tbody className="divide-y divide-slate-100 text-slate-700">
                   {recentApplications.map((app) => (
                     <tr key={app.id}>
-                      <td className="py-3 px-2 font-semibold text-slate-900">{app.candidateName || app.candidateEmail}</td>
+                      <td className="py-3 px-2 font-semibold text-slate-900">
+                        {app.candidateName || app.candidateEmail}
+                      </td>
                       <td className="py-3 px-2">{app.jobTitle}</td>
                       <td className="py-3 px-2 text-xs text-slate-500">
                         {app.appliedAt ? new Date(app.appliedAt).toLocaleDateString('vi-VN') : '—'}
@@ -186,7 +191,6 @@ export default function RecruiterDashboard() {
             <h3 className="text-base font-bold text-ink">Hiệu quả tuyển dụng</h3>
             <p className="text-xs text-slate-500">Tính trực tiếp từ hồ sơ hiện tại</p>
           </div>
-
           <div className="space-y-4 text-sm">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <span className="text-slate-600">Hồ sơ đã xử lý</span>
@@ -194,14 +198,13 @@ export default function RecruiterDashboard() {
             </div>
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <span className="text-slate-600">Ứng tuyển → Phỏng vấn</span>
-              <span className="font-bold text-slate-900">0%</span>
+              <span className="font-bold text-slate-900">{interviewPercent}%</span>
             </div>
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <span className="text-slate-600">Phỏng vấn → Nhận việc</span>
-              <span className="font-bold text-slate-900">0%</span>
+              <span className="font-bold text-slate-900">{acceptedPercent}%</span>
             </div>
           </div>
-
           <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
             <h4 className="text-xs font-bold text-slate-800">Trạng thái hiện tại</h4>
             <p className="mt-1 text-xs text-slate-500">

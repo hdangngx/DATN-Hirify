@@ -35,7 +35,6 @@ export default function CandidateCV() {
   const [file, setFile] = useState(null)
   const [isDefault, setIsDefault] = useState(false)
   const [toast, setToast] = useState({ show: false, message: '', type: 'info' })
-
   const fileInputRef = useRef(null)
 
   useEffect(() => {
@@ -306,7 +305,6 @@ export default function CandidateCV() {
                 key={resume.id}
                 className="p-5 hover:bg-[#fafbf9] transition-colors space-y-4"
               >
-                {/* Hàng 1: Icon + Tiêu đề + Huy hiệu + Tên file + Nút Xóa */}
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-start gap-3.5 min-w-0 flex-1">
                     <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-jade-200 bg-jade-50 text-jade-700">
@@ -346,7 +344,6 @@ export default function CandidateCV() {
                     </div>
                   </div>
 
-                  {/* Nút xóa đặt ở góc trên bên phải của thẻ */}
                   <button
                     type="button"
                     onClick={() => handleDelete(resume.id)}
@@ -357,7 +354,7 @@ export default function CandidateCV() {
                   </button>
                 </div>
 
-                {/* Hàng 2: Cả 4 nút cùng nằm ngay ngắn trên 1 dòng duy nhất */}
+                {/* Hàng nút hành động */}
                 <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
@@ -420,7 +417,7 @@ export default function CandidateCV() {
         )}
       </div>
 
-      {/* Modal tải CV */}
+      {/* Modal Tải CV */}
       <Modal
         open={showUploadModal}
         onClose={() => !uploading && setShowUploadModal(false)}
@@ -461,10 +458,10 @@ export default function CandidateCV() {
               required
             />
           </div>
+
           <div>
             <label className="label">
-              Tệp CV (Định dạng PDF, tối đa 5MB){' '}
-              <span className="text-rose-600">*</span>
+              Tệp CV (Định dạng PDF, tối đa 5MB) <span className="text-rose-600">*</span>
             </label>
             <input
               ref={fileInputRef}
@@ -475,6 +472,7 @@ export default function CandidateCV() {
               required
             />
           </div>
+
           <div className="flex items-center gap-3 pt-2">
             <input
               type="checkbox"
@@ -513,15 +511,11 @@ export default function CandidateCV() {
             <div className="grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border">
               <div>
                 <p className="font-semibold text-slate-500">Họ và tên</p>
-                <p className="font-bold text-ink">
-                  {parsedData.fullName || 'Chưa nhận diện'}
-                </p>
+                <p className="font-bold text-ink">{parsedData.fullName || 'Chưa nhận diện'}</p>
               </div>
               <div>
                 <p className="font-semibold text-slate-500">Vị trí mong muốn</p>
-                <p className="font-bold text-ink">
-                  {parsedData.desiredPosition || 'Chưa nhận diện'}
-                </p>
+                <p className="font-bold text-ink">{parsedData.desiredPosition || 'Chưa nhận diện'}</p>
               </div>
               <div>
                 <p className="font-semibold text-slate-500">Số năm kinh nghiệm</p>
@@ -533,9 +527,7 @@ export default function CandidateCV() {
               </div>
               <div>
                 <p className="font-semibold text-slate-500">Địa điểm</p>
-                <p className="font-bold text-ink">
-                  {parsedData.location || 'Chưa nhận diện'}
-                </p>
+                <p className="font-bold text-ink">{parsedData.location || 'Chưa nhận diện'}</p>
               </div>
             </div>
 
@@ -549,8 +541,9 @@ export default function CandidateCV() {
             <div>
               <p className="font-bold text-ink mb-1.5">Kỹ năng tìm thấy</p>
               <div className="flex flex-wrap gap-1.5">
-                {Array.isArray(parsedData.skills) && parsedData.skills.length > 0 ? (
-                  parsedData.skills.map((s, idx) => (
+                {Array.isArray(parsedData.extractedSkills || parsedData.skills) &&
+                (parsedData.extractedSkills || parsedData.skills).length > 0 ? (
+                  (parsedData.extractedSkills || parsedData.skills).map((s, idx) => (
                     <span
                       key={idx}
                       className="bg-jade-100 text-jade-800 font-semibold px-2.5 py-1 rounded-md text-xs"

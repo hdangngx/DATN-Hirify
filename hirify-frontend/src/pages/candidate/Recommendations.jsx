@@ -18,7 +18,7 @@ import {
   X
 } from 'lucide-react';
 import PageHeader from '../../components/PageHeader';
-import { getCandidateRecommendations } from '../../services/api';
+import { candidateService } from '../../services/candidateService';
 
 export default function CandidateRecommendations() {
   const [recommendations, setRecommendations] = useState([]);
@@ -42,50 +42,46 @@ export default function CandidateRecommendations() {
     setLoading(true);
     setError(null);
     try {
-      const response = await getCandidateRecommendations(page, 10);
-      if (response && response.success) {
-        const pageData = response.data;
-        const rawContent = pageData?.content || [];
+      const response = await candidateService.getRecommendedJobs(page, 10);
+      const pageData = response?.content ? response : response?.data;
+      const rawContent = pageData?.content || (Array.isArray(pageData) ? pageData : []);
 
-        // Normalize dữ liệu từ backend DTO (JobRecommendationResponse)
-        const mappedData = rawContent.map((item) => {
-          const job = item.job || {};
-          return {
-            id: job.id,
-            title: job.title || 'Vị trí chưa cập nhật',
-            companyName: job.company?.name || 'Doanh nghiệp',
-            companyLogo: job.company?.logoUrl || null,
-            location: job.location || 'Chưa xác định',
-            jobType: job.jobType || 'FULL_TIME',
-            category: job.category || 'OTHER',
-            minSalary: job.minSalary,
-            maxSalary: job.maxSalary,
-            description: job.description || '',
-            requirements: job.requirements || '',
-            benefits: job.benefits || '',
-            level: job.level || 'Junior',
-            deadline: job.deadline,
-            skills: job.skills || [],
-            // AI Matching details từ backend
-            matchScore: item.matchScore ?? 0,
-            reasons: item.reasons || item.matchReasons || [],
-            skillMatchScore: item.skillMatchScore ?? 0,
-            locationMatchScore: item.locationMatchScore ?? 0,
-            experienceMatchScore: item.experienceMatchScore ?? 0,
-            titleCategoryMatchScore: item.titleCategoryMatchScore ?? 0,
-            rawJob: job
-          };
-        });
+      // Chuẩn hóa dữ liệu từ JobRecommendationResponse DTO của Backend
+      const mappedData = rawContent.map((item) => {
+        const job = item.job || {};
+        return {
+          id: job.id,
+          title: job.title || 'Vị trí chưa cập nhật',
+          companyName: job.company?.name || 'Doanh nghiệp',
+          companyLogo: job.company?.logoUrl || null,
+          location: job.location || 'Chưa xác định',
+          jobType: job.jobType || 'FULL_TIME',
+          category: job.category || 'OTHER',
+          minSalary: job.minSalary,
+          maxSalary: job.maxSalary,
+          description: job.description || '',
+          requirements: job.requirements || '',
+          benefits: job.benefits || '',
+          level: job.level || 'Junior',
+          deadline: job.deadline,
+          skills: job.skills || [],
+          // Phân rã điểm AI Matching từ backend
+          matchScore: item.matchScore ?? 0,
+          reasons: item.reasons || item.matchReasons || [],
+          skillMatchScore: item.skillMatchScore ?? 0,
+          locationMatchScore: item.locationMatchScore ?? 0,
+          experienceMatchScore: item.experienceMatchScore ?? 0,
+          titleCategoryMatchScore: item.titleCategoryMatchScore ?? 0,
+          rawJob: job
+        };
+      });
 
-        setRecommendations(mappedData);
-        setTotalPages(pageData?.totalPages || 1);
-        setTotalElements(pageData?.totalElements || 0);
-      } else {
-        setError(response?.message || 'Không thể lấy dữ liệu gợi ý từ máy chủ.');
-      }
+      setRecommendations(mappedData);
+      setTotalPages(pageData?.totalPages || 1);
+      setTotalElements(pageData?.totalElements || mappedData.length);
     } catch (err) {
       console.error('Lỗi khi gọi API Recommendations:', err);
-      setError('Đã xảy ra lỗi kết nối tới máy chủ. Vui lòng kiểm tra đăng nhập hoặc thử lại sau.');
+      setError('Đã xảy ra lỗi kết nối tới máy chủ. Vui lòng kiểm tra lại sau.');
     } finally {
       setLoading(false);
     }
@@ -95,7 +91,7 @@ export default function CandidateRecommendations() {
     fetchRecommendations();
   }, [page]);
 
-  // Bộ lọc dữ liệu phía Client (cho các tiêu chí lọc nhanh)
+  // Bộ lọc dữ liệu phía Client
   const filteredJobs = recommendations.filter((item) => {
     const matchesSearch =
       item.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -103,11 +99,9 @@ export default function CandidateRecommendations() {
     const matchesCategory = selectedCategory === 'ALL' || item.category === selectedCategory;
     const matchesJobType = selectedJobType === 'ALL' || item.jobType === selectedJobType;
     const matchesScore = item.matchScore >= minMatchScore;
-
     return matchesSearch && matchesCategory && matchesJobType && matchesScore;
   });
 
-  // Định dạng mức lương
   const formatSalary = (min, max) => {
     if (!min && !max) return 'Thỏa thuận';
     if (min && !max) return `Từ ${(min / 1000000).toFixed(0)} triệu VNĐ`;
@@ -115,7 +109,6 @@ export default function CandidateRecommendations() {
     return `${(min / 1000000).toFixed(0)} - ${(max / 1000000).toFixed(0)} triệu VNĐ`;
   };
 
-  // Mức độ điểm phù hợp (Color badge)
   const getScoreColor = (score) => {
     if (score >= 80) return 'bg-emerald-100 text-emerald-800 border-emerald-300';
     if (score >= 60) return 'bg-amber-100 text-amber-800 border-amber-300';
@@ -124,7 +117,6 @@ export default function CandidateRecommendations() {
 
   return (
     <div className="space-y-6">
-      {/* Tiêu đề trang đồng bộ hệ thống */}
       <PageHeader
         eyebrow="Gợi ý việc làm AI"
         title="Công việc phù hợp với hồ sơ của bạn"
@@ -144,7 +136,6 @@ export default function CandidateRecommendations() {
       {/* Thanh tìm kiếm & Bộ lọc */}
       <div className="card p-4 md:p-6 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {/* Ô tìm kiếm */}
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
             <input
@@ -156,7 +147,6 @@ export default function CandidateRecommendations() {
             />
           </div>
 
-          {/* Lọc Ngành nghề */}
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
@@ -172,7 +162,6 @@ export default function CandidateRecommendations() {
             <option value="OTHER">Ngành nghề khác</option>
           </select>
 
-          {/* Lọc Hình thức làm việc */}
           <select
             value={selectedJobType}
             onChange={(e) => setSelectedJobType(e.target.value)}
@@ -185,7 +174,6 @@ export default function CandidateRecommendations() {
             <option value="REMOTE">Làm việc từ xa (Remote)</option>
           </select>
 
-          {/* Lọc điểm khớp tối thiểu */}
           <select
             value={minMatchScore}
             onChange={(e) => setMinMatchScore(Number(e.target.value))}
@@ -198,7 +186,6 @@ export default function CandidateRecommendations() {
         </div>
       </div>
 
-      {/* Khu vực nội dung chính */}
       {loading ? (
         <div className="card p-12 text-center my-6">
           <Loader2 className="w-8 h-8 text-jade-700 animate-spin mx-auto mb-3" />
@@ -209,10 +196,7 @@ export default function CandidateRecommendations() {
           <AlertCircle className="w-8 h-8 text-rose-500 mx-auto mb-2" />
           <h3 className="text-slate-900 font-semibold mb-1">Không thể tải danh sách gợi ý</h3>
           <p className="text-rose-700 text-sm mb-4">{error}</p>
-          <button
-            onClick={fetchRecommendations}
-            className="btn-primary py-2 px-4 text-sm"
-          >
+          <button onClick={fetchRecommendations} className="btn-primary py-2 px-4 text-sm">
             Thử lại
           </button>
         </div>
@@ -226,15 +210,10 @@ export default function CandidateRecommendations() {
         </div>
       ) : (
         <>
-          {/* Lưới danh sách việc làm */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
             {filteredJobs.map((item) => (
-              <div
-                key={item.id}
-                className="card card-hover p-5 flex flex-col justify-between group"
-              >
+              <div key={item.id} className="card card-hover p-5 flex flex-col justify-between group">
                 <div>
-                  {/* Tiêu đề thẻ & Logo */}
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 bg-slate-100 rounded-xl flex items-center justify-center font-bold text-slate-600 overflow-hidden shrink-0 border border-slate-200">
@@ -252,14 +231,12 @@ export default function CandidateRecommendations() {
                       </div>
                     </div>
 
-                    {/* Badge Điểm Phù Hợp AI */}
                     <div className={`px-2.5 py-1 rounded-full text-xs font-bold border shrink-0 flex items-center gap-1 ${getScoreColor(item.matchScore)}`}>
                       <Sparkles className="w-3 h-3" />
                       <span>Khớp {item.matchScore}%</span>
                     </div>
                   </div>
 
-                  {/* Thông tin nhanh: Địa điểm, Lương */}
                   <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 mb-4 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                     <div className="flex items-center gap-1.5">
                       <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -273,7 +250,6 @@ export default function CandidateRecommendations() {
                     </div>
                   </div>
 
-                  {/* Các lý do gợi ý từ AI */}
                   {item.reasons && item.reasons.length > 0 && (
                     <div className="mb-4 space-y-1.5">
                       <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Lý do gợi ý:</p>
@@ -286,19 +262,17 @@ export default function CandidateRecommendations() {
                     </div>
                   )}
 
-                  {/* Danh sách kỹ năng */}
                   {item.skills && item.skills.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mb-4">
                       {item.skills.slice(0, 4).map((skill) => (
                         <span key={skill.id || skill.name} className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md text-[11px] font-medium">
-                          {skill.name}
+                          {skill.name || skill}
                         </span>
                       ))}
                     </div>
                   )}
                 </div>
 
-                {/* Chân thẻ: Xem chi tiết */}
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between mt-auto">
                   <span className="text-[11px] text-muted">Cập nhật gần đây</span>
                   <button
@@ -313,7 +287,6 @@ export default function CandidateRecommendations() {
             ))}
           </div>
 
-          {/* Phân trang */}
           {totalPages > 1 && (
             <div className="flex items-center justify-between card px-5 py-3 text-sm">
               <span className="text-muted text-xs">
@@ -350,13 +323,13 @@ export default function CandidateRecommendations() {
             >
               <X className="w-5 h-5" />
             </button>
+
             <div className="flex items-center gap-2 text-jade-700 text-xs font-bold uppercase tracking-wider mb-2">
               <Sparkles className="w-4 h-4" /> Báo cáo phân tích AI Matching
             </div>
             <h2 className="text-xl font-bold text-ink mb-1">{selectedJob.title}</h2>
             <p className="text-sm text-muted mb-4">{selectedJob.companyName} • {selectedJob.location}</p>
 
-            {/* Chi tiết phân tích các tiêu chí */}
             <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 mb-6 space-y-3">
               <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                 <span className="text-sm font-medium text-slate-700">Tổng điểm phù hợp:</span>
@@ -390,7 +363,6 @@ export default function CandidateRecommendations() {
               </div>
             </div>
 
-            {/* Toàn bộ danh sách lý do */}
             <div className="mb-6">
               <h4 className="text-sm font-semibold text-ink mb-2">Đánh giá chi tiết từ AI:</h4>
               <ul className="space-y-2">
@@ -403,7 +375,6 @@ export default function CandidateRecommendations() {
               </ul>
             </div>
 
-            {/* Mô tả công việc */}
             <div className="mb-6 space-y-3 text-xs text-slate-700">
               <h4 className="text-sm font-semibold text-ink">Mô tả công việc:</h4>
               <p className="whitespace-pre-line text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100">

@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { 
-  MessageSquare, 
-  Search, 
-  Eye, 
-  User, 
-  Clock, 
-  Bot, 
-  X, 
-  RefreshCw, 
+import {
+  MessageSquare,
+  Search,
+  Eye,
+  User,
+  Clock,
+  Bot,
+  X,
+  RefreshCw,
   AlertCircle,
   ChevronLeft,
   ChevronRight,
@@ -33,7 +33,7 @@ export default function AdminChatLogs() {
   const [selectedSession, setSelectedSession] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // Hàm gọi API lấy danh sách nhật ký chat từ Backend
+  // Gọi API lấy danh sách nhật ký chat từ Backend
   const fetchChatLogs = useCallback(async () => {
     try {
       setLoading(true);
@@ -42,8 +42,8 @@ export default function AdminChatLogs() {
         params: {
           keyword: keyword.trim(),
           page: page,
-          size: pageSize
-        }
+          size: pageSize,
+        },
       });
 
       if (response.data && response.data.success) {
@@ -57,7 +57,7 @@ export default function AdminChatLogs() {
     } catch (err) {
       console.error('Lỗi khi gọi API chat-logs:', err);
       setError(
-        err.response?.data?.message || 
+        err.response?.data?.message ||
         'Đã xảy ra lỗi kết nối máy chủ. Vui lòng thử lại sau.'
       );
     } finally {
@@ -69,11 +69,10 @@ export default function AdminChatLogs() {
     fetchChatLogs();
   }, [fetchChatLogs]);
 
-  // Xử lý tìm kiếm
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     setKeyword(searchInput);
-    setPage(0); // Reset về trang đầu tiên khi tìm kiếm
+    setPage(0);
   };
 
   const handleResetSearch = () => {
@@ -82,7 +81,6 @@ export default function AdminChatLogs() {
     setPage(0);
   };
 
-  // Mở modal xem chi tiết tin nhắn
   const handleOpenDetail = (session) => {
     setSelectedSession(session);
     setIsModalOpen(true);
@@ -93,7 +91,6 @@ export default function AdminChatLogs() {
     setIsModalOpen(false);
   };
 
-  // Định dạng ngày giờ hiển thị
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
     try {
@@ -103,14 +100,13 @@ export default function AdminChatLogs() {
         month: '2-digit',
         year: 'numeric',
         hour: '2-digit',
-        minute: '2-digit'
+        minute: '2-digit',
       }).format(date);
     } catch {
       return dateString;
     }
   };
 
-  // Badge hiển thị vai trò người dùng
   const renderRoleBadge = (role) => {
     const normalizedRole = role ? role.toUpperCase() : 'ROLE_CANDIDATE';
     if (normalizedRole.includes('RECRUITER')) {
@@ -189,7 +185,6 @@ export default function AdminChatLogs() {
         </form>
       </div>
 
-      {/* Thông báo Lỗi nếu có */}
       {error && (
         <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-red-700 text-sm flex items-center gap-3">
           <AlertCircle className="w-5 h-5 flex-shrink-0 text-red-500" />
@@ -310,7 +305,7 @@ export default function AdminChatLogs() {
 
       {/* Modal Xem chi tiết phiên trò chuyện */}
       {isModalOpen && selectedSession && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden border border-gray-200">
             {/* Modal Header */}
             <div className="p-5 border-b border-gray-200 flex items-center justify-between bg-gray-50/80">
@@ -344,7 +339,7 @@ export default function AdminChatLogs() {
 
             {/* Modal Body - Danh sách tin nhắn */}
             <div className="p-6 overflow-y-auto flex-1 space-y-4 bg-gray-50/50">
-              {(!selectedSession.messages || selectedSession.messages.length === 0) ? (
+              {!selectedSession.messages || selectedSession.messages.length === 0 ? (
                 <div className="p-8 text-center text-gray-500 text-sm">
                   Phiên hội thoại này không có nội dung tin nhắn.
                 </div>
@@ -358,7 +353,6 @@ export default function AdminChatLogs() {
                         isUser ? 'ml-auto flex-row-reverse' : 'mr-auto'
                       }`}
                     >
-                      {/* Avatar */}
                       <div
                         className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold ${
                           isUser
@@ -369,7 +363,6 @@ export default function AdminChatLogs() {
                         {isUser ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
                       </div>
 
-                      {/* Bubble tin nhắn */}
                       <div
                         className={`p-4 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap shadow-xs ${
                           isUser

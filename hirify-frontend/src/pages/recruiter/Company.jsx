@@ -6,7 +6,7 @@ import { useCompany } from '../../context/CompanyContext'
 import companyService from '../../services/companyService'
 
 const empty = { name: '', companySize: '', address: '', website: '', logoUrl: '', description: '' }
-const msg = e => e?.response?.data?.message || e.message || 'Đã xảy ra lỗi.'
+const msg = (e) => e?.response?.data?.message || e.message || 'Đã xảy ra lỗi.'
 
 export default function RecruiterCompany() {
   const { companies, company, companyId, selectCompany, reload } = useCompany()
@@ -22,7 +22,7 @@ export default function RecruiterCompany() {
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    setForm(company ? Object.fromEntries(Object.keys(empty).map(k => [k, company[k] || ''])) : empty)
+    setForm(company ? Object.fromEntries(Object.keys(empty).map((k) => [k, company[k] || ''])) : empty)
     setMode(company ? 'detail' : 'create')
     setError('')
     setSuccess('')
@@ -43,19 +43,21 @@ export default function RecruiterCompany() {
       setRequests([])
       return
     }
+
     Promise.all([
       companyService.getMembers(companyId),
       company?.role === 'MAIN_HR' ? companyService.getJoinRequests(companyId) : Promise.resolve([]),
     ])
       .then(([m, r]) => {
         if (active) {
-          setMembers(m)
-          setRequests(r)
+          setMembers(Array.isArray(m) ? m : [])
+          setRequests(Array.isArray(r) ? r : [])
         }
       })
-      .catch(e => {
+      .catch((e) => {
         if (active) setError(msg(e))
       })
+
     return () => {
       active = false
     }
@@ -69,13 +71,15 @@ export default function RecruiterCompany() {
     try {
       if (mode === 'create') {
         const result = await companyService.createCompany(form)
-        companyService.setCurrentCompanyId(result.companyId, user.id)
+        if (result?.companyId) {
+          companyService.setCurrentCompanyId(result.companyId, user.id)
+        }
         await reload()
         setSuccess('Đã tạo công ty và cấp quyền Main HR.')
       } else {
         await companyService.updateCompany(companyId, form)
         await reload()
-        setSuccess('Đã cập nhật công ty.')
+        setSuccess('Đã cập nhật công ty (Hồ sơ chuyển về trạng thái chờ Admin duyệt lại).')
       }
       setMode('detail')
     } catch (e) {
@@ -102,7 +106,7 @@ export default function RecruiterCompany() {
     setError('')
     try {
       const data = await companyService.searchCompanies(search)
-      setResults(data)
+      setResults(Array.isArray(data) ? data : [])
     } catch (e) {
       setError(msg(e))
     }
@@ -117,11 +121,13 @@ export default function RecruiterCompany() {
         title="Công ty của tôi"
         description="Quản lý nhiều doanh nghiệp và vai trò HR trong từng công ty."
       />
+
       {error && (
         <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-700">
           {error}
         </div>
       )}
+
       {success && (
         <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-800">
           {success}
@@ -148,9 +154,10 @@ export default function RecruiterCompany() {
             </button>
           </div>
         </div>
+
         {companies.length ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {companies.map(c => (
+            {companies.map((c) => (
               <button
                 type="button"
                 key={c.companyId}
@@ -195,15 +202,14 @@ export default function RecruiterCompany() {
               className="input flex-1"
               placeholder="Tên công ty..."
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              onChange={(e) => setSearch(e.target.value)}
             />
             <button className="btn-primary">Tìm kiếm</button>
           </form>
 
-          {/* ĐÃ LỌC BỎ CÔNG TY BẠN ĐÃ THAM GIA HOẶC ĐANG QUẢN LÝ */}
           {results
-            .filter(c => !companies.some(myComp => Number(myComp.companyId) === Number(c.id)))
-            .map(c => (
+            .filter((c) => !companies.some((myComp) => Number(myComp.companyId) === Number(c.id)))
+            .map((c) => (
               <div key={c.id} className="flex items-center justify-between gap-3 border-b py-3">
                 <span>{c.name}</span>
                 <button
@@ -222,8 +228,7 @@ export default function RecruiterCompany() {
             ))}
 
           {results.length > 0 &&
-            results.filter(c => !companies.some(myComp => Number(myComp.companyId) === Number(c.id))).length ===
-              0 && (
+            results.filter((c) => !companies.some((myComp) => Number(myComp.companyId) === Number(c.id))).length === 0 && (
               <p className="py-2 text-sm text-slate-500">
                 Các công ty tìm thấy đều là công ty bạn đã tham gia hoặc đang quản lý.
               </p>
@@ -242,6 +247,7 @@ export default function RecruiterCompany() {
                 </span>
               )}
             </div>
+
             <form onSubmit={submit} className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 {[
@@ -263,20 +269,22 @@ export default function RecruiterCompany() {
                       required={key === 'name'}
                       value={form[key]}
                       disabled={mode !== 'create' && !isMain}
-                      onChange={e => setForm(v => ({ ...v, [key]: e.target.value }))}
+                      onChange={(e) => setForm((v) => ({ ...v, [key]: e.target.value }))}
                     />
                   </label>
                 ))}
               </div>
+
               <label className="block text-sm font-medium">
                 Mô tả công ty
                 <textarea
                   className="input mt-2 min-h-32 w-full"
                   value={form.description}
                   disabled={mode !== 'create' && !isMain}
-                  onChange={e => setForm(v => ({ ...v, description: e.target.value }))}
+                  onChange={(e) => setForm((v) => ({ ...v, description: e.target.value }))}
                 />
               </label>
+
               {(mode === 'create' || isMain) && (
                 <div className="flex justify-end">
                   <button className="btn-primary" disabled={saving}>
@@ -297,7 +305,8 @@ export default function RecruiterCompany() {
             <Users size={20} /> Thành viên HR
           </h2>
           {!members.length && <p className="text-slate-500">Chưa có thành viên.</p>}
-          {members.map(m => (
+
+          {members.map((m) => (
             <div
               key={m.membershipId}
               className="flex flex-wrap items-center justify-between gap-3 border-b pb-3"
@@ -313,11 +322,12 @@ export default function RecruiterCompany() {
                   type="button"
                   className="text-sm font-semibold text-rose-600"
                   onClick={() => {
-                    if (window.confirm('Xóa quyền HR khỏi công ty?'))
+                    if (window.confirm('Xóa quyền HR khỏi công ty?')) {
                       doAction(
                         () => companyService.removeMember(companyId, m.membershipId),
                         'Đã xóa HR.'
                       )
+                    }
                   }}
                 >
                   <Trash2 size={16} className="inline" /> Xóa HR
@@ -325,13 +335,14 @@ export default function RecruiterCompany() {
               )}
             </div>
           ))}
+
           {isMain && (
             <div className="space-y-3 border-t pt-4">
               <h3 className="font-semibold">Yêu cầu tham gia ({requests.length})</h3>
               {requests.length === 0 && (
                 <p className="text-sm text-slate-500">Chưa có yêu cầu chờ duyệt.</p>
               )}
-              {requests.map(r => (
+              {requests.map((r) => (
                 <div
                   key={r.membershipId}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3"

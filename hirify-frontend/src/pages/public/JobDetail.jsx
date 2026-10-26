@@ -27,7 +27,6 @@ export default function JobDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { user } = useAuth()
-
   const [job, setJob] = useState(null)
   const [relatedJobs, setRelatedJobs] = useState([])
   const [loading, setLoading] = useState(true)
@@ -94,6 +93,8 @@ export default function JobDetail() {
       : [...ids, jobId]
     localStorage.setItem(SAVED_JOBS_KEY, JSON.stringify(next))
     setSaved(next.includes(jobId))
+    // Phát sự kiện để cập nhật đồng bộ các trang khác (ví dụ: SavedJobs)
+    window.dispatchEvent(new Event('hirify:saved-jobs-changed'))
   }
 
   async function handleShare() {
@@ -111,7 +112,7 @@ export default function JobDetail() {
         await navigator.clipboard.writeText(window.location.href)
       }
     } catch {
-      // Người dùng hủy đóng chia sẻ
+      // Bỏ qua khi người dùng đóng dialog share
     }
   }
 
@@ -133,7 +134,7 @@ export default function JobDetail() {
       setResumeId(defaultResume ? String(defaultResume.id) : '')
     } catch (err) {
       setApplyError(
-        err?.response?.data?.message || 'Không thể tải danh sách CV.'
+        err?.response?.data?.message || 'Không thể tải danh sách CV của bạn.'
       )
     } finally {
       setResumesLoading(false)
@@ -166,10 +167,12 @@ export default function JobDetail() {
     () => toLines(job?.requirements),
     [job?.requirements]
   )
+
   const benefitItems = useMemo(
     () => toLines(job?.benefits),
     [job?.benefits]
   )
+
   const skills = useMemo(() => {
     if (!Array.isArray(job?.skills)) {
       return []
@@ -188,9 +191,7 @@ export default function JobDetail() {
       <div className="container-page py-16">
         <div className="card mx-auto max-w-2xl p-10 text-center">
           <h1 className="text-2xl font-semibold">Không thể mở việc làm</h1>
-          <p className="mt-3 text-muted">
-            {error || 'Việc làm không tồn tại.'}
-          </p>
+          <p className="mt-3 text-muted">{error || 'Việc làm không tồn tại.'}</p>
           <div className="mt-6 flex justify-center gap-3">
             <Link viewTransition to="/jobs" className="btn-secondary">
               <ArrowLeft size={17} />
@@ -221,6 +222,7 @@ export default function JobDetail() {
             <ArrowLeft size={17} />
             Quay lại việc làm
           </Link>
+
           <div className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
             <div className="min-w-0">
               <StatusBadge status={job.status} />
@@ -258,23 +260,17 @@ export default function JobDetail() {
                 </div>
               </div>
             </div>
+
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
                 onClick={toggleSaved}
                 className={saved ? 'btn-primary' : 'btn-secondary'}
               >
-                <Bookmark
-                  size={18}
-                  fill={saved ? 'currentColor' : 'none'}
-                />
+                <Bookmark size={18} fill={saved ? 'currentColor' : 'none'} />
                 {saved ? 'Đã lưu' : 'Lưu việc'}
               </button>
-              <button
-                type="button"
-                onClick={handleShare}
-                className="btn-secondary"
-              >
+              <button type="button" onClick={handleShare} className="btn-secondary">
                 <Share2 size={18} />
                 Chia sẻ
               </button>
@@ -344,9 +340,7 @@ export default function JobDetail() {
 
         <aside>
           <div className="card sticky top-28 p-6">
-            <p className="text-base font-semibold text-jade-700">
-              Ứng tuyển vị trí này
-            </p>
+            <p className="text-base font-semibold text-jade-700">Ứng tuyển vị trí này</p>
             <p className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-ink">
               Sẵn sàng cho bước tiếp theo?
             </p>
@@ -379,7 +373,7 @@ export default function JobDetail() {
               value={job.deadline ? formatDate(job.deadline) : 'Không giới hạn'}
             />
             {job.category && <Meta label="Ngành nghề" value={job.category} />}
-            {job.type && <Meta label="Hình thức" value={job.type} />}
+            {job.jobType && <Meta label="Hình thức" value={job.jobType} />}
             {job.level && <Meta label="Cấp bậc" value={job.level} />}
           </div>
         </aside>
@@ -390,18 +384,10 @@ export default function JobDetail() {
           <div className="border-t border-[#d8ded4] pt-9">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h2 className="text-2xl font-semibold text-ink">
-                  Việc làm tương tự
-                </h2>
-                <p className="mt-1 text-base text-muted">
-                  Một số cơ hội khác bạn có thể quan tâm.
-                </p>
+                <h2 className="text-2xl font-semibold text-ink">Việc làm tương tự</h2>
+                <p className="mt-1 text-base text-muted">Một số cơ hội khác bạn có thể quan tâm.</p>
               </div>
-              <Link
-                viewTransition
-                to="/jobs"
-                className="font-semibold text-jade-700"
-              >
+              <Link viewTransition to="/jobs" className="font-semibold text-jade-700">
                 Xem tất cả →
               </Link>
             </div>
@@ -414,6 +400,7 @@ export default function JobDetail() {
         </section>
       )}
 
+      {/* Modal Ứng tuyển */}
       <Modal
         open={applyOpen}
         onClose={() => {
@@ -422,9 +409,7 @@ export default function JobDetail() {
           setApplyError('')
           setDone(false)
         }}
-        title={
-          done ? 'Ứng tuyển thành công' : `Ứng tuyển ${job.title}`
-        }
+        title={done ? 'Ứng tuyển thành công' : `Ứng tuyển ${job.title}`}
         footer={
           !done && user?.role === 'candidate' && resumes.length > 0 ? (
             <>
@@ -457,18 +442,14 @@ export default function JobDetail() {
             Chỉ tài khoản ứng viên mới có thể ứng tuyển công việc.
           </div>
         ) : resumesLoading ? (
-          <div className="py-8 text-center text-muted">
-            Đang tải CV của bạn...
-          </div>
+          <div className="py-8 text-center text-muted">Đang tải CV của bạn...</div>
         ) : resumes.length === 0 ? (
           <div className="text-center">
             <div className="mx-auto grid h-14 w-14 place-items-center rounded-xl bg-jade-50 text-jade-700">
               <FileText size={24} />
             </div>
             <h3 className="mt-4 text-xl font-semibold">Bạn chưa có CV</h3>
-            <p className="mt-2 text-muted">
-              Thêm CV trước khi gửi hồ sơ ứng tuyển.
-            </p>
+            <p className="mt-2 text-muted">Thêm CV trước khi gửi hồ sơ ứng tuyển.</p>
             <Link
               viewTransition
               to="/candidate/cv"
@@ -498,9 +479,8 @@ export default function JobDetail() {
                 </option>
               ))}
             </select>
-            <label className="label mt-5">
-              Lời nhắn cho nhà tuyển dụng
-            </label>
+
+            <label className="label mt-5">Lời nhắn cho nhà tuyển dụng</label>
             <textarea
               className="input min-h-36 resize-y"
               value={coverLetter}
@@ -521,9 +501,7 @@ function LoginRequired() {
         <FileText size={24} />
       </div>
       <h3 className="mt-4 text-xl font-semibold">Đăng nhập để ứng tuyển</h3>
-      <p className="mt-2 text-base text-muted">
-        Bạn cần đăng nhập bằng tài khoản ứng viên để gửi CV.
-      </p>
+      <p className="mt-2 text-base text-muted">Bạn cần đăng nhập bằng tài khoản ứng viên để gửi CV.</p>
       <Link viewTransition to="/login" className="btn-primary mt-5">
         Đăng nhập
       </Link>
@@ -541,11 +519,7 @@ function ApplicationSuccess() {
       <p className="mt-2 text-base leading-7 text-muted">
         Bạn có thể theo dõi trạng thái hồ sơ trong mục Đã ứng tuyển.
       </p>
-      <Link
-        viewTransition
-        to="/candidate/applications"
-        className="btn-secondary mt-5"
-      >
+      <Link viewTransition to="/candidate/applications" className="btn-secondary mt-5">
         Xem hồ sơ đã ứng tuyển
       </Link>
     </div>
@@ -613,11 +587,9 @@ function TextContent({ value }) {
     .split('\n')
     .map((item) => item.trim())
     .filter(Boolean)
-
   if (paragraphs.length === 0) {
     return <p>Chưa có mô tả chi tiết.</p>
   }
-
   return (
     <div className="space-y-4">
       {paragraphs.map((paragraph, index) => (
@@ -651,13 +623,9 @@ function StatusBadge({ status }) {
       className: 'bg-slate-100 text-slate-600',
     },
   }
-
   const current = config[status] || config.PUBLISHED
-
   return (
-    <span
-      className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-base font-semibold ${current.className}`}
-    >
+    <span className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-base font-semibold ${current.className}`}>
       <span className="h-2.5 w-2.5 rounded-full bg-current" />
       {current.label}
     </span>
@@ -706,32 +674,20 @@ function formatDate(value) {
 }
 
 function formatPosted(value) {
-  if (!value) {
-    return 'Mới đăng'
-  }
+  if (!value) return 'Mới đăng'
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return 'Mới đăng'
-  }
+  if (Number.isNaN(date.getTime())) return 'Mới đăng'
   const days = Math.floor((Date.now() - date.getTime()) / 86400000)
-  if (days <= 0) {
-    return 'Hôm nay'
-  }
-  if (days === 1) {
-    return '1 ngày trước'
-  }
-  if (days < 30) {
-    return `${days} ngày trước`
-  }
+  if (days <= 0) return 'Hôm nay'
+  if (days === 1) return '1 ngày trước'
+  if (days < 30) return `${days} ngày trước`
   return date.toLocaleDateString('vi-VN')
 }
 
 function getSavedJobIds() {
   try {
-    const value = JSON.parse(
-      localStorage.getItem(SAVED_JOBS_KEY) || '[]'
-    )
-    return Array.isArray(value) ? value : []
+    const value = JSON.parse(localStorage.getItem(SAVED_JOBS_KEY) || '[]')
+    return Array.isArray(value) ? value.map(Number).filter(Number.isFinite) : []
   } catch {
     return []
   }

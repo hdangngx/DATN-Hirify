@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { 
-  Search, Filter, CheckCircle, XCircle, Trash2, Eye, 
-  Building2, MapPin, Globe, Users, Briefcase, AlertCircle, 
+import {
+  Search, Filter, CheckCircle, XCircle, Trash2, Eye,
+  Building2, MapPin, Globe, Users, Briefcase, AlertCircle,
   RefreshCw, ChevronLeft, ChevronRight, X, ExternalLink
 } from 'lucide-react';
 import api from '../../services/api';
@@ -53,9 +53,8 @@ const Companies = () => {
       if (statusFilter !== 'ALL') params.status = statusFilter;
 
       const response = await api.get('/admin/companies', { params });
-      
-      // Response dạng ApiResponse<Page<CompanyPublicResponse>> hoặc ApiResponse<List>
       const responseData = response.data?.data || response.data;
+
       if (responseData && responseData.content) {
         setCompanies(responseData.content);
         setTotalPages(responseData.totalPages || 1);
@@ -93,7 +92,7 @@ const Companies = () => {
       showToast('Đã phê duyệt công ty thành công!');
       fetchCompanies();
       if (selectedCompany && selectedCompany.id === companyId) {
-        setSelectedCompany(prev => ({ ...prev, status: 'APPROVED' }));
+        setSelectedCompany((prev) => ({ ...prev, status: 'APPROVED' }));
       }
     } catch (err) {
       console.error('Lỗi phê duyệt công ty:', err);
@@ -115,14 +114,14 @@ const Companies = () => {
     setActionLoading(true);
     try {
       await api.patch(`/admin/companies/${rejectTargetId}/reject`, null, {
-        params: { reason: rejectReason }
+        params: { reason: rejectReason },
       });
       showToast('Đã từ chối hồ sơ doanh nghiệp!');
       setRejectModalOpen(false);
       setRejectTargetId(null);
       fetchCompanies();
       if (selectedCompany && selectedCompany.id === rejectTargetId) {
-        setSelectedCompany(prev => ({ ...prev, status: 'REJECTED' }));
+        setSelectedCompany((prev) => ({ ...prev, status: 'REJECTED' }));
       }
     } catch (err) {
       console.error('Lỗi từ chối công ty:', err);
@@ -158,7 +157,6 @@ const Companies = () => {
     }
   };
 
-  // Status Badge Component
   const renderStatusBadge = (status) => {
     switch (status) {
       case 'APPROVED':
@@ -195,11 +193,13 @@ const Companies = () => {
     <div className="space-y-6 p-6">
       {/* Toast Notification */}
       {notification && (
-        <div className={`fixed top-4 right-4 z-50 p-4 rounded-xl shadow-lg border text-sm font-medium transition-all transform duration-300 ${
-          notification.type === 'error'
-            ? 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950 dark:border-rose-800 dark:text-rose-200'
-            : 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950 dark:border-emerald-800 dark:text-emerald-200'
-        }`}>
+        <div
+          className={`fixed top-4 right-4 z-50 p-4 rounded-xl shadow-lg border text-sm font-medium transition-all transform duration-300 ${
+            notification.type === 'error'
+              ? 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950 dark:border-rose-800 dark:text-rose-200'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950 dark:border-emerald-800 dark:text-emerald-200'
+          }`}
+        >
           {notification.message}
         </div>
       )}
@@ -306,7 +306,6 @@ const Companies = () => {
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
                 {companies.map((company) => (
                   <tr key={company.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                    {/* Tên & Website */}
                     <td className="py-4 px-6">
                       <div className="flex items-center gap-3">
                         {company.logoUrl ? (
@@ -338,8 +337,6 @@ const Companies = () => {
                         </div>
                       </div>
                     </td>
-
-                    {/* Quy mô & Địa chỉ */}
                     <td className="py-4 px-6">
                       <div className="flex items-center gap-1 text-slate-700 dark:text-slate-300 font-medium">
                         <Users className="w-3.5 h-3.5 text-slate-400 mr-1" />
@@ -350,21 +347,15 @@ const Companies = () => {
                         {company.address || 'N/A'}
                       </div>
                     </td>
-
-                    {/* Số tin tuyển dụng đang mở */}
                     <td className="py-4 px-6 whitespace-nowrap">
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                         <Briefcase className="w-3.5 h-3.5 text-emerald-600" />
                         {company.openJobs || 0} tin đăng
                       </span>
                     </td>
-
-                    {/* Trạng thái xác minh */}
                     <td className="py-4 px-6 whitespace-nowrap">
                       {renderStatusBadge(company.status)}
                     </td>
-
-                    {/* Nút thao tác */}
                     <td className="py-4 px-6 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
                         <button
@@ -374,7 +365,6 @@ const Companies = () => {
                         >
                           <Eye className="w-4 h-4" />
                         </button>
-
                         {company.status !== 'APPROVED' && (
                           <button
                             onClick={() => handleApprove(company.id)}
@@ -385,7 +375,6 @@ const Companies = () => {
                             <CheckCircle className="w-4 h-4" />
                           </button>
                         )}
-
                         {company.status !== 'REJECTED' && (
                           <button
                             onClick={() => openRejectModal(company.id)}
@@ -396,7 +385,6 @@ const Companies = () => {
                             <XCircle className="w-4 h-4" />
                           </button>
                         )}
-
                         <button
                           onClick={() => openDeleteModal(company.id)}
                           disabled={actionLoading}
