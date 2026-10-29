@@ -53,13 +53,13 @@ spring:
       model: ${OPENAI_MODEL:gpt-3.5-turbo}
     gemini:
       api-key: ${GEMINI_API_KEY:}
-      model: ${GEMINI_MODEL:gemini-3.8-flash}
-      fallback-models: ${GEMINI_FALLBACK_MODELS:gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite}
+      model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+      fallback-models: ${GEMINI_FALLBACK_MODELS:gemini-3.8-flash,gemini-3.6-flash,gemini-3.1-flash-lite}
 
-  # --- CẤU HÌNH LOGGING ---
-  logging:
-    level:
-      root: INFO
-      com.example.jobportal: DEBUG
-      org.hibernate.SQL: DEBUG
-      org.springframework.security: INFO
+# --- CẤU HÌNH LOGGING ---
+logging:
+  level:
+    root: INFO
+    com.example.jobportal: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.springframework.security: INFO

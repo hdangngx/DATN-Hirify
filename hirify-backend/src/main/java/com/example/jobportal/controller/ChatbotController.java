@@ -70,4 +70,18 @@ public class ChatbotController {
         ChatSessionDetailResponse detail = geminiChatService.getChatSessionDetail(user.getUsername(), id);
         return ResponseEntity.ok(ApiResponse.success("Xem chi tiết phiên trò chuyện thành công", detail));
     }
+
+    @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public org.springframework.web.servlet.mvc.method.annotation.SseEmitter streamMessage(
+            @Valid @RequestBody ChatRequest request,
+            @AuthenticationPrincipal UserPrincipal user) {
+        boolean recruiter = user.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_RECRUITER"));
+        return geminiChatService.streamChat(
+                request.message().trim(),
+                recruiter,
+                user.getUsername()
+        );
+    }
+    
 }

@@ -46,7 +46,7 @@ public class GeminiChatService {
     @Value("${ai.gemini.model:gemini-3.8-flash}")
     private String primaryModel;
 
-    @Value("${ai.gemini.fallback-models:gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite}")
+    @Value("${ai.gemini.fallback-models:gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.1-flash-lite}")
     private String fallbackModelsStr;
 
     @Value("${ai.openai.api-key:}")
@@ -55,10 +55,14 @@ public class GeminiChatService {
     @Value("${ai.openai.model:gpt-3.5-turbo}")
     private String openAiModel;
 
+    // Ghi nhớ model đang hoạt động tốt để các tin nhắn sau không bị lặp lại chu kỳ chờ
+    private static volatile String activeWorkingModel = null;
+
+    // Giảm timeout: 3s connect, 8s read (không để người dùng chờ 20s vô ích)
     private final RestClient client = RestClient.builder()
             .requestFactory(new SimpleClientHttpRequestFactory() {{
-                setConnectTimeout(8000);
-                setReadTimeout(25000);
+                setConnectTimeout(3000);
+                setReadTimeout(8000);
             }})
             .messageConverters(converters ->
                     converters.add(0, new StringHttpMessageConverter(StandardCharsets.UTF_8))
@@ -148,9 +152,6 @@ public class GeminiChatService {
         });
     }
 
-    /**
-     * BỔ SUNG BƯỚC 2.2: Lấy danh sách phiên trò chuyện của người dùng hiện tại
-     */
     @Transactional(readOnly = true)
     public Page<ChatSessionResponse> getUserChatSessions(String userEmail, int page, int size) {
         User user = userRepository.findByEmail(userEmail)
@@ -170,9 +171,6 @@ public class GeminiChatService {
                 .build());
     }
 
-    /**
-     * BỔ SUNG BƯỚC 2.2: Xem chi tiết tin nhắn trong một phiên hội thoại cụ thể
-     */
     @Transactional(readOnly = true)
     public ChatSessionDetailResponse getChatSessionDetail(String userEmail, Long sessionId) {
         User user = userRepository.findByEmail(userEmail)
@@ -205,39 +203,38 @@ public class GeminiChatService {
 
     private String buildCandidateSystemPrompt(String userEmail) {
         StringBuilder prompt = new StringBuilder("""
-                Bạn là Hirify AI, trợ lý nghề nghiệp của nền tảng Hirify.
-                Nhiệm vụ:
-                - Tư vấn viết và cải thiện CV.
-                - Định hướng nghề nghiệp và lộ trình học tập.
-                - Gợi ý kỹ năng cần bổ sung.
-                - Hướng dẫn tìm việc và chuẩn bị phỏng vấn.
-                Trả lời bằng tiếng Việt, tự nhiên, rõ ràng và thân thiện.
-                Không bịa thông tin CV hoặc việc làm cụ thể.
-                """);
+            Bạn là Hirify AI, trợ lý nghề nghiệp của nền tảng Hirify.
+            Nhiệm vụ:
+            - Tư vấn viết và cải thiện CV.
+            - Định hướng nghề nghiệp và lộ trình học tập.
+            - Gợi ý kỹ năng cần bổ sung.
+            - Hướng dẫn tìm việc và chuẩn bị phỏng vấn.
+            Quy tắc:
+            - Trả lời bằng tiếng Việt, tự nhiên, súc tích, rõ ràng và đúng trọng tâm để tối ưu tốc độ phản hồi.
+            - Không bịa thông tin CV hoặc việc làm cụ thể.
+            """);
 
         if (userEmail != null && !userEmail.isBlank()) {
             userRepository.findByEmail(userEmail).ifPresent(user -> {
                 candidateProfileRepository.findByUserId(user.getId()).ifPresent(profile -> {
-                    prompt.append("\n--- THÔNG TIN HỒ SƠ ỨNG VIÊN HIỆN TẠI ---\n");
+                    prompt.append("\n--- HỒ SƠ ỨNG VIÊN ---\n");
                     prompt.append("Họ và tên: ").append(user.getFullName() != null ? user.getFullName() : "Chưa cập nhật").append("\n");
-                    prompt.append("Headline/Chức danh: ").append(profile.getHeadline() != null ? profile.getHeadline() : "Chưa cập nhật").append("\n");
-                    prompt.append("Vị trí mong muốn: ").append(profile.getDesiredPosition() != null ? profile.getDesiredPosition() : "Chưa cập nhật").append("\n");
-                    prompt.append("Số năm kinh nghiệm: ").append(profile.getExperienceYears() != null ? profile.getExperienceYears() + " năm" : "Chưa cập nhật").append("\n");
-                    prompt.append("Địa điểm: ").append(profile.getLocation() != null ? profile.getLocation() : "Chưa cập nhật").append("\n");
-
+                    if (profile.getHeadline() != null && !profile.getHeadline().isBlank()) {
+                        prompt.append("Chức danh: ").append(profile.getHeadline()).append("\n");
+                    }
+                    if (profile.getDesiredPosition() != null && !profile.getDesiredPosition().isBlank()) {
+                        prompt.append("Vị trí mong muốn: ").append(profile.getDesiredPosition()).append("\n");
+                    }
+                    if (profile.getExperienceYears() != null) {
+                        prompt.append("Kinh nghiệm: ").append(profile.getExperienceYears()).append(" năm\n");
+                    }
+                    if (profile.getLocation() != null && !profile.getLocation().isBlank()) {
+                        prompt.append("Địa điểm: ").append(profile.getLocation()).append("\n");
+                    }
                     if (profile.getSkills() != null && !profile.getSkills().isEmpty()) {
-                        String skillsStr = profile.getSkills().stream()
-                                .map(Skill::getName)
-                                .collect(Collectors.joining(", "));
+                        String skillsStr = profile.getSkills().stream().map(Skill::getName).collect(Collectors.joining(", "));
                         prompt.append("Kỹ năng: ").append(skillsStr).append("\n");
-                    } else {
-                        prompt.append("Kỹ năng: Chưa cập nhật\n");
                     }
-
-                    if (profile.getSummary() != null && !profile.getSummary().isBlank()) {
-                        prompt.append("Tóm tắt bản thân: ").append(profile.getSummary()).append("\n");
-                    }
-                    prompt.append("Hãy sử dụng thông tin hồ sơ trên để tư vấn cá nhân hóa chính xác nhất cho ứng viên.\n");
                 });
             });
         }
@@ -246,26 +243,25 @@ public class GeminiChatService {
 
     private String buildRecruiterSystemPrompt(String userEmail) {
         StringBuilder prompt = new StringBuilder("""
-                Bạn là Hirify AI, trợ lý tuyển dụng của nền tảng Hirify.
-                Nhiệm vụ:
-                - Hỗ trợ viết và tối ưu mô tả công việc (JD).
-                - Tư vấn tuyển dụng, kỹ năng và yêu cầu vị trí.
-                - Gợi ý câu hỏi phỏng vấn và cách đánh giá ứng viên.
-                - Hướng dẫn quy trình tuyển dụng chuyên nghiệp.
-                Trả lời bằng tiếng Việt, tự nhiên, rõ ràng và đúng trọng tâm.
-                Không bịa thông tin công ty hoặc hồ sơ ứng viên.
-                Không đưa ra quyết định tuyển dụng thay con người.
-                """);
+            Bạn là Hirify AI, trợ lý tuyển dụng của nền tảng Hirify.
+            Nhiệm vụ:
+            - Hỗ trợ viết và tối ưu mô tả công việc (JD).
+            - Tư vấn tuyển dụng, kỹ năng và yêu cầu vị trí.
+            - Gợi ý câu hỏi phỏng vấn và cách đánh giá ứng viên.
+            - Hướng dẫn quy trình tuyển dụng chuyên nghiệp.
+            Quy tắc:
+            - Trả lời bằng tiếng Việt, súc tích, tự nhiên, rõ ràng và đúng trọng tâm.
+            - Không bịa thông tin công ty hoặc hồ sơ ứng viên.
+            - Không đưa ra quyết định tuyển dụng thay con người.
+            """);
 
         if (userEmail != null && !userEmail.isBlank()) {
             userRepository.findByEmail(userEmail).ifPresent(user -> {
                 List<CompanyRecruiter> memberships = companyRecruiterRepository.findByRecruiter_IdAndStatus(
                         user.getId(), CompanyRecruiterStatus.APPROVED);
-
                 if (!memberships.isEmpty()) {
-                    prompt.append("\n--- THÔNG TIN CÔNG TY & NHÀ TUYỂN DỤNG HIỆN TẠI ---\n");
+                    prompt.append("\n--- THÔNG TIN DOANH NGHIỆP HIỆN TẠI ---\n");
                     prompt.append("Người đại diện: ").append(user.getFullName() != null ? user.getFullName() : user.getEmail()).append("\n");
-
                     for (CompanyRecruiter cr : memberships) {
                         Company company = cr.getCompany();
                         if (company != null) {
@@ -273,12 +269,11 @@ public class GeminiChatService {
                             if (company.getCompanySize() != null) prompt.append("Quy mô: ").append(company.getCompanySize()).append("\n");
                             if (company.getAddress() != null) prompt.append("Địa chỉ: ").append(company.getAddress()).append("\n");
                             if (company.getDescription() != null && !company.getDescription().isBlank()) {
-                                prompt.append("Mô tả công ty: ").append(company.getDescription()).append("\n");
+                                prompt.append("Mô tả: ").append(company.getDescription().trim()).append("\n");
                             }
-
-                            Page<Job> jobsPage = jobRepository.findByCompanyId(company.getId(), PageRequest.of(0, 5));
+                            Page<Job> jobsPage = jobRepository.findByCompanyId(company.getId(), PageRequest.of(0, 3));
                             if (jobsPage != null && !jobsPage.getContent().isEmpty()) {
-                                prompt.append("Danh sách tin tuyển dụng gần đây:\n");
+                                prompt.append("Tin tuyển dụng gần đây:\n");
                                 for (Job job : jobsPage.getContent()) {
                                     prompt.append(" - [ID: ").append(job.getId()).append("] ").append(job.getTitle())
                                             .append(" (Cấp bậc: ").append(job.getLevel() != null ? job.getLevel() : "N/A")
@@ -288,7 +283,6 @@ public class GeminiChatService {
                             }
                         }
                     }
-                    prompt.append("Hãy sử dụng thông tin công ty và tin tuyển dụng trên để hỗ trợ nhà tuyển dụng hiệu quả nhất.\n");
                 }
             });
         }
@@ -305,16 +299,37 @@ public class GeminiChatService {
         List<String> errorLogs = new ArrayList<>();
 
         if (!cleanGeminiKey.isEmpty()) {
+            // Ưu tiên model đang hoạt động tốt nhất đã ghi nhớ trước đó
+            if (activeWorkingModel != null && modelChain.contains(activeWorkingModel)) {
+                try {
+                    long start = System.currentTimeMillis();
+                    String response = executeGeminiRequest(activeWorkingModel, systemPrompt, message, history, cleanGeminiKey);
+                    if (response != null && !response.isBlank()) {
+                        log.info("[Hirify AI] Phản hồi từ model [{}] trong {} ms", activeWorkingModel, (System.currentTimeMillis() - start));
+                        return response;
+                    }
+                } catch (Exception e) {
+                    log.warn("[Hirify AI] Model [{}] gặp sự cố, chuyển sang thử lại danh sách fallback: {}", activeWorkingModel, e.getMessage());
+                    activeWorkingModel = null;
+                }
+            }
+
             for (String targetModel : modelChain) {
                 try {
+                    long start = System.currentTimeMillis();
+                    log.info("[Hirify AI] Thử kết nối model: {}", targetModel);
                     String response = executeGeminiRequest(targetModel, systemPrompt, message, history, cleanGeminiKey);
                     if (response != null && !response.isBlank()) {
+                        activeWorkingModel = targetModel; // Ghi nhớ model này chạy tốt
+                        log.info("[Hirify AI] Model [{}] phản hồi thành công sau {} ms", targetModel, (System.currentTimeMillis() - start));
                         return response;
                     }
                 } catch (RestClientResponseException e) {
                     errorLogs.add("Model [" + targetModel + "] HTTP " + e.getStatusCode().value() + ": " + e.getResponseBodyAsString());
+                    log.warn("[Hirify AI] Model [{}] lỗi HTTP {}: {}", targetModel, e.getStatusCode().value(), e.getMessage());
                 } catch (Exception e) {
                     errorLogs.add("Model [" + targetModel + "] Lỗi kết nối: " + e.getMessage());
+                    log.warn("[Hirify AI] Model [{}] timeout/lỗi: {}", targetModel, e.getMessage());
                 }
             }
         }
@@ -333,9 +348,9 @@ public class GeminiChatService {
         if (!errorLogs.isEmpty()) {
             String combined = String.join("|", errorLogs);
             if (combined.contains("429") || combined.contains("RESOURCE_EXHAUSTED")) {
-                return "API Gemini của bạn đã tạm thời hết lượt gọi miễn phí (Quota 429). Vui lòng đợi 1 phút hoặc tạo API Key mới.";
+                return "API Gemini tạm thời hết lượt gọi miễn phí (Quota 429). Vui lòng đợi 1 phút hoặc thử lại sau.";
             }
-            return "Không thể kết nối tới Google Gemini. Chi tiết lỗi hệ thống: " + errorLogs.get(0);
+            return "Không thể kết nối tới Google Gemini. Chi tiết: " + errorLogs.get(0);
         }
 
         return "Hệ thống AI hiện đang tiếp nhận lượng truy cập cao. Vui lòng thử lại sau vài giây.";
@@ -360,61 +375,130 @@ public class GeminiChatService {
 
     private String executeGeminiRequest(String targetModel, String systemPrompt, String message, List<Map<String, String>> history, String key) {
         List<Map<String, Object>> contents = new ArrayList<>();
-        int maxHistory = 20;
+
+        // Giữ lại 4 tin nhắn gần nhất để tối ưu dung lượng context
+        int maxHistory = 4;
         int startIndex = (history != null) ? Math.max(0, history.size() - maxHistory) : 0;
         String lastRole = null;
-
         if (history != null) {
             for (int i = startIndex; i < history.size(); i++) {
                 Map<String, String> entry = history.get(i);
                 String sender = entry.get("sender");
                 String content = entry.get("content");
-
                 if (content != null && !content.isBlank()) {
                     String role = "USER".equalsIgnoreCase(sender) ? "user" : "model";
-                    if (role.equals(lastRole)) {
-                        continue;
+                    if (!role.equals(lastRole)) {
+                        contents.add(Map.of(
+                                "role", role,
+                                "parts", List.of(Map.of("text", content.trim()))
+                        ));
+                        lastRole = role;
                     }
-                    contents.add(Map.of(
-                            "role", role,
-                            "parts", List.of(Map.of("text", content))
-                    ));
-                    lastRole = role;
                 }
             }
         }
 
         contents.add(Map.of(
                 "role", "user",
-                "parts", List.of(Map.of("text", message))
+                "parts", List.of(Map.of("text", message.trim()))
         ));
+
+        // LỚP 1: Đặt giới hạn token 4096 (thoải mái cho mọi lộ trình dài)
+        Map<String, Object> generationConfig = new HashMap<>();
+        generationConfig.put("temperature", 0.7);
+        generationConfig.put("maxOutputTokens", 4096);
 
         Map<String, Object> body = new HashMap<>();
         body.put("system_instruction", Map.of("parts", List.of(Map.of("text", systemPrompt))));
         body.put("contents", contents);
+        body.put("generationConfig", generationConfig);
 
         URI targetUri = URI.create("https://generativelanguage.googleapis.com/v1beta/models/" + targetModel + ":generateContent?key=" + key);
-        JsonNode response = client.post()
+
+        String rawBody = client.post()
                 .uri(targetUri)
-                .header("x-goog-api-key", key)
+                .accept(MediaType.APPLICATION_JSON, MediaType.ALL)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)
                 .retrieve()
-                .body(JsonNode.class);
+                .body(String.class);
 
-        if (response != null) {
-            JsonNode parts = response.path("candidates").path(0).path("content").path("parts");
+        if (rawBody == null || rawBody.isBlank()) return null;
+
+        try {
+            JsonNode response = objectMapper.readTree(rawBody);
+            JsonNode candidate = response.path("candidates").path(0);
+            JsonNode parts = candidate.path("content").path("parts");
+
+            StringBuilder answer = new StringBuilder();
             if (parts.isArray() && parts.size() > 0) {
-                StringBuilder answer = new StringBuilder();
                 for (JsonNode part : parts) {
                     if (!part.path("thought").asBoolean(false) && part.has("text")) {
                         answer.append(part.path("text").asText());
                     }
                 }
-                if (answer.length() > 0 && !answer.toString().isBlank()) {
-                    return answer.toString().trim();
+            }
+
+            // LỚP 2: KIỂM TRA finishReason VÀ TỰ ĐỘNG TIẾP TỤC NẾU CHẠM TRẦN (MAX_TOKENS)
+            String finishReason = candidate.path("finishReason").asText("");
+            if ("MAX_TOKENS".equalsIgnoreCase(finishReason) && answer.length() > 0) {
+                log.warn("[Hirify AI] Phát hiện finishReason=MAX_TOKENS. Tự động kích hoạt cơ chế Continuation...");
+                String continuation = requestContinuation(targetModel, systemPrompt, contents, answer.toString(), key);
+                if (continuation != null && !continuation.isBlank()) {
+                    answer.append("\n").append(continuation);
                 }
             }
+
+            if (answer.length() > 0 && !answer.toString().isBlank()) {
+                return answer.toString().trim();
+            }
+        } catch (Exception e) {
+            log.error("[Hirify AI] Lỗi giải mã JSON phản hồi: {}", e.getMessage());
+        }
+        return null;
+    }
+
+    /**
+     * Tự động yêu cầu Gemini sinh tiếp phần còn dở nếu câu trả lời trước đó chạm trần MAX_TOKENS
+     */
+    private String requestContinuation(String targetModel, String systemPrompt, List<Map<String, Object>> originalContents, String previousAnswer, String key) {
+        try {
+            List<Map<String, Object>> contContents = new ArrayList<>(originalContents);
+            // Đưa phần đã trả lời dở làm lượt của model
+            contContents.add(Map.of("role", "model", "parts", List.of(Map.of("text", previousAnswer))));
+            // Gửi lệnh tiếp tục
+            contContents.add(Map.of("role", "user", "parts", List.of(Map.of("text", "Hãy tiếp tục viết tiếp từ đúng vị trí vừa bị ngắt ở trên, không lặp lại nội dung đã trình bày."))));
+
+            Map<String, Object> body = Map.of(
+                    "system_instruction", Map.of("parts", List.of(Map.of("text", systemPrompt))),
+                    "contents", contContents,
+                    "generationConfig", Map.of("temperature", 0.7, "maxOutputTokens", 2048)
+            );
+
+            URI targetUri = URI.create("https://generativelanguage.googleapis.com/v1beta/models/" + targetModel + ":generateContent?key=" + key);
+            String rawBody = client.post()
+                    .uri(targetUri)
+                    .accept(MediaType.APPLICATION_JSON, MediaType.ALL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(String.class);
+
+            if (rawBody != null && !rawBody.isBlank()) {
+                JsonNode response = objectMapper.readTree(rawBody);
+                JsonNode parts = response.path("candidates").path(0).path("content").path("parts");
+                if (parts.isArray() && parts.size() > 0) {
+                    StringBuilder contAnswer = new StringBuilder();
+                    for (JsonNode part : parts) {
+                        if (!part.path("thought").asBoolean(false) && part.has("text")) {
+                            contAnswer.append(part.path("text").asText());
+                        }
+                    }
+                    return contAnswer.toString().trim();
+                }
+            }
+        } catch (Exception e) {
+            log.error("[Hirify AI] Lỗi khi gọi Continuation: {}", e.getMessage());
         }
         return null;
     }
@@ -423,9 +507,8 @@ public class GeminiChatService {
         List<Map<String, String>> messages = new ArrayList<>();
         messages.add(Map.of("role", "system", "content", systemPrompt));
 
-        int maxHistory = 20;
+        int maxHistory = 4;
         int startIndex = (history != null) ? Math.max(0, history.size() - maxHistory) : 0;
-
         if (history != null) {
             for (int i = startIndex; i < history.size(); i++) {
                 Map<String, String> entry = history.get(i);
@@ -433,12 +516,12 @@ public class GeminiChatService {
                 String content = entry.get("content");
                 if (content != null && !content.isBlank()) {
                     String role = "USER".equalsIgnoreCase(sender) ? "user" : "assistant";
-                    messages.add(Map.of("role", role, "content", content));
+                    messages.add(Map.of("role", role, "content", content.trim()));
                 }
             }
         }
 
-        messages.add(Map.of("role", "user", "content", message));
+        messages.add(Map.of("role", "user", "content", message.trim()));
 
         Map<String, Object> body = Map.of(
                 "model", openAiModel,
@@ -465,4 +548,102 @@ public class GeminiChatService {
     public String chat(String message, boolean recruiter) {
         return chat(message, recruiter, null);
     }
+
+    /**
+     * STREAMING SSE: Trả về từng token theo thời gian thực (TTFT < 1 giây)
+     */
+    public org.springframework.web.servlet.mvc.method.annotation.SseEmitter streamChat(String message, boolean recruiter, String userEmail) {
+        org.springframework.web.servlet.mvc.method.annotation.SseEmitter emitter = 
+                new org.springframework.web.servlet.mvc.method.annotation.SseEmitter(60000L); // timeout 60s
+
+        String cleanGeminiKey = cleanKey(apikey);
+        if (cleanGeminiKey.isEmpty()) {
+            try {
+                emitter.send("Chưa cấu hình GEMINI_API_KEY trong file .env.local");
+                emitter.complete();
+            } catch (Exception ignored) {}
+            return emitter;
+        }
+
+        String systemPrompt = recruiter ? buildRecruiterSystemPrompt(userEmail) : buildCandidateSystemPrompt(userEmail);
+        List<Map<String, String>> history = loadChatHistory(userEmail);
+        String targetModel = (activeWorkingModel != null) ? activeWorkingModel : primaryModel;
+
+        // Chạy bất đồng bộ trong Thread riêng để đẩy stream về client
+        new Thread(() -> {
+            StringBuilder fullAiReply = new StringBuilder();
+            try {
+                String streamUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + targetModel + 
+                        ":streamGenerateContent?alt=sse&key=" + cleanGeminiKey;
+
+                List<Map<String, Object>> contents = new ArrayList<>();
+                int maxHistory = 4;
+                int startIndex = (history != null) ? Math.max(0, history.size() - maxHistory) : 0;
+                String lastRole = null;
+                if (history != null) {
+                    for (int i = startIndex; i < history.size(); i++) {
+                        Map<String, String> entry = history.get(i);
+                        String sender = entry.get("sender");
+                        String content = entry.get("content");
+                        if (content != null && !content.isBlank()) {
+                            String role = "USER".equalsIgnoreCase(sender) ? "user" : "model";
+                            if (!role.equals(lastRole)) {
+                                contents.add(Map.of("role", role, "parts", List.of(Map.of("text", content.trim()))));
+                                lastRole = role;
+                            }
+                        }
+                    }
+                }
+                contents.add(Map.of("role", "user", "parts", List.of(Map.of("text", message.trim()))));
+
+                Map<String, Object> body = Map.of(
+                        "system_instruction", Map.of("parts", List.of(Map.of("text", systemPrompt))),
+                        "contents", contents,
+                        "generationConfig", Map.of("temperature", 0.7, "maxOutputTokens", 800)
+                );
+
+                java.net.http.HttpClient httpClient = java.net.http.HttpClient.newHttpClient();
+                java.net.http.HttpRequest httpRequest = java.net.http.HttpRequest.newBuilder()
+                        .uri(URI.create(streamUrl))
+                        .header("Content-Type", "application/json")
+                        .POST(java.net.http.HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+                        .build();
+
+                java.net.http.HttpResponse<java.io.InputStream> httpResponse = 
+                        httpClient.send(httpRequest, java.net.http.HttpResponse.BodyHandlers.ofInputStream());
+
+                try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(httpResponse.body(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        if (line.startsWith("data: ")) {
+                            String json = line.substring(6).trim();
+                            if (!json.isEmpty()) {
+                                JsonNode node = objectMapper.readTree(json);
+                                JsonNode textNode = node.path("candidates").path(0).path("content").path("parts").path(0).path("text");
+                                if (!textNode.isMissingNode()) {
+                                    String chunkText = textNode.asText();
+                                    fullAiReply.append(chunkText);
+                                    // Đẩy từng đoạn chữ về trình duyệt ngay lập tức
+                                    emitter.send(chunkText);
+                                }
+                            }
+                        }
+                    }
+                }
+                emitter.complete();
+                // Lưu lại toàn bộ đoạn hội thoại vào database sau khi stream xong
+                saveChatSession(userEmail, message, fullAiReply.toString());
+                activeWorkingModel = targetModel;
+            } catch (Exception ex) {
+                log.error("[Hirify AI Stream] Lỗi luồng stream: {}", ex.getMessage());
+                try {
+                    emitter.completeWithError(ex);
+                } catch (Exception ignored) {}
+            }
+        }).start();
+
+        return emitter;
+    }
+
 }
