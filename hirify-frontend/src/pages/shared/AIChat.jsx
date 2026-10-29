@@ -1,4 +1,4 @@
-import { Bot, Send, Sparkles, UserRound, LoaderCircle, ShieldCheck } from 'lucide-react'
+import { Bot, Send, Sparkles, UserRound, LoaderCircle, ShieldCheck, Square } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
 import { useAuth } from '../../context/AuthContext'
@@ -46,6 +46,7 @@ export default function AIChat() {
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const scrollRef = useRef(null)
+  const abortControllerRef = useRef(null)
 
   useEffect(() => {
     setMessages([{ role: 'assistant', text: config.welcome(user?.name) }])
@@ -57,36 +58,53 @@ export default function AIChat() {
     if (element) element.scrollTop = element.scrollHeight
   }, [messages, sending])
 
+  const handleStop = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort()
+      abortControllerRef.current = null
+    }
+    setSending(false)
+  }
+
   async function send(text = input) {
     const question = text.trim()
     if (!question || sending) return
 
+    const controller = new AbortController()
+    abortControllerRef.current = controller
     setSending(true)
     setInput('')
+    
+    // Chỉ thêm tin nhắn người dùng, KHÔNG chèn tin nhắn rỗng của AI
     setMessages((prev) => [...prev, { role: 'user', text: question }])
 
     try {
-      const data = await chatApi.sendMessage(question)
+      // Dùng chatApi chính thống (qua Axios Interceptor để đảm bảo luôn có Token hợp lệ)
+      const data = await chatApi.sendMessage(question, controller.signal)
       const aiReply = data?.reply || data?.message || (typeof data === 'string' ? data : null)
       if (!aiReply?.trim()) throw new Error('Gemini không trả về nội dung.')
-
+      
       setMessages((prev) => [
         ...prev,
         { role: 'assistant', text: aiReply },
       ])
     } catch (error) {
+      if (error?.name === 'CanceledError' || error?.code === 'ERR_CANCELED' || controller.signal.aborted) {
+        return // Bấm dừng thì không báo lỗi
+      }
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
           text: error.response?.data?.message ||
-            error.message ||
-            'Không thể nhận phản hồi từ AI. Vui lòng thử lại sau.',
+                error.message ||
+                'Không thể nhận phản hồi từ AI. Vui lòng thử lại sau.',
           error: true,
         },
       ])
     } finally {
       setSending(false)
+      abortControllerRef.current = null
     }
   }
 
@@ -195,19 +213,30 @@ export default function AIChat() {
                 disabled={sending}
                 className="input min-h-14 flex-1 resize-none"
               />
-              <button
-                type="button"
-                onClick={() => send()}
-                disabled={!input.trim() || sending}
-                className="btn-primary flex h-14 shrink-0 items-center justify-center gap-2 px-5 disabled:cursor-not-allowed disabled:opacity-50"
-                aria-label="Gửi tin nhắn"
-              >
-                {sending ? (
-                  <LoaderCircle size={19} className="animate-spin" />
-                ) : (
+
+              {sending ? (
+                /* Nút DỪNG (◼) khi AI đang tạo câu trả lời */
+                <button
+                  type="button"
+                  onClick={handleStop}
+                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white transition-colors hover:bg-slate-800"
+                  aria-label="Dừng câu trả lời"
+                  title="Dừng phản hồi"
+                >
+                  <Square size={16} fill="currentColor" />
+                </button>
+              ) : (
+                /* Nút GỬI bình thường khi không gửi */
+                <button
+                  type="button"
+                  onClick={() => send()}
+                  disabled={!input.trim()}
+                  className="btn-primary flex h-14 shrink-0 items-center justify-center gap-2 px-5 disabled:cursor-not-allowed disabled:opacity-50"
+                  aria-label="Gửi tin nhắn"
+                >
                   <Send size={19} />
-                )}
-              </button>
+                </button>
+              )}
             </div>
             <p className="mt-3 text-xs text-slate-400">
               Enter để gửi · Shift + Enter để xuống dòng · AI có thể mắc sai sót.
