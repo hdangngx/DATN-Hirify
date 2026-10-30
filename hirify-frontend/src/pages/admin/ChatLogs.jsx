@@ -15,6 +15,7 @@ import {
   Calendar
 } from 'lucide-react';
 import api from '../../services/api';
+import AIMarkdown from '../../components/AIMarkdown';
 
 export default function AdminChatLogs() {
   const [logs, setLogs] = useState([]);
@@ -362,18 +363,21 @@ export default function AdminChatLogs() {
                       >
                         {isUser ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
                       </div>
-
                       <div
-                        className={`p-4 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap shadow-xs ${
+                        className={`p-4 rounded-2xl text-sm leading-relaxed shadow-xs ${
                           isUser
-                            ? 'bg-emerald-600 text-white rounded-tr-none'
+                            ? 'bg-emerald-600 text-white rounded-tr-none whitespace-pre-wrap'
                             : 'bg-white text-gray-800 border border-gray-200 rounded-tl-none'
                         }`}
                       >
                         <div className="text-[11px] font-semibold mb-1 opacity-75">
                           {isUser ? selectedSession.userFullName || 'Người dùng' : 'Trợ lý Hirify AI'}
                         </div>
-                        {msg.content}
+                        {isUser ? (
+                          msg.content
+                        ) : (
+                          <AIMarkdown content={msg.content} />
+                        )}
                       </div>
                     </div>
                   );
