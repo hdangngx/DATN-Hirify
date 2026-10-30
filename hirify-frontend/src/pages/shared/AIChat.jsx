@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
 import { useAuth } from '../../context/AuthContext'
 import chatApi from '../../services/chatApi'
+import AIMarkdown from '../../components/AIMarkdown'
 
 const configs = {
   candidate: {
@@ -74,7 +75,7 @@ export default function AIChat() {
     abortControllerRef.current = controller
     setSending(true)
     setInput('')
-    
+
     // Chỉ thêm tin nhắn người dùng, KHÔNG chèn tin nhắn rỗng của AI
     setMessages((prev) => [...prev, { role: 'user', text: question }])
 
@@ -83,7 +84,6 @@ export default function AIChat() {
       const data = await chatApi.sendMessage(question, controller.signal)
       const aiReply = data?.reply || data?.message || (typeof data === 'string' ? data : null)
       if (!aiReply?.trim()) throw new Error('Gemini không trả về nội dung.')
-      
       setMessages((prev) => [
         ...prev,
         { role: 'assistant', text: aiReply },
@@ -97,8 +97,8 @@ export default function AIChat() {
         {
           role: 'assistant',
           text: error.response?.data?.message ||
-                error.message ||
-                'Không thể nhận phản hồi từ AI. Vui lòng thử lại sau.',
+            error.message ||
+            'Không thể nhận phản hồi từ AI. Vui lòng thử lại sau.',
           error: true,
         },
       ])
@@ -149,15 +149,19 @@ export default function AIChat() {
                   </div>
                 )}
                 <div
-                  className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-3 text-base leading-7 ${
+                  className={`max-w-[85%] break-words rounded-2xl px-4 py-3 text-base leading-7 ${
                     message.role === 'user'
-                      ? 'rounded-tr-md bg-slate-950 text-white'
+                      ? 'rounded-tr-md bg-slate-950 text-white whitespace-pre-wrap'
                       : message.error
-                      ? 'rounded-tl-md border border-red-200 bg-red-50 text-red-700'
-                      : 'rounded-tl-md border border-slate-200 bg-white text-slate-700'
+                      ? 'rounded-tl-md border border-red-200 bg-red-50 text-red-700 whitespace-pre-wrap'
+                      : 'rounded-tl-md border border-slate-200 bg-white text-slate-700 shadow-xs'
                   }`}
                 >
-                  {message.text}
+                  {message.role === 'assistant' && !message.error ? (
+                    <AIMarkdown content={message.text} />
+                  ) : (
+                    message.text
+                  )}
                 </div>
                 {message.role === 'user' && (
                   <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-200 text-slate-600">
@@ -215,7 +219,7 @@ export default function AIChat() {
               />
 
               {sending ? (
-                /* Nút DỪNG (◼) khi AI đang tạo câu trả lời */
+                /* Nút DỪNG khi AI đang tạo câu trả lời */
                 <button
                   type="button"
                   onClick={handleStop}
@@ -238,6 +242,7 @@ export default function AIChat() {
                 </button>
               )}
             </div>
+
             <p className="mt-3 text-xs text-slate-400">
               Enter để gửi · Shift + Enter để xuống dòng · AI có thể mắc sai sót.
             </p>
