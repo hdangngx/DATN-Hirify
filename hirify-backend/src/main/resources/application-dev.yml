@@ -1,6 +1,5 @@
 server:
   port: 8080
-
 spring:
   # --- CẤU HÌNH DATABASE (Mặc định dùng H2 In-Memory để test local nhanh không cần bật PostgreSQL) ---
   datasource:
@@ -14,35 +13,59 @@ spring:
   # username: postgres
   # password: postgres
 
+  # BỔ SUNG: Cấu hình Mail SMTP cho môi trường dev
+  mail:
+    host: ${SPRING_MAIL_HOST:smtp.gmail.com}
+    port: ${SPRING_MAIL_PORT:587}
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+  # BỔ SUNG: Cấu hình Redis cho môi trường dev
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2000ms
+
   # --- CẤU HÌNH H2 CONSOLE ---
   h2:
     console:
       enabled: true
       path: /h2-console
-      settings:
-        web-allow-others: true
-
+    settings:
+      web-allow-others: true
   # --- CẤU HÌNH JPA / HIBERNATE ---
   jpa:
     hibernate:
       ddl-auto: none # Sử dụng schema.sql và data.sql để kiểm soát bảng
-    show-sql: true
+      show-sql: true
     properties:
       hibernate:
         format_sql: true
         database-platform: org.hibernate.dialect.H2Dialect # Đổi thành org.hibernate.dialect.PostgreSQLDialect khi dùng PostgreSQL
-
   # --- TỰ ĐỘNG CHẠY SCHEMA VÀ SEED DATA ---
   sql:
     init:
       mode: always
-
   # --- CẤU HÌNH JWT (SECURITY) ---
   jwt:
     secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
     expiration: 86400000 # 24 giờ (tính bằng millisecond)
     refresh-token:
       expiration: 604800000 # 7 ngày
+
+# BỔ SUNG: Cấu hình OTP cho môi trường dev
+app:
+  otp:
+    expiration-ms: ${OTP_EXPIRATION_MS:600000} # 10 phút (600.000 ms)
+    max-attempts: ${OTP_MAX_ATTEMPTS:5}        # Giới hạn 5 lần nhập sai
 
   # --- CẤU HÌNH AI API KEYS (CHATBOT & RECOMMENDATIONS) ---
   ai:

@@ -164,7 +164,7 @@ export default function AdminChatLogs() {
               placeholder="Tìm kiếm theo tiêu đề phiên, tên hoặc email người dùng..."
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              className="w-full pl-10 pr-10 py-2.5 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm"
+              className="w-full pl-10 pr-10 py-2.5 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
             />
             {searchInput && (
               <button

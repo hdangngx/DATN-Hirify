@@ -161,21 +161,21 @@ const Companies = () => {
     switch (status) {
       case 'APPROVED':
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 border border-emerald-200">
             <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-emerald-500"></span>
             Đã xác minh
           </span>
         );
       case 'PENDING':
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-200">
             <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-amber-500 animate-pulse"></span>
             Chờ duyệt
           </span>
         );
       case 'REJECTED':
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-100 text-rose-800 border border-rose-200">
             <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-rose-500"></span>
             Từ chối
           </span>
@@ -196,8 +196,8 @@ const Companies = () => {
         <div
           className={`fixed top-4 right-4 z-50 p-4 rounded-xl shadow-lg border text-sm font-medium transition-all transform duration-300 ${
             notification.type === 'error'
-              ? 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950 dark:border-rose-800 dark:text-rose-200'
-              : 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950 dark:border-emerald-800 dark:text-emerald-200'
+              ? 'bg-rose-50 border-rose-200 text-rose-800'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
           }`}
         >
           {notification.message}
@@ -207,18 +207,18 @@ const Companies = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Building2 className="w-7 h-7 text-emerald-600 dark:text-emerald-400" />
+          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
+            <Building2 className="w-7 h-7 text-emerald-600" />
             Quản lý doanh nghiệp
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-sm text-slate-500 mt-1">
             Xác minh hồ sơ công ty và quản lý đối tác tuyển dụng trên hệ thống (Tổng: {totalElements} doanh nghiệp)
           </p>
         </div>
         <button
           onClick={fetchCompanies}
           disabled={loading}
-          className="inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors shadow-sm disabled:opacity-50"
+          className="inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors shadow-sm disabled:opacity-50"
         >
           <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin text-emerald-600' : ''}`} />
           Làm mới
@@ -226,7 +226,7 @@ const Companies = () => {
       </div>
 
       {/* Tìm kiếm & Bộ lọc */}
-      <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4 md:space-y-0 md:flex md:items-center md:justify-between md:gap-4">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-4 md:space-y-0 md:flex md:items-center md:justify-between md:gap-4">
         <form onSubmit={handleSearchSubmit} className="relative flex-1">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
@@ -234,13 +234,13 @@ const Companies = () => {
             placeholder="Tìm theo tên công ty, địa chỉ..."
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-900 dark:text-white placeholder-slate-400"
+            className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-900 placeholder-slate-400"
           />
         </form>
 
         <div className="flex items-center gap-2 overflow-x-auto pb-2 md:pb-0">
           <Filter className="w-4 h-4 text-slate-400 shrink-0 ml-1" />
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider shrink-0 mr-1">
+          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider shrink-0 mr-1">
             Trạng thái:
           </span>
           {[
@@ -257,8 +257,8 @@ const Companies = () => {
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
                 statusFilter === tab.id
-                  ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/20'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
               {tab.label}
@@ -268,11 +268,11 @@ const Companies = () => {
       </div>
 
       {/* Bảng Doanh nghiệp */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         {loading ? (
           <div className="p-12 text-center">
             <RefreshCw className="w-8 h-8 text-emerald-600 animate-spin mx-auto mb-3" />
-            <p className="text-sm text-slate-500 dark:text-slate-400">Đang tải danh sách doanh nghiệp...</p>
+            <p className="text-sm text-slate-500">Đang tải danh sách doanh nghiệp...</p>
           </div>
         ) : error ? (
           <div className="p-12 text-center">
@@ -287,15 +287,15 @@ const Companies = () => {
           </div>
         ) : companies.length === 0 ? (
           <div className="p-12 text-center">
-            <Building2 className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto mb-3" />
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">Không tìm thấy doanh nghiệp nào</h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Thử điều chỉnh từ khóa hoặc bộ lọc trạng thái.</p>
+            <Building2 className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+            <h3 className="text-base font-semibold text-slate-900">Không tìm thấy doanh nghiệp nào</h3>
+            <p className="text-sm text-slate-500 mt-1">Thử điều chỉnh từ khóa hoặc bộ lọc trạng thái.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                   <th className="py-4 px-6">Doanh nghiệp</th>
                   <th className="py-4 px-6">Quy mô & Địa chỉ</th>
                   <th className="py-4 px-6">Tin đang mở</th>
@@ -303,22 +303,22 @@ const Companies = () => {
                   <th className="py-4 px-6 text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+              <tbody className="divide-y divide-slate-200 text-sm">
                 {companies.map((company) => (
-                  <tr key={company.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                  <tr key={company.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-4 px-6">
                       <div className="flex items-center gap-3">
                         {company.logoUrl ? (
-                          <img src={company.logoUrl} alt={company.name} className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700" />
+                          <img src={company.logoUrl} alt={company.name} className="w-10 h-10 rounded-xl object-cover border border-slate-200" />
                         ) : (
-                          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-bold text-sm">
+                          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 font-bold text-sm">
                             <Building2 className="w-5 h-5" />
                           </div>
                         )}
                         <div>
                           <div
                             onClick={() => setSelectedCompany(company)}
-                            className="font-semibold text-slate-900 dark:text-white hover:text-emerald-600 transition-colors cursor-pointer"
+                            className="font-semibold text-slate-900 hover:text-emerald-600 transition-colors cursor-pointer"
                           >
                             {company.name}
                           </div>
@@ -338,7 +338,7 @@ const Companies = () => {
                       </div>
                     </td>
                     <td className="py-4 px-6">
-                      <div className="flex items-center gap-1 text-slate-700 dark:text-slate-300 font-medium">
+                      <div className="flex items-center gap-1 text-slate-700 font-medium">
                         <Users className="w-3.5 h-3.5 text-slate-400 mr-1" />
                         {company.companySize || 'Chưa cập nhật'}
                       </div>
@@ -348,7 +348,7 @@ const Companies = () => {
                       </div>
                     </td>
                     <td className="py-4 px-6 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">
                         <Briefcase className="w-3.5 h-3.5 text-emerald-600" />
                         {company.openJobs || 0} tin đăng
                       </span>
@@ -361,7 +361,7 @@ const Companies = () => {
                         <button
                           onClick={() => setSelectedCompany(company)}
                           title="Xem chi tiết"
-                          className="p-2 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors"
+                          className="p-2 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
                         >
                           <Eye className="w-4 h-4" />
                         </button>
@@ -370,7 +370,7 @@ const Companies = () => {
                             onClick={() => handleApprove(company.id)}
                             disabled={actionLoading}
                             title="Xác minh công ty"
-                            className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors disabled:opacity-50"
+                            className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors disabled:opacity-50"
                           >
                             <CheckCircle className="w-4 h-4" />
                           </button>
@@ -380,7 +380,7 @@ const Companies = () => {
                             onClick={() => openRejectModal(company.id)}
                             disabled={actionLoading}
                             title="Từ chối xác minh"
-                            className="p-2 rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition-colors disabled:opacity-50"
+                            className="p-2 rounded-lg text-amber-600 hover:bg-amber-50 transition-colors disabled:opacity-50"
                           >
                             <XCircle className="w-4 h-4" />
                           </button>
@@ -389,7 +389,7 @@ const Companies = () => {
                           onClick={() => openDeleteModal(company.id)}
                           disabled={actionLoading}
                           title="Xóa công ty"
-                          className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors disabled:opacity-50"
+                          className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 transition-colors disabled:opacity-50"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -404,22 +404,22 @@ const Companies = () => {
 
         {/* Phân trang */}
         {totalPages > 1 && (
-          <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/30">
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              Trang <span className="font-semibold text-slate-900 dark:text-white">{page + 1}</span> / {totalPages} (Tổng số {totalElements} kết quả)
+          <div className="p-4 border-t border-slate-200 flex items-center justify-between bg-slate-50">
+            <span className="text-xs text-slate-500">
+              Trang <span className="font-semibold text-slate-900">{page + 1}</span> / {totalPages} (Tổng số {totalElements} kết quả)
             </span>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
                 disabled={page === 0 || loading}
-                className="p-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 disabled:opacity-40"
+                className="p-2 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
                 disabled={page >= totalPages - 1 || loading}
-                className="p-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 disabled:opacity-40"
+                className="p-2 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -431,34 +431,34 @@ const Companies = () => {
       {/* Modal Chi tiết Doanh nghiệp */}
       {selectedCompany && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden my-8">
-            <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between">
+          <div className="bg-white rounded-2xl max-w-xl w-full border border-slate-200 shadow-2xl overflow-hidden my-8">
+            <div className="p-6 border-b border-slate-200 flex items-start justify-between">
               <div className="flex items-center gap-4">
                 {selectedCompany.logoUrl ? (
-                  <img src={selectedCompany.logoUrl} alt={selectedCompany.name} className="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-700" />
+                  <img src={selectedCompany.logoUrl} alt={selectedCompany.name} className="w-12 h-12 rounded-xl object-cover border border-slate-200" />
                 ) : (
-                  <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-emerald-600 font-bold text-lg">
+                  <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 font-bold text-lg">
                     <Building2 className="w-6 h-6" />
                   </div>
                 )}
                 <div>
-                  <h3 className="text-xl font-bold text-slate-900 dark:text-white">{selectedCompany.name}</h3>
+                  <h3 className="text-xl font-bold text-slate-900">{selectedCompany.name}</h3>
                   <div className="mt-1">{renderStatusBadge(selectedCompany.status)}</div>
                 </div>
               </div>
               <button
                 onClick={() => setSelectedCompany(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto text-sm">
-              <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-800">
+              <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
                 <div>
                   <span className="text-xs text-slate-400 block">Quy mô</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedCompany.companySize || 'Chưa cập nhật'}</span>
+                  <span className="font-semibold text-slate-800">{selectedCompany.companySize || 'Chưa cập nhật'}</span>
                 </div>
                 <div>
                   <span className="text-xs text-slate-400 block">Website</span>
@@ -472,22 +472,22 @@ const Companies = () => {
                 </div>
                 <div className="col-span-2">
                   <span className="text-xs text-slate-400 block">Địa điểm trụ sở</span>
-                  <span className="font-medium text-slate-800 dark:text-slate-200">{selectedCompany.address || 'Chưa thông báo'}</span>
+                  <span className="font-medium text-slate-800">{selectedCompany.address || 'Chưa thông báo'}</span>
                 </div>
               </div>
 
               <div>
-                <h4 className="font-bold text-slate-900 dark:text-white mb-2">Giới thiệu doanh nghiệp:</h4>
-                <div className="whitespace-pre-line text-slate-600 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800/30 p-4 rounded-xl">
+                <h4 className="font-bold text-slate-900 mb-2">Giới thiệu doanh nghiệp:</h4>
+                <div className="whitespace-pre-line text-slate-600 leading-relaxed bg-slate-50 p-4 rounded-xl">
                   {selectedCompany.description || 'Chưa có thông tin giới thiệu.'}
                 </div>
               </div>
             </div>
 
-            <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3 bg-slate-50/50 dark:bg-slate-800/50">
+            <div className="p-4 border-t border-slate-200 flex items-center justify-end gap-3 bg-slate-50">
               <button
                 onClick={() => setSelectedCompany(null)}
-                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100"
+                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100"
               >
                 Đóng
               </button>
@@ -508,9 +508,9 @@ const Companies = () => {
       {/* Modal Nhập lý do từ chối */}
       {rejectModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl p-6">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Từ chối xác minh doanh nghiệp</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl p-6">
+            <h3 className="text-lg font-bold text-slate-900 mb-2">Từ chối xác minh doanh nghiệp</h3>
+            <p className="text-xs text-slate-500 mb-4">
               Vui lòng nhập lý do từ chối hồ sơ doanh nghiệp này.
             </p>
             <textarea
@@ -518,12 +518,12 @@ const Companies = () => {
               placeholder="VD: Không đủ thông tin xác minh tính hợp pháp của doanh nghiệp..."
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
-              className="w-full p-3 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 text-slate-900 dark:text-white placeholder-slate-400 mb-4"
+              className="w-full p-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-900 placeholder-slate-400 mb-4"
             />
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => setRejectModalOpen(false)}
-                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100"
+                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100"
               >
                 Hủy bỏ
               </button>
@@ -542,18 +542,18 @@ const Companies = () => {
       {/* Modal Xác nhận xóa */}
       {deleteModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full border border-slate-200 dark:border-slate-800 shadow-2xl p-6 text-center">
-            <div className="w-12 h-12 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto mb-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full border border-slate-200 shadow-2xl p-6 text-center">
+            <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4">
               <AlertCircle className="w-6 h-6" />
             </div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1">Xác nhận xóa doanh nghiệp?</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
+            <h3 className="text-base font-bold text-slate-900 mb-1">Xác nhận xóa doanh nghiệp?</h3>
+            <p className="text-xs text-slate-500 mb-6">
               Lưu ý: Thao tác này sẽ đồng thời xóa toàn bộ các tin tuyển dụng và hồ sơ ứng tuyển liên quan tới công ty này.
             </p>
             <div className="flex justify-center gap-3">
               <button
                 onClick={() => setDeleteModalOpen(false)}
-                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100"
+                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100"
               >
                 Hủy
               </button>

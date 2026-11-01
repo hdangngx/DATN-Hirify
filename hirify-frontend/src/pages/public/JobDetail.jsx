@@ -93,7 +93,6 @@ export default function JobDetail() {
       : [...ids, jobId]
     localStorage.setItem(SAVED_JOBS_KEY, JSON.stringify(next))
     setSaved(next.includes(jobId))
-    // Phát sự kiện để cập nhật đồng bộ các trang khác (ví dụ: SavedJobs)
     window.dispatchEvent(new Event('hirify:saved-jobs-changed'))
   }
 
@@ -222,7 +221,6 @@ export default function JobDetail() {
             <ArrowLeft size={17} />
             Quay lại việc làm
           </Link>
-
           <div className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
             <div className="min-w-0">
               <StatusBadge status={job.status} />
@@ -260,7 +258,6 @@ export default function JobDetail() {
                 </div>
               </div>
             </div>
-
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
@@ -347,7 +344,6 @@ export default function JobDetail() {
             <p className="mt-3 text-base leading-7 text-muted">
               Gửi CV của bạn trực tiếp tới nhà tuyển dụng trên Hirify.
             </p>
-
             <button
               type="button"
               onClick={openApplyModal}
@@ -357,7 +353,6 @@ export default function JobDetail() {
               Ứng tuyển ngay
               <ArrowRight size={18} />
             </button>
-
             {job.status && job.status !== 'PUBLISHED' && (
               <p className="mt-3 text-sm text-[#9a5548]">
                 Tin tuyển dụng này hiện không nhận hồ sơ.
@@ -365,7 +360,6 @@ export default function JobDetail() {
             )}
 
             <div className="my-6 border-t border-[#e4e8e1]" />
-
             <Meta label="Công ty" value={companyName} />
             <Meta label="Địa điểm" value={job.location || 'Chưa cập nhật'} />
             <Meta
@@ -479,7 +473,6 @@ export default function JobDetail() {
                 </option>
               ))}
             </select>
-
             <label className="label mt-5">Lời nhắn cho nhà tuyển dụng</label>
             <textarea
               className="input min-h-36 resize-y"

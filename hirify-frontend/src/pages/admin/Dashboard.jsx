@@ -85,7 +85,6 @@ export default function AdminDashboard() {
         <section className="card p-5 sm:p-6">
           <h2 className="text-lg font-semibold text-ink">Người dùng mới (từ CSDL)</h2>
           <p className="mt-1 text-sm text-muted">Tài khoản vừa đăng ký trên hệ thống.</p>
-
           <div className="mt-4 divide-y divide-[#edf0eb]">
             {users.length === 0 ? (
               <p className="py-4 text-sm text-muted">Chưa có dữ liệu người dùng.</p>
@@ -111,7 +110,6 @@ export default function AdminDashboard() {
         <section className="card p-5 sm:p-6">
           <h2 className="text-lg font-semibold text-ink">Tin tuyển dụng mới nhất</h2>
           <p className="mt-1 text-sm text-muted">Bài đăng thực tế từ Nhà tuyển dụng.</p>
-
           <div className="mt-4 divide-y divide-[#edf0eb]">
             {jobs.length === 0 ? (
               <p className="py-4 text-sm text-muted">Chưa có bài đăng tuyển dụng nào.</p>

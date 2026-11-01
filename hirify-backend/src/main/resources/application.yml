@@ -5,13 +5,34 @@ server:
       charset: UTF-8
       enabled: true
       force: true
-
 spring:
   datasource:
     url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/jobportal_db}
     username: ${POSTGRES_USER:postgres}
     password: ${POSTGRES_PASSWORD:root}
     driver-class-name: org.postgresql.Driver
+  
+  # BỔ SUNG: Cấu hình kết nối Mail SMTP
+  mail:
+    host: ${SPRING_MAIL_HOST:smtp.gmail.com}
+    port: ${SPRING_MAIL_PORT:587}
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+  # BỔ SUNG: Cấu hình kết nối Redis
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2000ms
+
   jackson:
     serialization:
       fail-on-empty-beans: false
@@ -22,7 +43,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+      show-sql: true
     properties:
       hibernate:
         format_sql: true
@@ -35,16 +56,21 @@ app:
     secret: ${JWT_SECRET:9a2f8c4e7b1d3f6a8c0e2b4d6f8a1c3e5b7d9f0a2c4e6b8d0e2f4a6c8b0d2e4f}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
 
-ai:
-  matching:
-    strategy: ${AI_MATCHING_STRATEGY:BOTH}
-  gemini:
-    api-key: ${GEMINI_API_KEY:}
-    model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
-    fallback-models: ${GEMINI_FALLBACK_MODELS:gemini-3.8-flash,gemini-3.6-flash,gemini-3.1-flash-lite}
-  openai:
-    api-key: ${OPENAI_API_KEY:}
-    model: ${OPENAI_MODEL:gpt-3.5-turbo}
+  # BỔ SUNG: Cấu hình thời gian hết hạn (TTL) và số lần thử sai cho OTP
+  otp:
+    expiration-ms: ${OTP_EXPIRATION_MS:600000} # 10 phút (600.000 ms)
+    max-attempts: ${OTP_MAX_ATTEMPTS:5}        # Giới hạn 5 lần nhập sai
+
+  ai:
+    matching:
+      strategy: ${AI_MATCHING_STRATEGY:BOTH}
+    gemini:
+      api-key: ${GEMINI_API_KEY:}
+      model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+      fallback-models: ${GEMINI_FALLBACK_MODELS:gemini-3.8-flash,gemini-3.6-flash,gemini-3.1-flash-lite}
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+      model: ${OPENAI_MODEL:gpt-3.5-turbo}
 
 springdoc:
   api-docs:

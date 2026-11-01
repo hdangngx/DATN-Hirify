@@ -116,7 +116,6 @@ export default function CandidateProfile() {
         portfolioUrl,
         skillIds: selectedSkillIds,
       }
-
       const updatedProfile = await candidateApi.updateProfile(requestData)
       if (updatedProfile) {
         setProfile(updatedProfile)
@@ -293,6 +292,23 @@ export default function CandidateProfile() {
                   value={experienceYears}
                   onChange={(e) => setExperienceYears(e.target.value)}
                   placeholder="Nhập số năm kinh nghiệm..."
+                />
+              )}
+            </div>
+
+            <div>
+              <label className="label">Vị trí mong muốn</label>
+              {!isEditing ? (
+                <p className="text-base text-slate-700">
+                  {desiredPosition || 'Chưa cập nhật'}
+                </p>
+              ) : (
+                <input
+                  type="text"
+                  className="input"
+                  value={desiredPosition}
+                  onChange={(e) => setDesiredPosition(e.target.value)}
+                  placeholder="Ví dụ: Backend Developer, Tech Lead..."
                 />
               )}
             </div>

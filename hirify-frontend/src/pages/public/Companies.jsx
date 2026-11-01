@@ -64,7 +64,6 @@ export default function Companies() {
               Tìm hiểu doanh nghiệp, quy mô, địa điểm và các cơ hội tuyển dụng đang có trên Hirify.
             </p>
           </div>
-
           <form onSubmit={handleSearch} className="mt-8 flex max-w-4xl flex-col gap-3 sm:flex-row">
             <label className="flex min-h-16 flex-1 items-center gap-3 rounded-xl border border-[#dce2d8] bg-white px-5 shadow-sm">
               <Search size={21} className="shrink-0 text-jade-700" />
@@ -168,7 +167,6 @@ function CompanyCard({ company }) {
           )}
         </div>
       </div>
-
       <div className="mt-6 space-y-3 border-t border-[#edf0eb] pt-5">
         <div className="flex items-start gap-2.5 text-base text-[#5f685c]">
           <MapPin size={18} className="mt-1 shrink-0 text-jade-700" />
@@ -179,7 +177,6 @@ function CompanyCard({ company }) {
           <span>{company.companySize || 'Chưa cập nhật quy mô'}</span>
         </div>
       </div>
-
       <div className="mt-auto pt-6">
         <div className="flex items-center justify-between rounded-xl bg-jade-50 px-4 py-3">
           <span className="font-semibold text-jade-800">

@@ -63,33 +63,33 @@ public class SecurityConfig {
                 })
             )
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                // Public APIs
-                .requestMatchers(
-                    "/api/v1/auth/**",
-                    "/v3/api-docs/**",
-                    "/swagger-ui/**",
-                    "/swagger-ui.html"
-                ).permitAll()
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/v1/jobs/**",
-                    "/api/v1/companies/**",
-                    "/api/v1/skills/**",
-                    "/api/v1/home/**"
-                ).permitAll()
-                // Chatbot AI: Candidate + Recruiter
-                .requestMatchers("/api/v1/chat/**")
+            .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+            // Public APIs
+            .requestMatchers(
+                "/api/v1/auth/**",
+                "/v3/api-docs/**",
+                "/swagger-ui/**",
+                "/swagger-ui.html"
+            ).permitAll()
+            .requestMatchers(
+                HttpMethod.GET,
+                "/api/v1/jobs/**",
+                "/api/v1/companies/**",
+                "/api/v1/skills/**",
+                "/api/v1/home/**"
+            ).permitAll()
+            // Chatbot AI: Candidate + Recruiter
+            .requestMatchers("/api/v1/chat/**")
                 .hasAnyAuthority("ROLE_CANDIDATE", "ROLE_RECRUITER")
-                // Recruiter APIs
-                .requestMatchers("/api/v1/recruiter/**")
+            // Recruiter APIs
+            .requestMatchers("/api/v1/recruiter/**")
                 .hasAuthority("ROLE_RECRUITER")
-                // Admin APIs
-                .requestMatchers("/api/v1/admin/**")
+            // Admin APIs
+            .requestMatchers("/api/v1/admin/**")
                 .hasAnyAuthority("ROLE_ADMIN", "ADMIN")
-                // Các API còn lại yêu cầu đăng nhập
-                .anyRequest().authenticated()
-            )
+            // Các API còn lại yêu cầu đăng nhập
+            .anyRequest().authenticated()
+        )
             .headers(headers -> headers.frameOptions(frame -> frame.disable()))
             .addFilterBefore(
                 jwtAuthenticationFilter,

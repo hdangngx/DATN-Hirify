@@ -1,3 +1,4 @@
+// src/context/AuthContext.jsx
 import {
   createContext,
   useContext,
@@ -6,10 +7,12 @@ import {
   useState,
 } from 'react'
 import {
+  authService,
   loginApi,
   getMeApi,
   logoutApi,
 } from '../services/authService'
+import { clearAllTokens } from '../services/api'
 
 const AuthContext = createContext(null)
 
@@ -30,28 +33,20 @@ function normalizeUser(data) {
         .slice(-2)
         .join('')
         .toUpperCase() ||
-      'HR',
+      'US',
   }
-}
-
-function clearAuthStorage() {
-  localStorage.removeItem('hirify_user')
-  localStorage.removeItem('hirify_access_token')
-  localStorage.removeItem('hirify_refresh_token')
-  localStorage.removeItem('hirify_token')
-  localStorage.removeItem('jobspace_user')
-  localStorage.removeItem('jobspace_token')
 }
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [isAuthLoading, setIsAuthLoading] = useState(true)
 
+  // Khôi phục session khi tải lại trang (F5)
   useEffect(() => {
     const restoreSession = async () => {
       const accessToken = localStorage.getItem('hirify_access_token')
       if (!accessToken) {
-        clearAuthStorage()
+        clearAllTokens()
         setIsAuthLoading(false)
         return
       }
@@ -61,8 +56,7 @@ export function AuthProvider({ children }) {
         setUser(currentUser)
         localStorage.setItem('hirify_user', JSON.stringify(currentUser))
       } catch (err) {
-        // Xóa phiên lặng lẽ không bắn Uncaught Exception
-        clearAuthStorage()
+        clearAllTokens()
         setUser(null)
       } finally {
         setIsAuthLoading(false)
@@ -71,59 +65,78 @@ export function AuthProvider({ children }) {
     restoreSession()
   }, [])
 
+  // Đăng nhập
   const login = async (email, password) => {
     try {
-      const response = await loginApi({
-        email,
-        password,
-      })
+      const response = await loginApi({ email, password })
       const { accessToken, refreshToken } = response.data || {}
       if (!accessToken) {
-        throw new Error('Backend không trả về access token')
+        throw new Error('Backend không trả về Access Token.')
       }
+
       localStorage.setItem('hirify_access_token', accessToken)
       if (refreshToken) {
         localStorage.setItem('hirify_refresh_token', refreshToken)
       }
+
       const meResponse = await getMeApi()
       const currentUser = normalizeUser(meResponse.data)
       setUser(currentUser)
       localStorage.setItem('hirify_user', JSON.stringify(currentUser))
       return currentUser
     } catch (error) {
-      clearAuthStorage()
+      clearAllTokens()
       setUser(null)
       throw error
     }
   }
 
+  // Đăng ký
+  const register = async (registerData) => {
+    return await authService.register(registerData)
+  }
+
+  // Đăng xuất
   const logout = async () => {
     try {
       await logoutApi()
     } catch {
-      // Bỏ qua lỗi logout phía backend
+      // Bỏ qua lỗi server khi logout
     } finally {
-      clearAuthStorage()
+      clearAllTokens()
       setUser(null)
     }
+  }
+
+  // Phương thức hỗ trợ Quên & Đặt lại mật khẩu
+  const forgotPassword = async (email) => {
+    return await authService.forgotPassword(email)
+  }
+
+  const verifyOtp = async (email, otp) => {
+    return await authService.verifyOtp(email, otp)
+  }
+
+  const resetPassword = async (resetSessionToken, newPassword) => {
+    return await authService.resetPassword(resetSessionToken, newPassword)
   }
 
   const value = useMemo(
     () => ({
       user,
       login,
+      register,
       logout,
+      forgotPassword,
+      verifyOtp,
+      resetPassword,
       isAuthenticated: Boolean(user),
       isAuthLoading,
     }),
     [user, isAuthLoading]
   )
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  )
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
 export function useAuth() {

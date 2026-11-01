@@ -53,6 +53,44 @@ function normalizeCategory(value) {
   return legacyCategoryMap[value] || value
 }
 
+const legacyJobTypeMap = {
+  full_time: 'FULL_TIME',
+  'full-time': 'FULL_TIME',
+  'toàn thời gian': 'FULL_TIME',
+  toan_thoi_gian: 'FULL_TIME',
+  part_time: 'PART_TIME',
+  'part-time': 'PART_TIME',
+  'bán thời gian': 'PART_TIME',
+  ban_thoi_gian: 'PART_TIME',
+  internship: 'INTERNSHIP',
+  intern: 'INTERNSHIP',
+  'thực tập': 'INTERNSHIP',
+  thuc_tap: 'INTERNSHIP',
+  remote: 'REMOTE',
+  'làm từ xa': 'REMOTE',
+  'từ xa': 'REMOTE',
+  tu_xa: 'REMOTE',
+}
+
+const ALLOWED_JOB_TYPES = new Set([
+  'FULL_TIME',
+  'PART_TIME',
+  'INTERNSHIP',
+  'REMOTE',
+])
+
+function normalizeJobType(value) {
+  if (value == null) return ''
+  const key = String(value)
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+  const mapped = legacyJobTypeMap[key]
+  if (mapped) return mapped
+  const enumValue = key.toUpperCase().replace(/[\s-]+/g, '_')
+  return ALLOWED_JOB_TYPES.has(enumValue) ? enumValue : ''
+}
+
 export default function Jobs() {
   const [params, setParams] = useSearchParams()
   const [keyword, setKeyword] = useState(
@@ -71,7 +109,8 @@ export default function Jobs() {
   })
 
   const category = normalizeCategory(params.get('category') || '')
-  const selectedJobTypes = params.getAll('type')
+  const rawTypes = [...params.getAll('type'), ...params.getAll('jobTypes')]
+  const selectedJobTypes = [...new Set(rawTypes.map(normalizeJobType).filter(Boolean))]
   const salary = params.get('salary') || ''
   const sort = params.get('sort') || 'newest'
 
@@ -87,7 +126,6 @@ export default function Jobs() {
       setError('')
       const selectedSalary =
         salaryOptions.find((item) => item.value === salary) || salaryOptions[0]
-
       const data = await publicJobService.getJobs({
         keyword: params.get('keyword') || params.get('q') || '',
         location: params.get('location') || '',
@@ -100,7 +138,6 @@ export default function Jobs() {
         sortBy: sort === 'salary' ? 'maxSalary' : 'createdAt',
         sortDir: 'desc',
       })
-
       setJobs(Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : [])
       setPageInfo({
         number: data?.number ?? 0,
@@ -138,16 +175,25 @@ export default function Jobs() {
   }
 
   function handleJobType(value) {
+    const normalizedValue = normalizeJobType(value)
+    if (!normalizedValue) return
     const next = new URLSearchParams(params)
-    const current = next.getAll('type')
+    const current = [
+      ...next.getAll('type'),
+      ...next.getAll('jobTypes'),
+    ]
+      .map(normalizeJobType)
+      .filter(Boolean)
+    const uniqueCurrent = [...new Set(current)]
     next.delete('type')
-    if (current.includes(value)) {
-      current
-        .filter((item) => item !== value)
-        .forEach((item) => next.append('type', item))
+    next.delete('jobTypes')
+    let updatedList = []
+    if (uniqueCurrent.includes(normalizedValue)) {
+      updatedList = uniqueCurrent.filter((item) => item !== normalizedValue)
     } else {
-      ;[...current, value].forEach((item) => next.append('type', item))
+      updatedList = [...uniqueCurrent, normalizedValue]
     }
+    updatedList.forEach((item) => next.append('type', item))
     next.set('page', '0')
     setParams(next)
   }
@@ -192,7 +238,6 @@ export default function Jobs() {
               Khám phá các cơ hội đang tuyển dụng và tìm vị trí phù hợp với mục tiêu nghề nghiệp của bạn.
             </p>
           </div>
-
           <form
             onSubmit={handleSearch}
             className="mt-9 grid gap-3 rounded-2xl border border-[#dce2d8] bg-white p-3.5 shadow-sm md:grid-cols-[minmax(0,1.5fr)_minmax(240px,.7fr)_160px]"
@@ -206,7 +251,6 @@ export default function Jobs() {
                 placeholder="Vị trí, kỹ năng, công ty..."
               />
             </label>
-
             <label className="flex min-h-16 items-center gap-3 rounded-xl bg-[#f8f9f7] px-5">
               <MapPin size={20} className="shrink-0 text-jade-700" />
               <input
@@ -216,7 +260,6 @@ export default function Jobs() {
                 placeholder="Địa điểm"
               />
             </label>
-
             <button type="submit" className="btn-primary min-h-16">
               Tìm kiếm
             </button>
@@ -371,7 +414,6 @@ export default function Jobs() {
                     <ChevronLeft size={18} />
                     Trước
                   </button>
-
                   {Array.from(
                     { length: pageInfo.totalPages },
                     (_, index) => index
@@ -389,7 +431,6 @@ export default function Jobs() {
                       {pageNumber + 1}
                     </button>
                   ))}
-
                   <button
                     type="button"
                     disabled={pageInfo.last}

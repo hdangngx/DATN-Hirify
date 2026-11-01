@@ -46,7 +46,7 @@ export default function Home() {
   async function loadHomeData() {
     try {
       setLoading(true)
-      // Tải song song Tin tuyển dụng mới nhất, Danh sách đối tác và Thống kê hệ thống từ Backend
+      // Tải song song: Việc làm mới nhất, Danh sách đối tác và Thống kê từ Backend CSDL
       const [jobsResult, companiesResult, statsResult] = await Promise.allSettled([
         publicJobService.getJobs({
           page: 0,
@@ -121,9 +121,9 @@ export default function Home() {
                 Xây sự nghiệp lâu dài.
               </h1>
               <p className="mt-6 max-w-2xl text-base leading-7 text-[#5b6558]">
-                Khám phá cơ hội từ những doanh nghiệp uy tín, quản lý hồ sơ tập trung và nhận gợi ý việc làm dựa trên năng lực của bạn.
+                Khám phá cơ hội từ những doanh nghiệp uy tín, quản lý hồ sơ tập trung và nhận gợi ý việc làm dựa
+                trên năng lực của bạn.
               </p>
-
               <form
                 onSubmit={submit}
                 className="mt-8 grid gap-3 rounded-xl border border-[#dce2d8] bg-white p-3 shadow-[0_12px_35px_rgba(40,50,38,0.07)] md:grid-cols-[minmax(0,1.5fr)_minmax(210px,.55fr)_auto]"
@@ -151,7 +151,6 @@ export default function Home() {
                   <ArrowRight size={16} />
                 </button>
               </form>
-
               <div className="mt-7 flex flex-wrap gap-x-8 gap-y-4 text-base text-[#596257]">
                 <span>
                   <strong className="font-semibold text-ink">
@@ -182,7 +181,6 @@ export default function Home() {
                 </div>
                 <BriefcaseBusiness size={22} className="text-jade-700" />
               </div>
-
               <div className="divide-y divide-[#edf0eb]">
                 {jobs.slice(0, 3).map((job) => {
                   const company = job.company
@@ -218,12 +216,10 @@ export default function Home() {
                     </Link>
                   )
                 })}
-
                 {!loading && jobs.length === 0 && (
                   <p className="py-6 text-base text-muted">Hiện chưa có việc làm đang tuyển.</p>
                 )}
               </div>
-
               <Link
                 viewTransition
                 to="/jobs"
@@ -247,7 +243,6 @@ export default function Home() {
               Chọn lĩnh vực bạn quan tâm để xem các vị trí phù hợp đang được tuyển dụng.
             </p>
           </div>
-
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {categoryOptions.map((category) => (
               <Link
@@ -282,7 +277,6 @@ export default function Home() {
               Xem tất cả →
             </Link>
           </div>
-
           <div className="mt-8 grid gap-5 lg:grid-cols-2">
             {jobs.map((job) => (
               <JobCard key={job.id} job={job} />
@@ -306,7 +300,6 @@ export default function Home() {
               <ArrowRight size={15} />
             </Link>
           </div>
-
           <div className="grid gap-4 sm:grid-cols-2">
             {companies.map((company) => (
               <Link
@@ -334,7 +327,6 @@ export default function Home() {
                     </p>
                   </div>
                 </div>
-
                 <div className="mt-5 flex items-center justify-between gap-4 border-t border-[#edf0eb] pt-4 text-base text-muted">
                   <span className="truncate">{company.address || 'Chưa cập nhật địa điểm'}</span>
                   <span className="shrink-0 font-semibold text-jade-700">
@@ -343,7 +335,6 @@ export default function Home() {
                 </div>
               </Link>
             ))}
-
             {!loading && companies.length === 0 && (
               <div className="card p-8 text-muted sm:col-span-2">Hiện chưa có doanh nghiệp.</div>
             )}
@@ -351,7 +342,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* AI banner */}
+      {/* AI Assistant Banner */}
       <section className="bg-[#eef1eb] py-18 sm:py-20">
         <div className="container-page">
           <div className="soft-surface grid gap-8 p-7 sm:p-9 lg:grid-cols-[1.15fr_.85fr] lg:items-center lg:p-10">
@@ -364,7 +355,8 @@ export default function Home() {
                 AI hỗ trợ ở những bước thực sự cần thiết.
               </h2>
               <p className="mt-4 max-w-2xl text-base leading-7 text-muted">
-                Hirify phân tích hồ sơ để đề xuất vị trí phù hợp, giải thích mức độ tương thích và hỗ trợ bạn chuẩn bị tốt hơn trước khi ứng tuyển.
+                Hirify phân tích hồ sơ để đề xuất vị trí phù hợp, giải thích mức độ tương thích và hỗ trợ bạn chuẩn
+                bị tốt hơn trước khi ứng tuyển.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link viewTransition to="/candidate/recommendations" className="btn-primary">
@@ -375,7 +367,6 @@ export default function Home() {
                 </Link>
               </div>
             </div>
-
             <div className="rounded-xl border border-[#d7ded1] bg-white p-6">
               <h3 className="text-base font-semibold text-ink">Một hồ sơ tốt cần gì?</h3>
               <div className="mt-4 space-y-3">
