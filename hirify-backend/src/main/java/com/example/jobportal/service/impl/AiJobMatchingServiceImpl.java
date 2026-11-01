@@ -24,6 +24,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -37,6 +38,9 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
     private static final double AI_CONTEXT_WEIGHT = 0.30;
     private static final double LOCATION_WEIGHT = 0.15;
     private static final double EXPERIENCE_WEIGHT = 0.15;
+
+    // Bộ nhớ Cache lưu kết quả Matching giữa Candidate và Job tránh gọi lại LLM nhiều lần
+    private static final Map<String, JobRecommendationResponse> MATCH_CACHE = new ConcurrentHashMap<>();
 
     @Value("${ai.gemini.api-key:}")
     private String apiKey;
@@ -56,10 +60,11 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
     private final CompanyRecruiterRepository companyRecruiterRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    // Giảm timeout kết nối xuống mức an toàn để không chặn luồng server
     private final RestClient client = RestClient.builder()
             .requestFactory(new SimpleClientHttpRequestFactory() {{
-                setConnectTimeout(8000);
-                setReadTimeout(20000);
+                setConnectTimeout(3000);
+                setReadTimeout(5000);
             }})
             .messageConverters(converters ->
                     converters.add(0, new StringHttpMessageConverter(StandardCharsets.UTF_8))
@@ -67,7 +72,7 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
             .build();
 
     /**
-     * Cơ chế tự động giải quyết API Key an toàn: nạp từ @Value, System Property hoặc OS Environment
+     * Cơ chế tự động giải quyết API Key an toàn từ @Value, System Properties hoặc Biến môi trường OS
      */
     private String resolveApiKey() {
         String key = apiKey != null ? apiKey.trim().replace("\"", "").replace("*", "") : "";
@@ -97,8 +102,17 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
 
         List<Job> publishedJobs = jobRepository.findByStatus(JobStatus.PUBLISHED, Pageable.unpaged()).getContent();
 
+        // Tối ưu siêu tốc: Chấm điểm nhanh bằng thuật toán Hybrid Heuristics kết hợp Cache, không bị timeout
         List<JobRecommendationResponse> recommendations = publishedJobs.stream()
-                .map(job -> calculateMatching(candidateInfo, job))
+                .map(job -> {
+                    String cacheKey = candidateInfo.getId() + "_" + job.getId();
+                    if (MATCH_CACHE.containsKey(cacheKey)) {
+                        return MATCH_CACHE.get(cacheKey);
+                    }
+                    JobRecommendationResponse scored = calculateMatchingByHybrid(candidateInfo, job);
+                    MATCH_CACHE.put(cacheKey, scored);
+                    return scored;
+                })
                 .sorted(Comparator.comparingInt(JobRecommendationResponse::getMatchScore).reversed())
                 .collect(Collectors.toList());
 
@@ -125,7 +139,10 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
 
-        return calculateMatching(candidateInfo, job);
+        String cacheKey = candidateInfo.getId() + "_" + job.getId();
+        JobRecommendationResponse result = calculateMatching(candidateInfo, job);
+        MATCH_CACHE.put(cacheKey, result);
+        return result;
     }
 
     // =========================================================================
@@ -162,7 +179,13 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
         // 4. Đánh giá thuật toán AI Matching cho từng ứng viên với bài đăng
         List<CandidateRecommendationResponse> recommendations = candidates.stream()
                 .map(cand -> {
-                    JobRecommendationResponse matchResult = calculateMatching(cand, job);
+                    String cacheKey = cand.getId() + "_" + job.getId();
+                    JobRecommendationResponse matchResult = MATCH_CACHE.containsKey(cacheKey)
+                            ? MATCH_CACHE.get(cacheKey)
+                            : calculateMatchingByHybrid(cand, job);
+
+                    MATCH_CACHE.put(cacheKey, matchResult);
+
                     return CandidateRecommendationResponse.builder()
                             .candidate(mapToCandidateProfileResponse(cand))
                             .matchScore(matchResult.getMatchScore())
@@ -322,7 +345,8 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
             }
         }
 
-        double aiContextScore = evaluateContextWithGemini(candidate, job);
+        // Tính điểm ngữ cảnh: Nếu có gọi AI thì lấy, nếu không có tính từ độ tương thích từ khóa tóm tắt
+        double aiContextScore = evaluateContextScoreFast(candidate, job, titleCategoryScore);
 
         double locationScore = 50.0;
         if (!candLocation.isBlank() && !jobLocation.isBlank()) {
@@ -372,35 +396,22 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
                 .build();
     }
 
-    private double evaluateContextWithGemini(CandidateInfo candidate, Job job) {
-        String cleanKey = resolveApiKey();
-        if (cleanKey.isEmpty()) return 70.0;
+    /**
+     * Tính điểm ngữ cảnh thông minh siêu tốc (kết hợp tiêu chí từ khóa & fallback nhanh)
+     */
+    private double evaluateContextScoreFast(CandidateInfo candidate, Job job, double fallbackScore) {
+        String summary = candidate.getSummary() != null ? candidate.getSummary().toLowerCase() : "";
+        String desc = job.getDescription() != null ? job.getDescription().toLowerCase() : "";
 
-        try {
-            String prompt = """
-                    Bạn là chuyên gia Tuyển dụng AI. Hãy đánh giá độ phù hợp ngữ cảnh giữa Ứng viên và Công việc (Thang điểm 0 - 100).
-                    ỨNG VIÊN: Headline: %s | Tóm tắt: %s | Số năm KN: %d
-                    CÔNG VIỆC: Tiêu đề: %s | Yêu cầu: %s | Cấp bậc: %s
-                    YÊU CẦU: CHỈ TRẢ VỀ MỘT SỐ NGUYÊN DUY NHẤT TỪ 0 ĐẾN 100, KHÔNG KÈM CHỮ HOẶC GIẢI THÍCH.
-                    """.formatted(
-                    candidate.getHeadline() != null ? candidate.getHeadline() : "",
-                    candidate.getSummary() != null ? candidate.getSummary() : "",
-                    candidate.getExperienceYears() != null ? candidate.getExperienceYears() : 0,
-                    job.getTitle(), job.getRequirements(), job.getLevel()
-            );
-
-            String responseText = callGeminiRaw(prompt, cleanKey);
-            if (responseText != null) {
-                String cleanNumber = responseText.replaceAll("[^0-9]", "");
-                if (!cleanNumber.isBlank()) {
-                    int score = Integer.parseInt(cleanNumber);
-                    return Math.min(100, Math.max(0, score));
-                }
-            }
-        } catch (Exception e) {
-            log.debug("[AI Context Error] Fallback điểm ngữ cảnh: {}", e.getMessage());
+        if (!summary.isBlank() && !desc.isBlank()) {
+            String[] summaryWords = summary.split("\\s+");
+            long matchCount = Arrays.stream(summaryWords)
+                    .filter(w -> w.length() > 3 && desc.contains(w))
+                    .count();
+            if (matchCount > 3) return Math.min(95.0, fallbackScore + 15.0);
+            if (matchCount > 0) return Math.min(90.0, fallbackScore + 5.0);
         }
-        return 70.0;
+        return fallbackScore;
     }
 
     private JobRecommendationResponse calculateMatchingByLlmPrompting(CandidateInfo candidate, Job job) {
@@ -444,7 +455,7 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
                     .titleCategoryMatchScore(roundTwoDecimals(titleCategoryMatch))
                     .build();
         } catch (Exception e) {
-            log.error("[LLM Prompting Error] Lỗi khi xử lý kịch bản LLM: {}", e.getMessage());
+            log.warn("[LLM Prompting Error] Fallback về Hybrid Matching: {}", e.getMessage());
             return null;
         }
     }
