@@ -43,10 +43,10 @@ public class GeminiChatService {
     @Value("${ai.gemini.api-key:}")
     private String apikey;
 
-    @Value("${ai.gemini.model:gemini-3.8-flash}")
+    @Value("${ai.gemini.model:gemini-3.5-flash-lite}")
     private String primaryModel;
 
-    @Value("${ai.gemini.fallback-models:gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.1-flash-lite}")
+    @Value("${ai.gemini.fallback-models:gemini-3.8-flash,gemini-3.6-flash,gemini-3.1-flash-lite}")
     private String fallbackModelsStr;
 
     @Value("${ai.openai.api-key:}")
@@ -77,8 +77,8 @@ public class GeminiChatService {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public String chat(String message, boolean recruiter, String userEmail) {
-        String cleanGeminiKey = cleanKey(apikey);
-        String cleanOpenAiKey = cleanKey(openAiApiKey);
+        String cleanGeminiKey = resolveGeminiApiKey();
+        String cleanOpenAiKey = resolveOpenAiApiKey();
 
         if (cleanGeminiKey.isEmpty() && cleanOpenAiKey.isEmpty()) {
             System.err.println("[Hirify AI] LỖI: Chưa có API Key hợp lệ trong .env.local hoặc application.yml");
@@ -553,10 +553,10 @@ public class GeminiChatService {
      * STREAMING SSE: Trả về từng token theo thời gian thực (TTFT < 1 giây)
      */
     public org.springframework.web.servlet.mvc.method.annotation.SseEmitter streamChat(String message, boolean recruiter, String userEmail) {
-        org.springframework.web.servlet.mvc.method.annotation.SseEmitter emitter = 
-                new org.springframework.web.servlet.mvc.method.annotation.SseEmitter(60000L); // timeout 60s
+        org.springframework.web.servlet.mvc.method.annotation.SseEmitter emitter =
+                new org.springframework.web.servlet.mvc.method.annotation.SseEmitter(60000L);
 
-        String cleanGeminiKey = cleanKey(apikey);
+        String cleanGeminiKey = resolveGeminiApiKey();
         if (cleanGeminiKey.isEmpty()) {
             try {
                 emitter.send("Chưa cấu hình GEMINI_API_KEY trong file .env.local");
@@ -644,6 +644,28 @@ public class GeminiChatService {
         }).start();
 
         return emitter;
+    }
+
+    private String resolveGeminiApiKey() {
+        String key = cleanKey(this.apikey);
+        if (key.isEmpty()) {
+            key = cleanKey(System.getProperty("GEMINI_API_KEY"));
+        }
+        if (key.isEmpty()) {
+            key = cleanKey(System.getenv("GEMINI_API_KEY"));
+        }
+        return key;
+    }
+
+    private String resolveOpenAiApiKey() {
+        String key = cleanKey(this.openAiApiKey);
+        if (key.isEmpty()) {
+            key = cleanKey(System.getProperty("OPENAI_API_KEY"));
+        }
+        if (key.isEmpty()) {
+            key = cleanKey(System.getenv("OPENAI_API_KEY"));
+        }
+        return key;
     }
 
 }

@@ -41,10 +41,10 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
     @Value("${ai.gemini.api-key:}")
     private String apiKey;
 
-    @Value("${ai.gemini.model:gemini-3.8-flash}")
+    @Value("${ai.gemini.model:gemini-3.5-flash-lite}")
     private String primaryModel;
 
-    @Value("${ai.gemini.fallback-models:gemini-3.6-flash,gemini-3.5-flash-lite}")
+    @Value("${ai.gemini.fallback-models:gemini-3.8-flash,gemini-3.6-flash,gemini-3.1-flash-lite}")
     private String fallbackModelsStr;
 
     @Value("${ai.matching.strategy:BOTH}")
@@ -65,6 +65,26 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
                     converters.add(0, new StringHttpMessageConverter(StandardCharsets.UTF_8))
             )
             .build();
+
+    /**
+     * Cơ chế tự động giải quyết API Key an toàn: nạp từ @Value, System Property hoặc OS Environment
+     */
+    private String resolveApiKey() {
+        String key = apiKey != null ? apiKey.trim().replace("\"", "").replace("*", "") : "";
+        if (key.isEmpty()) {
+            String prop = System.getProperty("GEMINI_API_KEY");
+            if (prop != null && !prop.isBlank()) {
+                key = prop.trim().replace("\"", "").replace("*", "");
+            }
+        }
+        if (key.isEmpty()) {
+            String env = System.getenv("GEMINI_API_KEY");
+            if (env != null && !env.isBlank()) {
+                key = env.trim().replace("\"", "").replace("*", "");
+            }
+        }
+        return key;
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -89,6 +109,7 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
 
         List<JobRecommendationResponse> pagedList = recommendations.subList(start, end);
         Pageable pageable = PageRequest.of(safePage, safeSize);
+
         return new PageImpl<>(pagedList, pageable, recommendations.size());
     }
 
@@ -163,6 +184,7 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
 
         List<CandidateRecommendationResponse> pagedList = recommendations.subList(start, end);
         Pageable pageable = PageRequest.of(safePage, safeSize);
+
         return new PageImpl<>(pagedList, pageable, recommendations.size());
     }
 
@@ -223,6 +245,7 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
                 }
             }
         }
+
         return JobRecommendationResponse.builder()
                 .job(hybrid.getJob())
                 .matchScore(combinedMatchScore)
@@ -350,16 +373,16 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
     }
 
     private double evaluateContextWithGemini(CandidateInfo candidate, Job job) {
-        String cleanKey = apiKey != null ? apiKey.trim().replace("\"", "").replace("*", "") : "";
+        String cleanKey = resolveApiKey();
         if (cleanKey.isEmpty()) return 70.0;
 
         try {
             String prompt = """
-            Bạn là chuyên gia Tuyển dụng AI. Hãy đánh giá độ phù hợp ngữ cảnh giữa Ứng viên và Công việc (Thang điểm 0 - 100).
-            ỨNG VIÊN: Headline: %s | Tóm tắt: %s | Số năm KN: %d
-            CÔNG VIỆC: Tiêu đề: %s | Yêu cầu: %s | Cấp bậc: %s
-            YÊU CẦU: CHỈ TRẢ VỀ MỘT SỐ NGUYÊN DUY NHẤT TỪ 0 ĐẾN 100, KHÔNG KÈM CHỮ HOẶC GIẢI THÍCH.
-            """.formatted(
+                    Bạn là chuyên gia Tuyển dụng AI. Hãy đánh giá độ phù hợp ngữ cảnh giữa Ứng viên và Công việc (Thang điểm 0 - 100).
+                    ỨNG VIÊN: Headline: %s | Tóm tắt: %s | Số năm KN: %d
+                    CÔNG VIỆC: Tiêu đề: %s | Yêu cầu: %s | Cấp bậc: %s
+                    YÊU CẦU: CHỈ TRẢ VỀ MỘT SỐ NGUYÊN DUY NHẤT TỪ 0 ĐẾN 100, KHÔNG KÈM CHỮ HOẶC GIẢI THÍCH.
+                    """.formatted(
                     candidate.getHeadline() != null ? candidate.getHeadline() : "",
                     candidate.getSummary() != null ? candidate.getSummary() : "",
                     candidate.getExperienceYears() != null ? candidate.getExperienceYears() : 0,
@@ -381,7 +404,7 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
     }
 
     private JobRecommendationResponse calculateMatchingByLlmPrompting(CandidateInfo candidate, Job job) {
-        String cleanKey = apiKey != null ? apiKey.trim().replace("\"", "").replace("*", "") : "";
+        String cleanKey = resolveApiKey();
         if (cleanKey.isEmpty()) return null;
 
         try {
@@ -433,35 +456,35 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
                 job.getSkills().stream().map(Skill::getName).collect(Collectors.joining(", "));
 
         return """
-        Bạn là Hệ thống AI Phân tích & Đánh giá mức độ Phù hợp Tuyển dụng (Hirify AI Matching Engine).
-        Hãy so sánh chi tiết giữa Hồ sơ Ứng viên và Bài đăng Tuyển dụng bên dưới:
-        
-        THÔNG TIN ỨNG VIÊN:
-        - Chức danh / Headline: %s
-        - Vị trí mong muốn: %s
-        - Tóm tắt năng lực: %s
-        - Số năm kinh nghiệm: %d năm
-        - Địa điểm cư trú: %s
-        - Danh sách kỹ năng: [%s]
-        
-        THÔNG TIN CÔNG VIỆC:
-        - Tiêu đề công việc: %s
-        - Yêu cầu công việc: %s
-        - Cấp bậc yêu cầu: %s
-        - Địa điểm làm việc: %s
-        - Danh sách kỹ năng yêu cầu: [%s]
-        
-        YÊU CẦU ĐẦU RA (STRICTLY JSON ONLY):
-        Hãy trả về MỘT CHUỖI JSON DUY NHẤT (không markdown, không câu dẫn) với các trường:
-        {
-          "matchScore": <Số - 0 100 hiện nguyên thể tổng điểm>,
-          "matchReasons": [<Mảng 2-4 chuỗi do gọn hợp lý ngắn phù>],
-          "skillMatchScore": <Số - 0.0 100.0 khớp kỹ năng thực điểm>,
-          "titleCategoryMatchScore": <Số - 0.0 100.0 khớp môn thực trí/chuyên vị điểm>,
-          "locationMatchScore": <Số - 0.0 100.0 khớp thực điểm địa>,
-          "experienceMatchScore": <Số - 0.0 100.0 bậc khớp kinh nghiệm/cấp thực điểm>
-        }
-        """.formatted(
+                Bạn là Hệ thống AI Phân tích & Đánh giá mức độ Phù hợp Tuyển dụng (Hirify AI Matching Engine).
+                Hãy so sánh chi tiết giữa Hồ sơ Ứng viên và Bài đăng Tuyển dụng bên dưới:
+                
+                THÔNG TIN ỨNG VIÊN:
+                - Chức danh / Headline: %s
+                - Vị trí mong muốn: %s
+                - Tóm tắt năng lực: %s
+                - Số năm kinh nghiệm: %d năm
+                - Địa điểm cư trú: %s
+                - Danh sách kỹ năng: [%s]
+                
+                THÔNG TIN CÔNG VIỆC:
+                - Tiêu đề công việc: %s
+                - Yêu cầu công việc: %s
+                - Cấp bậc yêu cầu: %s
+                - Địa điểm làm việc: %s
+                - Danh sách kỹ năng yêu cầu: [%s]
+                
+                YÊU CẦU ĐẦU RA (STRICTLY JSON ONLY):
+                Hãy trả về MỘT CHUỖI JSON DUY NHẤT (không markdown, không câu dẫn) với các trường:
+                {
+                  "matchScore": <Số nguyên 0 - 100 thể hiện tổng điểm>,
+                  "matchReasons": [<Mảng 2-4 chuỗi lý do ngắn gọn phù hợp>],
+                  "skillMatchScore": <Số thực 0.0 - 100.0 điểm khớp kỹ năng>,
+                  "titleCategoryMatchScore": <Số thực 0.0 - 100.0 điểm khớp vị trí/chuyên môn>,
+                  "locationMatchScore": <Số thực 0.0 - 100.0 điểm khớp địa điểm>,
+                  "experienceMatchScore": <Số thực 0.0 - 100.0 điểm khớp kinh nghiệm/cấp bậc>
+                }
+                """.formatted(
                 candidate.getHeadline() != null ? candidate.getHeadline() : "",
                 candidate.getDesiredPosition() != null ? candidate.getDesiredPosition() : "",
                 candidate.getSummary() != null ? candidate.getSummary() : "",
@@ -482,7 +505,7 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
 
         for (String model : models) {
             try {
-                URI uri = URI.create("[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" + model + ":generateContent?key=" + key);
+                URI uri = URI.create("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + key);
                 JsonNode response = client.post()
                         .uri(uri)
                         .contentType(MediaType.APPLICATION_JSON)
