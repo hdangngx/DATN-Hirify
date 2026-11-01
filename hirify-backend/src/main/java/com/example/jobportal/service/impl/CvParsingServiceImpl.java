@@ -36,10 +36,10 @@ public class CvParsingServiceImpl implements CvParsingService {
     @Value("${ai.gemini.api-key:}")
     private String apiKey;
 
-    @Value("${ai.gemini.model:gemini-3.8-flash}")
+    @Value("${ai.gemini.model:gemini-3.5-flash-lite}")
     private String primaryModel;
 
-    @Value("${ai.gemini.fallback-models:gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.1-flash-lite}")
+    @Value("${ai.gemini.fallback-models:gemini-3.8-flash,gemini-3.6-flash,gemini-3.1-flash-lite}")
     private String fallbackModelsStr;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -54,6 +54,26 @@ public class CvParsingServiceImpl implements CvParsingService {
             )
             .build();
 
+    /**
+     * Cơ chế tự động giải quyết API Key an toàn: nạp từ @Value, System Property hoặc OS Environment
+     */
+    private String resolveApiKey() {
+        String key = apiKey != null ? apiKey.trim().replace("\"", "").replace("*", "") : "";
+        if (key.isEmpty()) {
+            String prop = System.getProperty("GEMINI_API_KEY");
+            if (prop != null && !prop.isBlank()) {
+                key = prop.trim().replace("\"", "").replace("*", "");
+            }
+        }
+        if (key.isEmpty()) {
+            String env = System.getenv("GEMINI_API_KEY");
+            if (env != null && !env.isBlank()) {
+                key = env.trim().replace("\"", "").replace("*", "");
+            }
+        }
+        return key;
+    }
+
     @Override
     public CvParsedDataResponse parseCvText(String extractedText) {
         if (extractedText == null || extractedText.isBlank()) {
@@ -67,7 +87,7 @@ public class CvParsingServiceImpl implements CvParsingService {
             return CV_CACHE.get(textHash);
         }
 
-        String cleanKey = apiKey != null ? apiKey.trim().replace("\"", "").replace("*", "") : "";
+        String cleanKey = resolveApiKey();
         if (cleanKey.isEmpty()) {
             log.warn("[Hirify AI CV Parser] Chưa cấu hình GEMINI_API_KEY. Trả về kết quả rỗng.");
             return new CvParsedDataResponse();
@@ -105,46 +125,46 @@ public class CvParsingServiceImpl implements CvParsingService {
      */
     private String buildPrompt(String cvText) {
         return """
-            Bạn là một chuyên gia HR AI phân tích CV tự động cho hệ thống tuyển dụng Hirify.
-            Nhiệm vụ của bạn là đọc toàn bộ văn bản CV thô bên dưới, trích xuất dữ liệu và trả về MỘT CHUỖI JSON CHUẨN DUY NHẤT.
-
-            CÁC QUY TẮC ÉP ĐỊNH DẠNG (STRICT RULES):
-            1. CHỈ TRẢ VỀ DỮ LIỆU JSON NGUYÊN BẢN (RAW JSON).
-            2. KHÔNG chèn thẻ markdown block như ```json hoặc ``` ở đầu/cuối.
-            3. KHÔNG chèn bất kỳ lời chào, lời giải thích hay câu dẫn dắt nào khác.
-            4. `experienceYears`: Kiểu số nguyên (Integer). Nếu không xác định được hoặc là sinh viên mới tốt nghiệp thì ghi là 0.
-            5. `extractedSkills`: Mảng chứa tên các kỹ năng kỹ thuật, công nghệ, công cụ chuyên môn tìm thấy trong CV (ví dụ: ["Java", "Spring Boot", "ReactJS", "PostgreSQL"]).
-            6. `suggestedCategory`: Bắt buộc thuộc 1 trong các giá trị enum sau dựa trên chuyên môn chính của ứng viên:
-            - "INFORMATION_TECHNOLOGY" (Công nghệ thông tin, Lập trình, Phần mềm, Phần cứng, QA/Tester)
-            - "BUSINESS" (Kinh doanh, Bán hàng, BA, Phát triển thị trường)
-            - "MARKETING" (Marketing, Digital Marketing, SEO, Content)
-            - "FINANCE" (Tài chính, Ngân hàng, Kế toán, Kiểm toán)
-            - "DESIGN" (Thiết kế đồ họa, UI/UX, Media)
-            - "HUMAN_RESOURCES" (Nhân sự, Tuyển dụng, C&B)
-            - "OTHER" (Các ngành nghề khác)
-
-            CẤU TRÚC JSON YÊU CẦU:
-            {
-            "fullName": "Họ và tên đầy đủ của ứng viên",
-            "email": "Địa chỉ Email",
-            "phoneNumber": "Số điện thoại",
-            "location": "Tỉnh/Thành phố hoặc địa chỉ cư trú",
-            "headline": "Chức danh/Vị trí chuyên môn (Ví dụ: Java Backend Developer)",
-            "desiredPosition": "Vị trí công việc mong muốn",
-            "summary": "Tóm tắt ngắn gọn 2-3 câu về năng lực và kinh nghiệm nổi bật",
-            "experienceYears": 2,
-            "extractedSkills": ["Java", "Spring Boot", "ReactJS"],
-            "suggestedCategory": "INFORMATION_TECHNOLOGY",
-            "education": "Thông tin học vấn (Trường đại học, chuyên ngành, bằng cấp)",
-            "workExperience": "Tóm tắt quá trình làm việc và dự án đã tham gia"
-            }
-
-            NỘI DUNG CV THÔ CẦN PHÂN TÍCH:
-            ---
-            %s
-            ---
-            """.formatted(cvText);
-        }
+                Bạn là một chuyên gia HR AI phân tích CV tự động cho hệ thống tuyển dụng Hirify.
+                Nhiệm vụ của bạn là đọc toàn bộ văn bản CV thô bên dưới, trích xuất dữ liệu và trả về MỘT CHUỖI JSON CHUẨN DUY NHẤT.
+                
+                CÁC QUY TẮC ÉP ĐỊNH DẠNG (STRICT RULES):
+                1. CHỈ TRẢ VỀ DỮ LIỆU JSON NGUYÊN BẢN (RAW JSON).
+                2. KHÔNG chèn thẻ markdown block như ```json hoặc ``` ở đầu/cuối.
+                3. KHÔNG chèn bất kỳ lời chào, lời giải thích hay câu dẫn dắt nào khác.
+                4. `experienceYears`: Kiểu số nguyên (Integer). Nếu không xác định được hoặc là sinh viên mới tốt nghiệp thì ghi là 0.
+                5. `extractedSkills`: Mảng chứa tên các kỹ năng kỹ thuật, công nghệ, công cụ chuyên môn tìm thấy trong CV (ví dụ: ["Java", "Spring Boot", "ReactJS", "PostgreSQL"]).
+                6. `suggestedCategory`: Bắt buộc thuộc 1 trong các giá trị enum sau dựa trên chuyên môn chính của ứng viên:
+                   - "INFORMATION_TECHNOLOGY" (Công nghệ thông tin, Lập trình, Phần mềm, Phần cứng, QA/Tester)
+                   - "BUSINESS" (Kinh doanh, Bán hàng, BA, Phát triển thị trường)
+                   - "MARKETING" (Marketing, Digital Marketing, SEO, Content)
+                   - "FINANCE" (Tài chính, Ngân hàng, Kế toán, Kiểm toán)
+                   - "DESIGN" (Thiết kế đồ họa, UI/UX, Media)
+                   - "HUMAN_RESOURCES" (Nhân sự, Tuyển dụng, C&B)
+                   - "OTHER" (Các ngành nghề khác)
+                
+                CẤU TRÚC JSON YÊU CẦU:
+                {
+                  "fullName": "Họ và tên đầy đủ của ứng viên",
+                  "email": "Địa chỉ Email",
+                  "phoneNumber": "Số điện thoại",
+                  "location": "Tỉnh/Thành phố hoặc địa chỉ cư trú",
+                  "headline": "Chức danh/Vị trí chuyên môn (Ví dụ: Java Backend Developer)",
+                  "desiredPosition": "Vị trí công việc mong muốn",
+                  "summary": "Tóm tắt ngắn gọn 2-3 câu về năng lực và kinh nghiệm nổi bật",
+                  "experienceYears": 2,
+                  "extractedSkills": ["Java", "Spring Boot", "ReactJS"],
+                  "suggestedCategory": "INFORMATION_TECHNOLOGY",
+                  "education": "Thông tin học vấn (Trường đại học, chuyên ngành, bằng cấp)",
+                  "workExperience": "Tóm tắt quá trình làm việc và dự án đã tham gia"
+                }
+                
+                NỘI DUNG CV THÔ CẦN PHÂN TÍCH:
+                ---
+                %s
+                ---
+                """.formatted(cvText);
+    }
 
     private List<String> buildModelChain() {
         List<String> models = new ArrayList<>();
@@ -212,7 +232,6 @@ public class CvParsingServiceImpl implements CvParsingService {
             cleanJson = cleanJson.trim();
 
             CvParsedDataResponse parsed = objectMapper.readValue(cleanJson, CvParsedDataResponse.class);
-
             if (parsed.getExtractedSkills() != null && (parsed.getSkills() == null || parsed.getSkills().isEmpty())) {
                 parsed.setSkills(parsed.getExtractedSkills());
             } else if (parsed.getSkills() != null && (parsed.getExtractedSkills() == null || parsed.getExtractedSkills().isEmpty())) {
