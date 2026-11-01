@@ -43,7 +43,6 @@ export default function RecruiterCompany() {
       setRequests([])
       return
     }
-
     Promise.all([
       companyService.getMembers(companyId),
       company?.role === 'MAIN_HR' ? companyService.getJoinRequests(companyId) : Promise.resolve([]),
@@ -57,7 +56,6 @@ export default function RecruiterCompany() {
       .catch((e) => {
         if (active) setError(msg(e))
       })
-
     return () => {
       active = false
     }
@@ -305,7 +303,6 @@ export default function RecruiterCompany() {
             <Users size={20} /> Thành viên HR
           </h2>
           {!members.length && <p className="text-slate-500">Chưa có thành viên.</p>}
-
           {members.map((m) => (
             <div
               key={m.membershipId}

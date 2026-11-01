@@ -1,8 +1,9 @@
-import { Bot, Send, Sparkles, UserRound, LoaderCircle, ShieldCheck, Square } from 'lucide-react'
+import { Bot, Send, Sparkles, UserRound, LoaderCircle, ShieldCheck, Square, History, MessageSquare } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
 import { useAuth } from '../../context/AuthContext'
 import chatApi from '../../services/chatApi'
+import api from '../../services/api'
 import AIMarkdown from '../../components/AIMarkdown'
 
 const configs = {
@@ -42,22 +43,59 @@ export default function AIChat() {
   const { user } = useAuth()
   const role = user?.role === 'recruiter' ? 'recruiter' : 'candidate'
   const config = configs[role]
-
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
+  const [sessions, setSessions] = useState([])
+  const [loadingSessions, setLoadingSessions] = useState(false)
+
   const scrollRef = useRef(null)
   const abortControllerRef = useRef(null)
 
   useEffect(() => {
     setMessages([{ role: 'assistant', text: config.welcome(user?.name) }])
     setInput('')
+    fetchChatSessions()
   }, [role, user?.name])
 
   useEffect(() => {
     const element = scrollRef.current
     if (element) element.scrollTop = element.scrollHeight
   }, [messages, sending])
+
+  // Lấy danh sách phiên hội thoại cũ của người dùng
+  const fetchChatSessions = async () => {
+    try {
+      setLoadingSessions(true)
+      const res = await api.get('/chat/sessions')
+      const sessionList = res.data?.data?.content || res.data?.content || []
+      setSessions(sessionList)
+    } catch (e) {
+      console.warn('Chưa thể tải danh sách phiên chat:', e)
+    } finally {
+      setLoadingSessions(false)
+    }
+  }
+
+  // Tải chi tiết phiên chat khi click vào lịch sử
+  const handleLoadSession = async (sessionId) => {
+    try {
+      setSending(true)
+      const res = await api.get(`/chat/sessions/${sessionId}`)
+      const detail = res.data?.data || res.data
+      if (detail && Array.isArray(detail.messages)) {
+        const mapped = detail.messages.map((m) => ({
+          role: m.sender === 'USER' ? 'user' : 'assistant',
+          text: m.content,
+        }))
+        setMessages(mapped)
+      }
+    } catch (err) {
+      alert('Không thể tải chi tiết phiên hội thoại.')
+    } finally {
+      setSending(false)
+    }
+  }
 
   const handleStop = () => {
     if (abortControllerRef.current) {
@@ -76,21 +114,22 @@ export default function AIChat() {
     setSending(true)
     setInput('')
 
-    // Chỉ thêm tin nhắn người dùng, KHÔNG chèn tin nhắn rỗng của AI
+    // Thêm tin nhắn của User
     setMessages((prev) => [...prev, { role: 'user', text: question }])
 
     try {
-      // Dùng chatApi chính thống (qua Axios Interceptor để đảm bảo luôn có Token hợp lệ)
       const data = await chatApi.sendMessage(question, controller.signal)
       const aiReply = data?.reply || data?.message || (typeof data === 'string' ? data : null)
       if (!aiReply?.trim()) throw new Error('Gemini không trả về nội dung.')
+      
       setMessages((prev) => [
         ...prev,
         { role: 'assistant', text: aiReply },
       ])
+      fetchChatSessions()
     } catch (error) {
       if (error?.name === 'CanceledError' || error?.code === 'ERR_CANCELED' || controller.signal.aborted) {
-        return // Bấm dừng thì không báo lỗi
+        return
       }
       setMessages((prev) => [
         ...prev,
@@ -116,9 +155,9 @@ export default function AIChat() {
         description={config.description}
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+        {/* Khung chat chính */}
         <section className="card flex h-[680px] min-h-[540px] flex-col overflow-hidden">
-          {/* Chat header */}
           <div className="flex items-center gap-3 border-b border-slate-100 p-4 sm:px-6">
             <div className="grid h-11 w-11 place-items-center rounded-xl bg-jade-400 text-white">
               <Bot size={21} />
@@ -132,7 +171,6 @@ export default function AIChat() {
             </span>
           </div>
 
-          {/* Messages List */}
           <div
             ref={scrollRef}
             className="min-h-0 flex-1 space-y-5 overflow-y-auto bg-slate-50/60 p-4 sm:p-6"
@@ -184,7 +222,7 @@ export default function AIChat() {
             )}
           </div>
 
-          {/* Input */}
+          {/* Form nhập liệu */}
           <div className="border-t border-slate-100 bg-white p-4 sm:px-6">
             <div className="mb-3 flex flex-wrap gap-2">
               {config.suggestions.slice(0, 2).map((question) => (
@@ -219,7 +257,6 @@ export default function AIChat() {
               />
 
               {sending ? (
-                /* Nút DỪNG khi AI đang tạo câu trả lời */
                 <button
                   type="button"
                   onClick={handleStop}
@@ -230,7 +267,6 @@ export default function AIChat() {
                   <Square size={16} fill="currentColor" />
                 </button>
               ) : (
-                /* Nút GỬI bình thường khi không gửi */
                 <button
                   type="button"
                   onClick={() => send()}
@@ -242,15 +278,40 @@ export default function AIChat() {
                 </button>
               )}
             </div>
-
             <p className="mt-3 text-xs text-slate-400">
               Enter để gửi · Shift + Enter để xuống dòng · AI có thể mắc sai sót.
             </p>
           </div>
         </section>
 
-        {/* Sidebar */}
+        {/* Sidebar Lịch sử & Thông tin */}
         <aside className="space-y-5">
+          {/* Lịch sử phiên trò chuyện */}
+          <div className="card p-5">
+            <div className="flex items-center gap-2 mb-3 text-slate-900 font-bold text-base">
+              <History size={18} className="text-jade-700" />
+              <span>Phiên hội thoại trước</span>
+            </div>
+            {loadingSessions ? (
+              <p className="text-xs text-slate-400">Đang tải lịch sử...</p>
+            ) : sessions.length === 0 ? (
+              <p className="text-xs text-slate-400">Chưa có phiên trò chuyện nào.</p>
+            ) : (
+              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                {sessions.map((s) => (
+                  <button
+                    key={s.id}
+                    onClick={() => handleLoadSession(s.id)}
+                    className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-xs text-slate-700 truncate flex items-center gap-2 transition"
+                  >
+                    <MessageSquare size={13} className="shrink-0 text-slate-400" />
+                    <span className="truncate">{s.title || 'Phiên không tên'}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="rounded-xl bg-slate-950 p-5 text-white">
             <Sparkles size={23} className="text-jade-400" />
             <h3 className="mt-4 text-lg font-semibold">Gợi ý câu hỏi</h3>
@@ -282,13 +343,6 @@ export default function AIChat() {
                 </div>
               ))}
             </div>
-          </div>
-
-          <div className="rounded-xl border border-jade-100 bg-jade-50 p-5">
-            <p className="text-sm font-semibold text-jade-900">Lưu ý</p>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              Hệ thống kết nối trực tiếp với mô hình Gemini AI. Dữ liệu ngữ cảnh cá nhân của bạn đã được tích hợp an toàn để AI đưa ra câu trả lời chính xác nhất.
-            </p>
           </div>
         </aside>
       </div>

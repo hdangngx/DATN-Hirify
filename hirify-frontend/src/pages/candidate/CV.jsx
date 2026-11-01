@@ -56,7 +56,7 @@ export default function CandidateCV() {
     } catch (error) {
       showNotification(
         error?.response?.data?.message || 'Không thể tải danh sách CV của bạn.',
-        'error',
+        'error'
       )
     } finally {
       setLoading(false)
@@ -108,7 +108,7 @@ export default function CandidateCV() {
     } catch (error) {
       showNotification(
         error?.response?.data?.message || 'Không thể tải CV lên.',
-        'error',
+        'error'
       )
     } finally {
       setUploading(false)
@@ -144,7 +144,7 @@ export default function CandidateCV() {
     } catch (error) {
       showNotification(
         error?.response?.data?.message || 'Không thể cập nhật CV mặc định.',
-        'error',
+        'error'
       )
     }
   }
@@ -160,7 +160,7 @@ export default function CandidateCV() {
     } catch (error) {
       showNotification(
         error?.response?.data?.message || 'Không thể phân tích dữ liệu CV.',
-        'error',
+        'error'
       )
     } finally {
       setParsingId(null)
@@ -175,7 +175,7 @@ export default function CandidateCV() {
     } catch (error) {
       showNotification(
         error?.response?.data?.message || 'Không thể tự động điền hồ sơ từ CV.',
-        'error',
+        'error'
       )
     } finally {
       setAutofillingId(null)
@@ -191,7 +191,7 @@ export default function CandidateCV() {
     } catch (error) {
       showNotification(
         error?.response?.data?.message || 'Không thể xóa CV.',
-        'error',
+        'error'
       )
     }
   }
@@ -343,7 +343,6 @@ export default function CandidateCV() {
                       </p>
                     </div>
                   </div>
-
                   <button
                     type="button"
                     onClick={() => handleDelete(resume.id)}

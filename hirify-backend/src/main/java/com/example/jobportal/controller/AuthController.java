@@ -1,10 +1,15 @@
 package com.example.jobportal.controller;
 
+import com.example.jobportal.dto.request.ForgotPasswordRequest;
 import com.example.jobportal.dto.request.LoginRequest;
 import com.example.jobportal.dto.request.RefreshTokenRequest;
 import com.example.jobportal.dto.request.RegisterRequest;
+import com.example.jobportal.dto.request.ResetPasswordRequest;
+import com.example.jobportal.dto.request.VerifyOtpRequest;
+import com.example.jobportal.dto.response.ApiResponse;
 import com.example.jobportal.dto.response.AuthResponse;
 import com.example.jobportal.dto.response.UserResponse;
+import com.example.jobportal.dto.response.VerifyOtpResponse;
 import com.example.jobportal.entity.Role;
 import com.example.jobportal.entity.RoleName;
 import com.example.jobportal.entity.User;
@@ -13,6 +18,7 @@ import com.example.jobportal.repository.RoleRepository;
 import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.security.JwtTokenProvider;
 import com.example.jobportal.security.UserPrincipal;
+import com.example.jobportal.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -29,6 +35,7 @@ public class AuthController {
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider tokenProvider;
+    private final AuthService authService;
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> registerUser(@Valid @RequestBody RegisterRequest registerRequest) {
@@ -57,6 +64,7 @@ public class AuthController {
         user.setFullName(registerRequest.getFullName());
         user.setRole(userRole);
         user.setIsActive(true);
+
         userRepository.save(user);
 
         return ResponseEntity.ok(
@@ -133,7 +141,7 @@ public class AuthController {
             if (user != null && refreshToken.equals(user.getRefreshToken())) {
                 if (Boolean.FALSE.equals(user.getIsActive())) {
                     return ResponseEntity.status(403).body(
-                        AuthResponse.builder().message("Tài khoản đã bị khóa!").build()
+                        AuthResponse.builder().message("Tài khoản đã bị khóa").build()
                     );
                 }
 
@@ -162,8 +170,31 @@ public class AuthController {
                 userRepository.save(user);
             }
         }
+
         return ResponseEntity.ok(
             AuthResponse.builder().message("Đăng xuất thành công!").build()
         );
+    }
+
+    // =========================================================================
+    // CÁC ENDPOINT MỚI BỔ SUNG CHO LUỒNG QUÊN / ĐẶT LẠI MẬT KHẨU (PUBLIC)
+    // =========================================================================
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ApiResponse<Void>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        authService.forgotPassword(request);
+        return ResponseEntity.ok(ApiResponse.success("Mã OTP xác thực đã được gửi về email của bạn.", null));
+    }
+
+    @PostMapping("/verify-otp")
+    public ResponseEntity<ApiResponse<VerifyOtpResponse>> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
+        VerifyOtpResponse response = authService.verifyOtp(request);
+        return ResponseEntity.ok(ApiResponse.success("Xác thực mã OTP thành công!", response));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+        return ResponseEntity.ok(ApiResponse.success("Đặt lại mật khẩu thành công!", null));
     }
 }

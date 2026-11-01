@@ -116,7 +116,7 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- 11. Apache Tika & Apache PDFBox: Xử lý và trích xuất nội dung chuyên sâu từ file CV (PDF, DOCX, DOC) -->
+        <!-- 11. Apache Tika & Apache PDFBox: Xử lý và trích xuất nội dung chuyên sâu từ file CV -->
         <dependency>
             <groupId>org.apache.tika</groupId>
             <artifactId>tika-core</artifactId>
@@ -139,26 +139,33 @@
             <artifactId>jackson-databind</artifactId>
         </dependency>
 
-        <!-- 13. Thư viện Mã hóa & Kiểm tra An toàn Tệp (Security Utilities / File Scanning / Checksum) -->
-        <!-- Apache Commons Codec: Hỗ trợ mã hóa Base64, Hex, Băm SHA-256/MD5 kiểm tra tính toàn vẹn tệp -->
+        <!-- 13. Thư viện Mã hóa & Kiểm tra An toàn Tệp -->
         <dependency>
             <groupId>commons-codec</groupId>
             <artifactId>commons-codec</artifactId>
             <version>${commons-codec.version}</version>
         </dependency>
-
-        <!-- Bouncy Castle: Hỗ trợ thuật toán mã hóa nâng cao (AES, RSA, kiểm tra an toàn tệp) -->
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcprov-jdk18on</artifactId>
             <version>${bouncycastle.version}</version>
         </dependency>
-
-        <!-- Apache Commons IO: Tiện ích xử lý luồng byte tệp tin và kiểm tra dữ liệu an toàn -->
         <dependency>
             <groupId>commons-io</groupId>
             <artifactId>commons-io</artifactId>
             <version>${commons-io.version}</version>
+        </dependency>
+
+        <!-- 14. BỔ SUNG: Spring Mail (Gửi Email xác thực OTP qua SMTP) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
+        <!-- 15. BỔ SUNG: Spring Data Redis (Lưu trữ Cache OTP & Reset Token tạm thời) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
     </dependencies>
 

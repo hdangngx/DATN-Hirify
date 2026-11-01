@@ -1,25 +1,24 @@
+// src/services/authService.js
 import api from './api';
 
-// Hàm tiện ích chuẩn hóa bóc tách dữ liệu phản hồi
 const unwrap = (res) => (res?.data?.data !== undefined ? res.data.data : res?.data);
 
 export const authService = {
-  // 1. Đăng ký tài khoản mới (Mặc định ROLE_CANDIDATE nếu không chỉ định)
+  // 1. Đăng ký tài khoản
   register: async (registerData) => {
     const payload = {
-      email: registerData.email,
+      email: registerData.email.trim(),
       password: registerData.password,
-      fullName: registerData.fullName,
+      fullName: registerData.fullName.trim(),
       role: registerData.role || 'ROLE_CANDIDATE',
     };
-    const response = await api.post('/auth/register', payload);
-    return response;
+    return await api.post('/auth/register', payload);
   },
 
-  // 2. Đăng nhập hệ thống & tự động lưu token vào localStorage
+  // 2. Đăng nhập hệ thống
   login: async (credentials) => {
     const response = await api.post('/auth/login', {
-      email: credentials.email,
+      email: credentials.email.trim(),
       password: credentials.password,
     });
     const resData = response.data;
@@ -33,36 +32,30 @@ export const authService = {
     if (refreshToken) {
       localStorage.setItem('hirify_refresh_token', refreshToken);
     }
-    // Trả về đối tượng vừa có accessToken vừa giữ nguyên response.data cho AuthContext
     return response;
   },
 
-  // 3. Lấy thông tin người dùng đang đăng nhập (/me)
+  // 3. Lấy thông tin tài khoản hiện tại (/me)
   getCurrentUser: async () => {
-    const response = await api.get('/auth/me');
-    return response;
+    return await api.get('/auth/me');
   },
 
-  // 4. Đăng xuất và dọn dẹp toàn bộ dữ liệu phiên đăng nhập
+  // 4. Đăng xuất
   logout: async () => {
     try {
       await api.post('/auth/logout');
     } catch (error) {
-      console.warn('Lỗi khi gọi API logout backend:', error);
+      console.warn('Lỗi đăng xuất phía backend:', error);
     } finally {
       localStorage.removeItem('hirify_access_token');
       localStorage.removeItem('hirify_refresh_token');
       localStorage.removeItem('hirify_token');
       localStorage.removeItem('hirify_user');
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
-      localStorage.removeItem('jobspace_user');
-      localStorage.removeItem('jobspace_token');
       sessionStorage.removeItem('hirify_access_token');
     }
   },
 
-  // 5. Cấp lại Access Token từ Refresh Token
+  // 5. Cấp lại token
   refreshToken: async (refreshToken) => {
     const response = await api.post('/auth/refresh', { refreshToken });
     const data = unwrap(response);
@@ -73,13 +66,38 @@ export const authService = {
     }
     return response.data;
   },
+
+  // ==========================================
+  // LUỒNG QUÊN & ĐẶT LẠI MẬT KHẨU
+  // ==========================================
+  // 6. Gửi yêu cầu OTP về Email
+  forgotPassword: async (email) => {
+    const response = await api.post('/auth/forgot-password', { email: email.trim() });
+    return unwrap(response);
+  },
+
+  // 7. Xác thực mã OTP 6 chữ số
+  verifyOtp: async (email, otp) => {
+    const response = await api.post('/auth/verify-otp', {
+      email: email.trim(),
+      otp: otp.trim(),
+    });
+    return unwrap(response); // Trả về { resetSessionToken: "..." }
+  },
+
+  // 8. Đặt lại mật khẩu mới
+  resetPassword: async (resetSessionToken, newPassword) => {
+    const response = await api.post('/auth/reset-password', {
+      resetSessionToken,
+      newPassword,
+    });
+    return unwrap(response);
+  },
 };
 
-// Aliases tương thích ngược với cách import trong AuthContext.jsx & Register.jsx
 export const loginApi = authService.login;
 export const registerApi = authService.register;
 export const getMeApi = authService.getCurrentUser;
 export const logoutApi = authService.logout;
 export const refreshTokenApi = authService.refreshToken;
-
 export default authService;

@@ -1,0 +1,109 @@
+package com.example.jobportal.service.impl;
+
+import com.example.jobportal.service.EmailService;
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+import java.nio.charset.StandardCharsets;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@SuppressWarnings("null")
+public class EmailServiceImpl implements EmailService {
+
+    private final JavaMailSender mailSender;
+
+    @Value("${spring.mail.username:}")
+    private String fromEmail;
+
+    @Value("${spring.mail.password:}")
+    private String mailPassword;
+
+    @Override
+    @Async
+    public void sendOtpEmail(String toEmail, String otp) {
+        // Luôn in mã OTP trực tiếp ra Terminal để phát triển / test local không bị phụ thuộc vào SMTP bên ngoài
+        System.out.println("==========================================================");
+        System.out.println("[HIRIFY OTP SERVICE] Mã OTP gửi tới " + toEmail + " là: " + otp);
+        System.out.println("==========================================================");
+
+        // Chuẩn hóa địa chỉ người gửi: nếu biến cấu hình bị rỗng thì bắt buộc dùng fallback hợp lệ
+        String validFromEmail = (fromEmail != null && !fromEmail.isBlank()) 
+                ? fromEmail.trim() 
+                : "no-reply@hirify.vn";
+
+        // Nếu chưa cấu hình mật khẩu SMTP thì không cố gửi qua internet để tránh timeout / lỗi mạng
+        if (mailPassword == null || mailPassword.isBlank()) {
+            log.warn("[Email Service] Chưa cấu hình mật khẩu SMTP. Đã in mã OTP ra Console phục vụ test.");
+            return;
+        }
+
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(
+                    message,
+                    MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
+                    StandardCharsets.UTF_8.name()
+            );
+
+            helper.setFrom(validFromEmail);
+            helper.setTo(toEmail.trim());
+            helper.setSubject("[Hirify] Mã xác thực OTP đặt lại mật khẩu");
+
+            String htmlContent = buildOtpEmailTemplate(otp);
+            helper.setText(htmlContent, true);
+
+            mailSender.send(message);
+            log.info("Đã gửi email chứa mã OTP thành công tới: {}", toEmail);
+        } catch (MessagingException e) {
+            log.error("Lỗi khi gửi email OTP tới {}: {}", toEmail, e.getMessage());
+            // Log lỗi để tra cứu, không ngắt quãng tiến trình bằng runtime exception
+        } catch (Exception e) {
+            log.error("Lỗi hệ thống gửi mail: {}", e.getMessage());
+        }
+    }
+
+    private String buildOtpEmailTemplate(String otp) {
+        return """
+            <!DOCTYPE html>
+            <html lang="vi">
+            <head>
+                <meta charset="UTF-8">
+                <style>
+                    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f8; margin: 0; padding: 20px; }
+                    .container { max-width: 500px; margin: 0 auto; background: #ffffff; border-radius: 8px; padding: 30px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+                    .header { text-align: center; border-bottom: 2px solid #10b981; padding-bottom: 15px; }
+                    .header h2 { color: #10b981; margin: 0; font-size: 24px; }
+                    .content { margin: 25px 0; text-align: center; color: #374151; font-size: 15px; line-height: 1.6; }
+                    .otp-box { font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #065f46; background: #ecfdf5; border: 1px dashed #10b981; padding: 15px 25px; border-radius: 8px; display: inline-block; margin: 20px 0; }
+                    .footer { text-align: center; font-size: 13px; color: #9ca3af; margin-top: 25px; border-top: 1px solid #f3f4f6; padding-top: 15px; }
+                </style>
+            </head>
+            <body>
+                <div class="container">
+                    <div class="header">
+                        <h2>Hirify Job Portal</h2>
+                    </div>
+                    <div class="content">
+                        <p>Xin chào,</p>
+                        <p>Bạn đã yêu cầu mã xác thực OTP để thực hiện khôi phục / đặt lại mật khẩu cho tài khoản tại <strong>Hirify</strong>.</p>
+                        <div class="otp-box">%s</div>
+                        <p>Mã OTP này có hiệu lực trong vòng <strong>10 phút</strong>. Vui lòng không tiết lộ mã này cho bất kỳ ai để bảo vệ tài khoản.</p>
+                    </div>
+                    <div class="footer">
+                        <p>Trân trọng,<br>Đội ngũ phát triển Nền tảng Tuyển dụng Hirify</p>
+                    </div>
+                </div>
+            </body>
+            </html>
+            """.formatted(otp);
+    }
+}

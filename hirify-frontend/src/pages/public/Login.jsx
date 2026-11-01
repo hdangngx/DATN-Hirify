@@ -10,7 +10,6 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-
   const { login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -19,17 +18,17 @@ export default function Login() {
     e.preventDefault()
     setError('')
     setLoading(true)
-
     try {
       const user = await login(email, password)
       const destination =
-        user.role === 'admin' ? '/admin' :
-        user.role === 'recruiter' ? '/recruiter' :
-        '/candidate'
-
+        user.role === 'admin'
+          ? '/admin'
+          : user.role === 'recruiter'
+          ? '/recruiter'
+          : '/candidate'
       navigate(location.state?.from || destination, { replace: true, viewTransition: true })
     } catch (err) {
-      setError(err.response?.data?.message || 'Email hoặc mật khẩu không chính xác.')
+      setError(err?.response?.data?.message || err?.message || 'Email hoặc mật khẩu không chính xác.')
     } finally {
       setLoading(false)
     }
@@ -40,32 +39,28 @@ export default function Login() {
       <div className="mx-auto grid min-h-screen max-w-[1280px] lg:grid-cols-[0.95fr_1.05fr]">
         <aside className="hidden bg-[#e9eee5] p-10 lg:flex lg:flex-col lg:justify-between xl:p-14">
           <Logo />
-
           <div className="max-w-lg">
             <p className="font-semibold text-jade-700">Chào mừng bạn quay lại</p>
-
             <h1 className="mt-4 text-[42px] font-semibold leading-[1.15] tracking-[-0.04em] text-ink">
               Tiếp tục hành trình nghề nghiệp của bạn.
             </h1>
-
             <p className="mt-5 max-w-md leading-7 text-muted">
               Theo dõi cơ hội phù hợp, quản lý hồ sơ ứng tuyển và kết nối với doanh nghiệp trên Hirify.
             </p>
-
             <div className="mt-8 grid grid-cols-3 gap-3">
               <InfoBox value="1.2K+" label="Việc làm" />
               <InfoBox value="480+" label="Công ty" />
               <InfoBox value="12K+" label="Ứng viên" />
             </div>
           </div>
-
           <p className="text-sm text-[#7d867a]">Hirify · Nền tảng tuyển dụng trực tuyến</p>
         </aside>
 
         <main className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-8 lg:bg-white">
           <div className="w-full max-w-[460px]">
-            <div className="mb-9 lg:hidden"><Logo /></div>
-
+            <div className="mb-9 lg:hidden">
+              <Logo />
+            </div>
             <h2 className="text-3xl font-semibold tracking-[-0.03em] text-ink">Đăng nhập</h2>
             <p className="mt-2 text-base text-muted">Đăng nhập để tiếp tục sử dụng Hirify.</p>
 
@@ -88,12 +83,16 @@ export default function Login() {
               <div>
                 <div className="mb-2 flex items-center justify-between">
                   <label className="font-medium text-[#3e463b]">Mật khẩu</label>
-                  <button type="button" className="text-sm font-medium text-jade-700">Quên mật khẩu?</button>
+                  <Link
+                    to="/forgot-password"
+                    viewTransition
+                    className="text-sm font-medium text-jade-700 hover:text-jade-800 hover:underline"
+                  >
+                    Quên mật khẩu?
+                  </Link>
                 </div>
-
                 <div className="relative">
                   <LockKeyhole size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#929b90]" />
-
                   <input
                     type={showPassword ? 'text' : 'password'}
                     className="input px-11"
@@ -102,11 +101,10 @@ export default function Login() {
                     onChange={(e) => setPassword(e.target.value)}
                     required
                   />
-
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[#929b90]"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[#929b90] hover:text-slate-700"
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>

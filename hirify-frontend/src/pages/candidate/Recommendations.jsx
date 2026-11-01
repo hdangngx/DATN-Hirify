@@ -4,14 +4,10 @@ import {
   Briefcase,
   MapPin,
   DollarSign,
-  Clock,
   CheckCircle2,
   ChevronRight,
   Building,
-  Filter,
   Search,
-  Star,
-  ArrowUpRight,
   RefreshCw,
   AlertCircle,
   Loader2,
@@ -37,7 +33,6 @@ export default function CandidateRecommendations() {
   // Modal / Detail drawer state
   const [selectedJob, setSelectedJob] = useState(null);
 
-  // Gọi API lấy danh sách việc làm gợi ý từ Backend
   const fetchRecommendations = async () => {
     setLoading(true);
     setError(null);
@@ -46,7 +41,6 @@ export default function CandidateRecommendations() {
       const pageData = response?.content ? response : response?.data;
       const rawContent = pageData?.content || (Array.isArray(pageData) ? pageData : []);
 
-      // Chuẩn hóa dữ liệu từ JobRecommendationResponse DTO của Backend
       const mappedData = rawContent.map((item) => {
         const job = item.job || {};
         return {
@@ -65,7 +59,6 @@ export default function CandidateRecommendations() {
           level: job.level || 'Junior',
           deadline: job.deadline,
           skills: job.skills || [],
-          // Phân rã điểm AI Matching từ backend
           matchScore: item.matchScore ?? 0,
           reasons: item.reasons || item.matchReasons || [],
           skillMatchScore: item.skillMatchScore ?? 0,
@@ -91,7 +84,6 @@ export default function CandidateRecommendations() {
     fetchRecommendations();
   }, [page]);
 
-  // Bộ lọc dữ liệu phía Client
   const filteredJobs = recommendations.filter((item) => {
     const matchesSearch =
       item.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -230,7 +222,6 @@ export default function CandidateRecommendations() {
                         <p className="text-xs text-muted font-medium">{item.companyName}</p>
                       </div>
                     </div>
-
                     <div className={`px-2.5 py-1 rounded-full text-xs font-bold border shrink-0 flex items-center gap-1 ${getScoreColor(item.matchScore)}`}>
                       <Sparkles className="w-3 h-3" />
                       <span>Khớp {item.matchScore}%</span>
@@ -323,7 +314,6 @@ export default function CandidateRecommendations() {
             >
               <X className="w-5 h-5" />
             </button>
-
             <div className="flex items-center gap-2 text-jade-700 text-xs font-bold uppercase tracking-wider mb-2">
               <Sparkles className="w-4 h-4" /> Báo cáo phân tích AI Matching
             </div>
@@ -394,7 +384,6 @@ export default function CandidateRecommendations() {
                 className="btn-primary py-2 px-4 text-xs inline-flex items-center gap-1"
               >
                 Ứng tuyển ngay
-                <ArrowUpRight className="w-3.5 h-3.5" />
               </a>
             </div>
           </div>

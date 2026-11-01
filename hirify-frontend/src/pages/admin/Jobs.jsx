@@ -1,516 +1,400 @@
+import React, { useState, useEffect, useCallback } from 'react';
 import {
-  ChevronLeft,
-  ChevronRight,
-  Filter,
-  MapPin,
-  Search,
-  SlidersHorizontal,
-  X,
-} from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
-import JobCard from '../../components/JobCard'
-import publicJobService from '../../services/publicJobService'
+  Briefcase, Search, CheckCircle, XCircle, Trash2, Eye,
+  Building2, MapPin, DollarSign, AlertCircle, ShieldAlert,
+  ShieldCheck, RefreshCw, ChevronLeft, ChevronRight, X
+} from 'lucide-react';
+import api from '../../services/api';
+import PageHeader from '../../components/PageHeader';
 
-const categoryOptions = [
-  { value: '', label: 'Tất cả ngành nghề' },
-  { value: 'INFORMATION_TECHNOLOGY', label: 'Công nghệ thông tin' },
-  { value: 'BUSINESS', label: 'Kinh doanh' },
-  { value: 'MARKETING', label: 'Marketing' },
-  { value: 'FINANCE', label: 'Tài chính' },
-  { value: 'DESIGN', label: 'Thiết kế' },
-  { value: 'HUMAN_RESOURCES', label: 'Nhân sự' },
-  { value: 'OTHER', label: 'Khác' },
-]
+export default function AdminJobs() {
+  const [jobs, setJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-const jobTypeOptions = [
-  { value: 'FULL_TIME', label: 'Toàn thời gian' },
-  { value: 'PART_TIME', label: 'Bán thời gian' },
-  { value: 'INTERNSHIP', label: 'Thực tập' },
-  { value: 'REMOTE', label: 'Làm từ xa' },
-]
+  const [keyword, setKeyword] = useState('');
+  const [statusFilter, setStatusFilter] = useState('PENDING_APPROVAL');
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalElements, setTotalElements] = useState(0);
 
-const salaryOptions = [
-  { value: '', label: 'Tất cả mức lương', minSalary: '', maxSalary: '' },
-  { value: 'under15', label: 'Dưới 15 triệu', minSalary: '', maxSalary: 15000000 },
-  { value: '15-25', label: '15 - 25 triệu', minSalary: 15000000, maxSalary: 25000000 },
-  { value: '25-40', label: '25 - 40 triệu', minSalary: 25000000, maxSalary: 40000000 },
-  { value: 'over40', label: 'Trên 40 triệu', minSalary: 40000000, maxSalary: '' },
-]
+  const [selectedJob, setSelectedJob] = useState(null);
+  const [rejectModalOpen, setRejectModalOpen] = useState(false);
+  const [rejectTargetId, setRejectTargetId] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [actionLoading, setActionLoading] = useState(false);
+  const [toast, setToast] = useState(null);
 
-const legacyCategoryMap = {
-  'Công nghệ thông tin': 'INFORMATION_TECHNOLOGY',
-  'Kinh doanh': 'BUSINESS',
-  'Marketing': 'MARKETING',
-  'Tài chính': 'FINANCE',
-  'Thiết kế': 'DESIGN',
-  'Nhân sự': 'HUMAN_RESOURCES',
-  'Khác': 'OTHER',
-}
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
 
-function normalizeCategory(value) {
-  if (!value) return ''
-  return legacyCategoryMap[value] || value
-}
+  const fetchJobs = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = {
+        page: page,
+        size: 10,
+        status: statusFilter,
+      };
+      if (keyword.trim()) params.keyword = keyword.trim();
 
-// Bảng ánh xạ đa nghĩa tương đương cho hình thức làm việc
-const legacyJobTypeMap = {
-  full_time: 'FULL_TIME',
-  'full-time': 'FULL_TIME',
-  'toàn thời gian': 'FULL_TIME',
-  toan_thoi_gian: 'FULL_TIME',
+      const response = await api.get('/admin/jobs', { params });
+      const data = response.data?.data || response.data;
 
-  part_time: 'PART_TIME',
-  'part-time': 'PART_TIME',
-  'bán thời gian': 'PART_TIME',
-  ban_thoi_gian: 'PART_TIME',
-
-  internship: 'INTERNSHIP',
-  intern: 'INTERNSHIP',
-  'thực tập': 'INTERNSHIP',
-  thuc_tap: 'INTERNSHIP',
-
-  remote: 'REMOTE',
-  'làm từ xa': 'REMOTE',
-  'từ xa': 'REMOTE',
-  tu_xa: 'REMOTE',
-}
-
-const ALLOWED_JOB_TYPES = new Set([
-  'FULL_TIME',
-  'PART_TIME',
-  'INTERNSHIP',
-  'REMOTE',
-])
-
-function normalizeJobType(value) {
-  if (value == null) return ''
-
-  const key = String(value)
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-
-  const mapped = legacyJobTypeMap[key]
-  if (mapped) return mapped
-
-  const enumValue = key.toUpperCase().replace(/[\s-]+/g, '_')
-  return ALLOWED_JOB_TYPES.has(enumValue) ? enumValue : ''
-}
-
-export default function Jobs() {
-  const [params, setParams] = useSearchParams()
-  const [keyword, setKeyword] = useState(
-    params.get('keyword') || params.get('q') || ''
-  )
-  const [location, setLocation] = useState(params.get('location') || '')
-  const [jobs, setJobs] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [pageInfo, setPageInfo] = useState({
-    number: 0,
-    totalPages: 0,
-    totalElements: 0,
-    first: true,
-    last: true,
-  })
-
-  const category = normalizeCategory(params.get('category') || '')
-
-  // Đọc đồng thời cả 'type' và 'jobTypes' trên URL, chuẩn hóa và loại bỏ trùng lặp
-  const rawTypes = [...params.getAll('type'), ...params.getAll('jobTypes')]
-  const selectedJobTypes = [...new Set(rawTypes.map(normalizeJobType).filter(Boolean))]
-
-  const salary = params.get('salary') || ''
-  const sort = params.get('sort') || 'newest'
+      if (data && data.content) {
+        setJobs(data.content);
+        setTotalPages(data.totalPages || 1);
+        setTotalElements(data.totalElements || 0);
+      } else if (Array.isArray(data)) {
+        setJobs(data);
+        setTotalPages(1);
+        setTotalElements(data.length);
+      } else {
+        setJobs([]);
+      }
+    } catch (err) {
+      console.error('Lỗi khi tải danh sách tin tuyển dụng:', err);
+      setError('Không thể tải danh sách bài đăng tuyển dụng.');
+    } finally {
+      setLoading(false);
+    }
+  }, [page, keyword, statusFilter]);
 
   useEffect(() => {
-    setKeyword(params.get('keyword') || params.get('q') || '')
-    setLocation(params.get('location') || '')
-    loadJobs()
-  }, [params])
+    fetchJobs();
+  }, [fetchJobs]);
 
-  async function loadJobs() {
+  const handleApprove = async (jobId) => {
+    setActionLoading(true);
     try {
-      setLoading(true)
-      setError('')
-      const selectedSalary =
-        salaryOptions.find((item) => item.value === salary) || salaryOptions[0]
-      const data = await publicJobService.getJobs({
-        keyword: params.get('keyword') || params.get('q') || '',
-        location: params.get('location') || '',
-        category,
-        jobTypes: selectedJobTypes,
-        minSalary: selectedSalary.minSalary,
-        maxSalary: selectedSalary.maxSalary,
-        page: Number(params.get('page') || 0),
-        size: 10,
-        sortBy: sort === 'salary' ? 'maxSalary' : 'createdAt',
-        sortDir: 'desc',
-      })
-      setJobs(Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : [])
-      setPageInfo({
-        number: data?.number ?? 0,
-        totalPages: data?.totalPages ?? 1,
-        totalElements: data?.totalElements ?? (Array.isArray(data) ? data.length : 0),
-        first: data?.first ?? true,
-        last: data?.last ?? true,
-      })
+      await api.patch(`/admin/jobs/${jobId}/approve`);
+      showToast('Đã phê duyệt tin tuyển dụng thành công!');
+      fetchJobs();
+      if (selectedJob && selectedJob.id === jobId) {
+        setSelectedJob((prev) => ({ ...prev, status: 'PUBLISHED' }));
+      }
     } catch (err) {
-      setJobs([])
-      setError(
-        err?.response?.data?.message ||
-          'Không thể tải danh sách việc làm. Vui lòng thử lại.'
-      )
+      showToast(err.response?.data?.message || 'Không thể duyệt bài đăng', 'error');
     } finally {
-      setLoading(false)
+      setActionLoading(false);
     }
-  }
+  };
 
-  function handleSearch(event) {
-    event.preventDefault()
-    const next = new URLSearchParams(params)
-    setOrDelete(next, 'keyword', keyword.trim())
-    next.delete('q')
-    setOrDelete(next, 'location', location.trim())
-    next.set('page', '0')
-    setParams(next)
-  }
+  const openRejectModal = (jobId) => {
+    setRejectTargetId(jobId);
+    setRejectReason('');
+    setRejectModalOpen(true);
+  };
 
-  function handleCategory(value) {
-    const next = new URLSearchParams(params)
-    setOrDelete(next, 'category', value)
-    next.set('page', '0')
-    setParams(next)
-  }
-
-  function handleJobType(value) {
-    const normalizedValue = normalizeJobType(value)
-    if (!normalizedValue) return
-
-    const next = new URLSearchParams(params)
-    const current = [
-      ...next.getAll('type'),
-      ...next.getAll('jobTypes'),
-    ]
-      .map(normalizeJobType)
-      .filter(Boolean)
-    const uniqueCurrent = [...new Set(current)]
-
-    next.delete('type')
-    next.delete('jobTypes')
-
-    let updatedList = []
-    if (uniqueCurrent.includes(normalizedValue)) {
-      updatedList = uniqueCurrent.filter((item) => item !== normalizedValue)
-    } else {
-      updatedList = [...uniqueCurrent, normalizedValue]
+  const handleConfirmReject = async () => {
+    if (!rejectTargetId) return;
+    setActionLoading(true);
+    try {
+      await api.patch(`/admin/jobs/${rejectTargetId}/reject`, null, {
+        params: { reason: rejectReason },
+      });
+      showToast('Đã từ chối tin tuyển dụng!');
+      setRejectModalOpen(false);
+      setRejectTargetId(null);
+      fetchJobs();
+      if (selectedJob && selectedJob.id === rejectTargetId) {
+        setSelectedJob((prev) => ({ ...prev, status: 'REJECTED' }));
+      }
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Không thể từ chối tin', 'error');
+    } finally {
+      setActionLoading(false);
     }
+  };
 
-    updatedList.forEach((item) => next.append('type', item))
-    next.set('page', '0')
-    setParams(next)
-  }
+  const handleDelete = async (jobId) => {
+    if (!window.confirm('Bạn có chắc chắn muốn xóa vĩnh viễn tin đăng này không?')) return;
+    setActionLoading(true);
+    try {
+      await api.delete(`/admin/jobs/${jobId}`);
+      showToast('Đã xóa bài đăng thành công!');
+      if (selectedJob && selectedJob.id === jobId) {
+        setSelectedJob(null);
+      }
+      fetchJobs();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Không thể xóa bài đăng', 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
-  function handleSalary(value) {
-    const next = new URLSearchParams(params)
-    setOrDelete(next, 'salary', value)
-    next.set('page', '0')
-    setParams(next)
-  }
-
-  function handleSort(value) {
-    const next = new URLSearchParams(params)
-    setOrDelete(next, 'sort', value === 'newest' ? '' : value)
-    next.set('page', '0')
-    setParams(next)
-  }
-
-  function changePage(page) {
-    const next = new URLSearchParams(params)
-    next.set('page', String(page))
-    setParams(next)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
-  function reset() {
-    setKeyword('')
-    setLocation('')
-    setParams({})
-  }
+  const formatSalary = (min, max) => {
+    if (!min && !max) return 'Thỏa thuận';
+    if (min && !max) return `Từ ${(min / 1000000).toFixed(0)} tr`;
+    if (!min && max) return `Đến ${(max / 1000000).toFixed(0)} tr`;
+    return `${(min / 1000000).toFixed(0)} - ${(max / 1000000).toFixed(0)} triệu VNĐ`;
+  };
 
   return (
-    <div className="min-h-screen bg-[#f6f7f4] pb-20">
-      <section className="border-b border-[#dde2d9] bg-[#eef1eb]">
-        <div className="container-page py-12 sm:py-16">
-          <div className="max-w-4xl">
-            <p className="text-base font-semibold text-jade-700">Cơ hội nghề nghiệp</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-[48px]">
-              Tìm việc làm phù hợp với bạn
-            </h1>
-            <p className="mt-3 max-w-3xl text-lg leading-8 text-muted">
-              Khám phá các cơ hội đang tuyển dụng và tìm vị trí phù hợp với mục tiêu nghề nghiệp của bạn.
-            </p>
-          </div>
-
-          <form
-            onSubmit={handleSearch}
-            className="mt-9 grid gap-3 rounded-2xl border border-[#dce2d8] bg-white p-3.5 shadow-sm md:grid-cols-[minmax(0,1.5fr)_minmax(240px,.7fr)_160px]"
-          >
-            <label className="flex min-h-16 items-center gap-3 rounded-xl bg-[#f8f9f7] px-5">
-              <Search size={20} className="shrink-0 text-jade-700" />
-              <input
-                className="w-full bg-transparent text-base outline-none placeholder:text-[#939b91]"
-                value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
-                placeholder="Vị trí, kỹ năng, công ty..."
-              />
-            </label>
-
-            <label className="flex min-h-16 items-center gap-3 rounded-xl bg-[#f8f9f7] px-5">
-              <MapPin size={20} className="shrink-0 text-jade-700" />
-              <input
-                className="w-full bg-transparent text-base outline-none placeholder:text-[#939b91]"
-                value={location}
-                onChange={(event) => setLocation(event.target.value)}
-                placeholder="Địa điểm"
-              />
-            </label>
-
-            <button type="submit" className="btn-primary min-h-16">
-              Tìm kiếm
-            </button>
-          </form>
+    <div className="space-y-6 p-6">
+      {toast && (
+        <div
+          className={`fixed top-4 right-4 z-50 p-4 rounded-xl shadow-lg border text-sm font-medium ${
+            toast.type === 'error'
+              ? 'bg-rose-50 border-rose-200 text-rose-800'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          }`}
+        >
+          {toast.message}
         </div>
-      </section>
+      )}
 
-      <div className="container-page grid items-start gap-8 py-10 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)]">
-        {/* Bộ lọc Sidebar */}
-        <aside className="card h-fit p-6 lg:sticky lg:top-24">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 font-semibold text-ink">
-              <SlidersHorizontal size={19} />
-              Bộ lọc
-            </div>
+      <PageHeader
+        eyebrow="Quản trị hệ thống"
+        title="Kiểm duyệt & Quản lý Tin tuyển dụng"
+        description="Kiểm tra an toàn nội dung, AI Scam/Prompt Injection Scanner và phê duyệt bài đăng từ doanh nghiệp."
+      />
+
+      {/* Bộ lọc và Tìm kiếm */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-4 md:space-y-0 md:flex md:items-center md:justify-between md:gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Tìm theo tiêu đề tin, công ty..."
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 md:pb-0">
+          {[
+            { id: 'PENDING_APPROVAL', label: 'Cần kiểm duyệt' },
+            { id: 'PUBLISHED', label: 'Đang hiển thị' },
+            { id: 'REJECTED_CLOSED', label: 'Từ chối / Đã đóng' },
+            { id: 'ALL', label: 'Tất cả' },
+          ].map((tab) => (
             <button
-              type="button"
-              onClick={reset}
-              className="text-sm font-semibold text-jade-700 hover:text-jade-900"
+              key={tab.id}
+              onClick={() => {
+                setStatusFilter(tab.id);
+                setPage(0);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                statusFilter === tab.id
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
             >
-              Xóa tất cả
+              {tab.label}
             </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Bảng Tin tuyển dụng */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        {loading ? (
+          <div className="p-12 text-center text-slate-500">
+            <RefreshCw className="w-8 h-8 text-emerald-600 animate-spin mx-auto mb-3" />
+            <p className="text-sm font-medium">Đang tải danh sách bài đăng...</p>
           </div>
-
-          <div className="mt-6 border-t border-[#e9ece6] pt-5">
-            <label className="label">Ngành nghề</label>
-            <select
-              className="input"
-              value={category}
-              onChange={(event) => handleCategory(event.target.value)}
-            >
-              {categoryOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="mt-6 border-t border-[#e9ece6] pt-5">
-            <label className="label">Hình thức làm việc</label>
-            <div className="grid gap-3">
-              {jobTypeOptions.map((type) => (
-                <label
-                  key={type.value}
-                  className="flex cursor-pointer items-center gap-3 text-base text-[#60695d]"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedJobTypes.includes(type.value)}
-                    onChange={() => handleJobType(type.value)}
-                    className="h-5 w-5 rounded border-slate-300 text-jade-700 focus:ring-jade-500"
-                  />
-                  {type.label}
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-6 border-t border-[#e9ece6] pt-5">
-            <label className="label">Mức lương</label>
-            <div className="grid gap-2">
-              {salaryOptions.map((option) => {
-                const active = salary === option.value
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => handleSalary(option.value)}
-                    className={`rounded-lg border px-4 py-3 text-left text-base transition ${
-                      active
-                        ? 'border-jade-400 bg-jade-50 font-semibold text-jade-800'
-                        : 'border-transparent text-[#60695d] hover:bg-[#f5f7f3]'
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        </aside>
-
-        {/* Danh sách bài đăng & Phân trang */}
-        <main>
-          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2 className="text-2xl font-semibold tracking-[-0.02em] text-ink">
-                {loading
-                  ? 'Đang tải việc làm...'
-                  : `${pageInfo.totalElements} việc làm`}
-              </h2>
-              <p className="mt-1 text-base text-muted">
-                Các vị trí đang được tuyển dụng trên Hirify.
-              </p>
-            </div>
-
-            <select
-              className="input w-full sm:w-56"
-              value={sort}
-              onChange={(event) => handleSort(event.target.value)}
-            >
-              <option value="newest">Mới nhất</option>
-              <option value="salary">Lương cao nhất</option>
-            </select>
-          </div>
-
-          {error && (
-            <div className="card p-8">
-              <div className="flex items-start gap-4">
-                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-red-50 text-red-600">
-                  <Filter size={22} />
-                </div>
-                <div>
-                  <p className="font-semibold text-ink">Không thể tải việc làm</p>
-                  <p className="mt-1 text-base text-muted">{error}</p>
-                  <button
-                    type="button"
-                    onClick={loadJobs}
-                    className="mt-4 font-semibold text-jade-700"
-                  >
-                    Thử lại
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {loading && !error && (
-            <div className="grid gap-5">
-              {[1, 2, 3].map((item) => (
-                <JobSkeleton key={item} />
-              ))}
-            </div>
-          )}
-
-          {!loading && !error && jobs.length > 0 && (
-            <>
-              <div className="grid gap-5">
-                {jobs.map((job) => (
-                  <JobCard key={job.id} job={job} />
+        ) : error ? (
+          <div className="p-8 text-center text-rose-600">{error}</div>
+        ) : jobs.length === 0 ? (
+          <div className="p-12 text-center text-slate-400">Không có tin tuyển dụng nào theo bộ lọc này.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500 uppercase">
+                <tr>
+                  <th className="py-4 px-6">Tin tuyển dụng</th>
+                  <th className="py-4 px-6">Công ty</th>
+                  <th className="py-4 px-6">Mức lương & Nơi làm</th>
+                  <th className="py-4 px-6">AI Kiểm duyệt</th>
+                  <th className="py-4 px-6">Trạng thái</th>
+                  <th className="py-4 px-6 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {jobs.map((j) => (
+                  <tr key={j.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-4 px-6">
+                      <div className="font-semibold text-slate-900 line-clamp-1">{j.title}</div>
+                      <div className="text-xs text-slate-400 mt-0.5">{j.category || 'Khác'} · {j.jobType}</div>
+                    </td>
+                    <td className="py-4 px-6 font-medium text-slate-700">
+                      {j.company?.name || 'Doanh nghiệp'}
+                    </td>
+                    <td className="py-4 px-6">
+                      <div className="font-medium text-emerald-700">{formatSalary(j.minSalary, j.maxSalary)}</div>
+                      <div className="text-xs text-slate-400">{j.location}</div>
+                    </td>
+                    <td className="py-4 px-6">
+                      {j.riskLevel === 'MALICIOUS' ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                          <ShieldAlert size={12} /> Độc hại
+                        </span>
+                      ) : j.riskLevel === 'SUSPICIOUS' ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                          <AlertCircle size={12} /> Nghi vấn ({j.trustScore}%)
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                          <ShieldCheck size={12} /> An toàn ({j.trustScore || 100}%)
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-4 px-6">
+                      <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">
+                        {j.status}
+                      </span>
+                    </td>
+                    <td className="py-4 px-6 text-right whitespace-nowrap">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => setSelectedJob(j)}
+                          title="Xem chi tiết"
+                          className="p-2 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50"
+                        >
+                          <Eye size={16} />
+                        </button>
+                        {j.status !== 'PUBLISHED' && (
+                          <button
+                            onClick={() => handleApprove(j.id)}
+                            disabled={actionLoading}
+                            title="Phê duyệt bài đăng"
+                            className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50"
+                          >
+                            <CheckCircle size={16} />
+                          </button>
+                        )}
+                        {j.status !== 'REJECTED' && (
+                          <button
+                            onClick={() => openRejectModal(j.id)}
+                            disabled={actionLoading}
+                            title="Từ chối duyệt"
+                            className="p-2 rounded-lg text-amber-600 hover:bg-amber-50"
+                          >
+                            <XCircle size={16} />
+                          </button>
+                        )}
+                        <button
+                          onClick={() => handleDelete(j.id)}
+                          disabled={actionLoading}
+                          title="Xóa tin đăng"
+                          className="p-2 rounded-lg text-rose-500 hover:bg-rose-50"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
                 ))}
-              </div>
+              </tbody>
+            </table>
+          </div>
+        )}
 
-              {pageInfo.totalPages > 1 && (
-                <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    disabled={pageInfo.first}
-                    onClick={() => changePage(pageInfo.number - 1)}
-                    className="btn-secondary px-4 py-3 disabled:opacity-40"
-                  >
-                    <ChevronLeft size={18} />
-                    Trước
-                  </button>
-
-                  {Array.from(
-                    { length: pageInfo.totalPages },
-                    (_, index) => index
-                  ).map((pageNumber) => (
-                    <button
-                      key={pageNumber}
-                      type="button"
-                      onClick={() => changePage(pageNumber)}
-                      className={`grid h-12 min-w-12 place-items-center rounded-lg border px-3 font-semibold ${
-                        pageInfo.number === pageNumber
-                          ? 'border-jade-700 bg-jade-700 text-white'
-                          : 'border-[#d8ddd4] bg-white text-[#50584d] hover:bg-jade-50'
-                      }`}
-                    >
-                      {pageNumber + 1}
-                    </button>
-                  ))}
-
-                  <button
-                    type="button"
-                    disabled={pageInfo.last}
-                    onClick={() => changePage(pageInfo.number + 1)}
-                    className="btn-secondary px-4 py-3 disabled:opacity-40"
-                  >
-                    Sau
-                    <ChevronRight size={18} />
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-
-          {!loading && !error && jobs.length === 0 && (
-            <div className="card py-20 text-center">
-              <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-jade-50 text-jade-600">
-                <Search size={29} />
-              </div>
-              <h3 className="mt-5 text-xl font-semibold text-ink">
-                Chưa có việc làm phù hợp
-              </h3>
-              <p className="mx-auto mt-2 max-w-md text-base text-muted">
-                Thử thay đổi từ khóa, địa điểm, ngành nghề, hình thức làm việc hoặc mức lương.
-              </p>
-              <button type="button" onClick={reset} className="btn-secondary mt-6">
-                <X size={16} />
-                Xóa bộ lọc
+        {totalPages > 1 && (
+          <div className="p-4 border-t border-slate-200 flex items-center justify-between bg-slate-50">
+            <span className="text-xs text-slate-500">
+              Trang <span className="font-semibold text-slate-900">{page + 1}</span> / {totalPages}
+            </span>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                disabled={page === 0 || loading}
+                className="p-2 rounded-lg border bg-white text-xs disabled:opacity-40"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <button
+                onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                disabled={page >= totalPages - 1 || loading}
+                className="p-2 rounded-lg border bg-white text-xs disabled:opacity-40"
+              >
+                <ChevronRight size={16} />
               </button>
             </div>
-          )}
-        </main>
+          </div>
+        )}
       </div>
-    </div>
-  )
-}
 
-function JobSkeleton() {
-  return (
-    <div className="card animate-pulse p-7">
-      <div className="flex gap-5">
-        <div className="h-16 w-16 rounded-xl bg-slate-100" />
-        <div className="flex-1">
-          <div className="h-6 w-2/3 rounded bg-slate-100" />
-          <div className="mt-3 h-4 w-1/3 rounded bg-slate-100" />
-          <div className="mt-6 grid gap-3 sm:grid-cols-3">
-            <div className="h-16 rounded-xl bg-slate-100" />
-            <div className="h-16 rounded-xl bg-slate-100" />
-            <div className="h-16 rounded-xl bg-slate-100" />
+      {/* Modal Xem chi tiết tin */}
+      {selectedJob && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-2xl w-full border border-slate-200 shadow-2xl p-6 space-y-4 my-8">
+            <div className="flex justify-between items-start border-b pb-3">
+              <div>
+                <h3 className="text-xl font-bold text-slate-900">{selectedJob.title}</h3>
+                <p className="text-xs text-slate-500 mt-1">{selectedJob.company?.name} • {selectedJob.location}</p>
+              </div>
+              <button onClick={() => setSelectedJob(null)} className="text-slate-400 hover:text-slate-600">
+                <X size={20} />
+              </button>
+            </div>
+
+            {selectedJob.aiWarning && (
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs flex items-center gap-2">
+                <AlertCircle size={16} className="shrink-0" />
+                <span><strong>Cảnh báo AI Scanner:</strong> {selectedJob.aiWarning}</span>
+              </div>
+            )}
+
+            <div className="max-h-[60vh] overflow-y-auto space-y-4 text-sm text-slate-700">
+              <div>
+                <h4 className="font-semibold text-slate-900 mb-1">Mô tả công việc:</h4>
+                <p className="whitespace-pre-line bg-slate-50 p-3 rounded-lg border text-xs">{selectedJob.description}</p>
+              </div>
+              {selectedJob.requirements && (
+                <div>
+                  <h4 className="font-semibold text-slate-900 mb-1">Yêu cầu ứng viên:</h4>
+                  <p className="whitespace-pre-line bg-slate-50 p-3 rounded-lg border text-xs">{selectedJob.requirements}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-3 pt-3 border-t">
+              <button onClick={() => setSelectedJob(null)} className="btn-secondary py-2 px-4 text-xs">
+                Đóng
+              </button>
+              {selectedJob.status !== 'PUBLISHED' && (
+                <button
+                  onClick={() => handleApprove(selectedJob.id)}
+                  className="btn-primary py-2 px-4 text-xs"
+                >
+                  Phê duyệt bài đăng
+                </button>
+              )}
+            </div>
           </div>
         </div>
-      </div>
-    </div>
-  )
-}
+      )}
 
-function setOrDelete(params, key, value) {
-  if (value) {
-    params.set(key, value)
-  } else {
-    params.delete(key)
-  }
+      {/* Modal Từ chối */}
+      {rejectModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <h3 className="text-lg font-bold text-slate-900">Từ chối bài đăng tuyển dụng</h3>
+            <textarea
+              rows={4}
+              placeholder="Nhập lý do từ chối (VD: Nội dung vi phạm chính sách, sai lệch thông tin...)"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              className="w-full p-3 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+            />
+            <div className="flex justify-end gap-3">
+              <button onClick={() => setRejectModalOpen(false)} className="btn-secondary py-2 px-4 text-xs">
+                Hủy bỏ
+              </button>
+              <button onClick={handleConfirmReject} className="btn-primary bg-amber-600 hover:bg-amber-700 py-2 px-4 text-xs">
+                Xác nhận từ chối
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

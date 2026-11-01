@@ -1,6 +1,6 @@
+// src/services/api.js
 import axios from 'axios';
 
-// 1. Cấu hình baseURL lấy từ biến môi trường Vite hoặc mặc định http://localhost:8080/api/v1
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
 
 const api = axios.create({
@@ -8,6 +8,7 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  timeout: 15000,
 });
 
 let isRefreshing = false;
@@ -24,39 +25,26 @@ const processQueue = (error, token = null) => {
   failedQueue = [];
 };
 
-// Hàm tiện ích hỗ trợ đọc token ưu tiên mọi biến thể khóa đã dùng trong dự án
 const getStoredAccessToken = () => {
   return (
     localStorage.getItem('hirify_access_token') ||
-    localStorage.getItem('hirify_token') ||
-    localStorage.getItem('accessToken') ||
-    sessionStorage.getItem('hirify_access_token')
+    localStorage.getItem('hirify_token')
   );
 };
 
 const getStoredRefreshToken = () => {
-  return (
-    localStorage.getItem('hirify_refresh_token') ||
-    localStorage.getItem('refreshToken')
-  );
+  return localStorage.getItem('hirify_refresh_token');
 };
 
-// Hàm dọn dẹp sạch toàn bộ khóa phiên khi đăng xuất hoặc Refresh Token thất bại
-const clearAllTokens = () => {
+export const clearAllTokens = () => {
   localStorage.removeItem('hirify_access_token');
   localStorage.removeItem('hirify_refresh_token');
   localStorage.removeItem('hirify_token');
   localStorage.removeItem('hirify_user');
-  localStorage.removeItem('accessToken');
-  localStorage.removeItem('refreshToken');
-  localStorage.removeItem('jobspace_user');
-  localStorage.removeItem('jobspace_token');
   sessionStorage.removeItem('hirify_access_token');
 };
 
-// =========================================================================
-// 1. REQUEST INTERCEPTOR: Tự động gắn Token Authorization Bearer động
-// =========================================================================
+// 1. Request Interceptor: Gắn Bearer Token
 api.interceptors.request.use(
   (config) => {
     const token = getStoredAccessToken();
@@ -68,22 +56,27 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// =========================================================================
-// 2. RESPONSE INTERCEPTOR: Tự động xử lý Refresh Token khi gặp lỗi HTTP 401
-// =========================================================================
+// 2. Response Interceptor: Xử lý 401 (Refresh Token) & 403 (Forbidden)
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
 
-    // Tránh lặp vô tận nếu chính endpoint login hoặc refresh trả về 401
     const isAuthEndpoint =
       originalRequest?.url?.includes('/auth/login') ||
       originalRequest?.url?.includes('/auth/refresh') ||
-      originalRequest?.url?.includes('/auth/register');
+      originalRequest?.url?.includes('/auth/register') ||
+      originalRequest?.url?.includes('/auth/forgot-password') ||
+      originalRequest?.url?.includes('/auth/verify-otp') ||
+      originalRequest?.url?.includes('/auth/reset-password');
 
+    // Xử lý 403 Forbidden tập trung
+    if (error.response?.status === 403) {
+      console.error('[API 403] Không có quyền truy cập hoặc tài khoản bị khóa.');
+    }
+
+    // Xử lý 401 Unauthorized và tự động refresh token
     if (error.response?.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
-      // Nếu đang trong tiến trình refresh thì xếp request này vào hàng đợi
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
@@ -100,7 +93,6 @@ api.interceptors.response.use(
 
       const refreshToken = getStoredRefreshToken();
 
-      // Nếu không có refresh token -> Đăng xuất và đưa về /login
       if (!refreshToken) {
         isRefreshing = false;
         clearAllTokens();
@@ -111,53 +103,35 @@ api.interceptors.response.use(
       }
 
       try {
-        // Đảm bảo đường dẫn chính xác tới endpoint /auth/refresh của backend
         const refreshEndpoint = API_BASE_URL.endsWith('/v1')
           ? `${API_BASE_URL}/auth/refresh`
           : `${API_BASE_URL}/v1/auth/refresh`;
 
-        const response = await axios.post(refreshEndpoint, {
-          refreshToken: refreshToken,
-        });
-
-        // Backend trả về AuthResponse: { accessToken, refreshToken, message } hoặc bọc trong data
+        const response = await axios.post(refreshEndpoint, { refreshToken });
         const resData = response.data;
-        const newAccessToken =
-          resData?.accessToken ||
-          resData?.data?.accessToken ||
-          resData?.token;
-        const newRefreshToken =
-          resData?.refreshToken ||
-          resData?.data?.refreshToken;
+        const newAccessToken = resData?.accessToken || resData?.data?.accessToken;
+        const newRefreshToken = resData?.refreshToken || resData?.data?.refreshToken;
 
         if (newAccessToken) {
-          // Cập nhật đồng bộ tất cả các key lưu trữ đang dùng trong hệ thống
           localStorage.setItem('hirify_access_token', newAccessToken);
           localStorage.setItem('hirify_token', newAccessToken);
-
           if (newRefreshToken) {
             localStorage.setItem('hirify_refresh_token', newRefreshToken);
           }
-
-          // Cập nhật header mặc định
           api.defaults.headers.common['Authorization'] = `Bearer ${newAccessToken}`;
           originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-
-          // Giải phóng hàng đợi cho các request tiếp theo
           processQueue(null, newAccessToken);
-
           return api(originalRequest);
         } else {
-          throw new Error('Không nhận được Access Token mới từ máy chủ');
+          throw new Error('Không nhận được token mới.');
         }
-      } catch (refreshError) {
-        // Nếu refresh thất bại -> reject toàn bộ queue, xóa token và chuyển trang đăng nhập
-        processQueue(refreshError, null);
+      } catch (refreshErr) {
+        processQueue(refreshErr, null);
         clearAllTokens();
         if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
           window.location.href = '/login';
         }
-        return Promise.reject(refreshError);
+        return Promise.reject(refreshErr);
       } finally {
         isRefreshing = false;
       }

@@ -70,7 +70,6 @@ export default function RecruiterJobForm() {
           setError('Tin tuyển dụng này không thuộc công ty đang được chọn.')
           return
         }
-
         setForm({
           title: job.title || '',
           location: job.location || '',
@@ -171,7 +170,6 @@ export default function RecruiterJobForm() {
       >
         <ArrowLeft size={17} /> Quay lại danh sách
       </Link>
-
       <PageHeader
         eyebrow="Tin tuyển dụng"
         title={editing ? 'Chỉnh sửa tin tuyển dụng' : 'Đăng tin tuyển dụng mới'}
@@ -282,6 +280,13 @@ export default function RecruiterJobForm() {
               onChange={handleChange}
               placeholder="Kinh nghiệm, kiến thức và yêu cầu đối với ứng viên..."
             />
+            <Area
+              label="Quyền lợi"
+              name="benefits"
+              value={form.benefits}
+              onChange={handleChange}
+              placeholder="Bảo hiểm, thưởng, phúc lợi hấp dẫn..."
+            />
           </div>
         </section>
 
@@ -338,7 +343,7 @@ function Area({ label, name, value, onChange, placeholder, required = false }) {
     <div>
       <label className="label">{label}</label>
       <textarea
-        className="input min-h-40 resize-y"
+        className="input min-h-36 resize-y"
         name={name}
         value={value}
         onChange={onChange}

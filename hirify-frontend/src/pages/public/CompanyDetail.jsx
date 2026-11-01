@@ -109,7 +109,6 @@ export default function CompanyDetail() {
                 </div>
               </div>
             </div>
-
             {company.website && (
               <a
                 href={normalizeUrl(company.website)}
@@ -151,7 +150,6 @@ export default function CompanyDetail() {
                 <ArrowRight className="ml-1 inline" size={17} />
               </Link>
             </div>
-
             <div className="grid gap-5">
               {jobs.length > 0 ? (
                 jobs.map((job) => <JobCard key={job.id} job={job} />)
@@ -172,7 +170,6 @@ export default function CompanyDetail() {
             <Meta label="Đang tuyển" value={`${company.openJobs ?? 0} vị trí`} />
             {company.website && <Meta label="Website" value={company.website} />}
           </div>
-
           <Link viewTransition to="/jobs" className="btn-secondary mt-6 w-full">
             Xem mọi việc làm
           </Link>

@@ -150,7 +150,6 @@ export default function RecruiterJobs() {
                         >
                           Chỉnh sửa
                         </Link>
-
                         {job.status === 'PUBLISHED' ? (
                           <button
                             type="button"
