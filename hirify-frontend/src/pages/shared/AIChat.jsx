@@ -1,9 +1,8 @@
-import { Bot, Send, Sparkles, UserRound, LoaderCircle, ShieldCheck, Square, History, MessageSquare } from 'lucide-react'
+import { Bot, Send, Sparkles, UserRound, LoaderCircle, ShieldCheck, Square } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
 import { useAuth } from '../../context/AuthContext'
 import chatApi from '../../services/chatApi'
-import api from '../../services/api'
 import AIMarkdown from '../../components/AIMarkdown'
 
 const configs = {
@@ -46,56 +45,18 @@ export default function AIChat() {
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
-  const [sessions, setSessions] = useState([])
-  const [loadingSessions, setLoadingSessions] = useState(false)
-
   const scrollRef = useRef(null)
   const abortControllerRef = useRef(null)
 
   useEffect(() => {
     setMessages([{ role: 'assistant', text: config.welcome(user?.name) }])
     setInput('')
-    fetchChatSessions()
   }, [role, user?.name])
 
   useEffect(() => {
     const element = scrollRef.current
     if (element) element.scrollTop = element.scrollHeight
   }, [messages, sending])
-
-  // Lấy danh sách phiên hội thoại cũ của người dùng
-  const fetchChatSessions = async () => {
-    try {
-      setLoadingSessions(true)
-      const res = await api.get('/chat/sessions')
-      const sessionList = res.data?.data?.content || res.data?.content || []
-      setSessions(sessionList)
-    } catch (e) {
-      console.warn('Chưa thể tải danh sách phiên chat:', e)
-    } finally {
-      setLoadingSessions(false)
-    }
-  }
-
-  // Tải chi tiết phiên chat khi click vào lịch sử
-  const handleLoadSession = async (sessionId) => {
-    try {
-      setSending(true)
-      const res = await api.get(`/chat/sessions/${sessionId}`)
-      const detail = res.data?.data || res.data
-      if (detail && Array.isArray(detail.messages)) {
-        const mapped = detail.messages.map((m) => ({
-          role: m.sender === 'USER' ? 'user' : 'assistant',
-          text: m.content,
-        }))
-        setMessages(mapped)
-      }
-    } catch (err) {
-      alert('Không thể tải chi tiết phiên hội thoại.')
-    } finally {
-      setSending(false)
-    }
-  }
 
   const handleStop = () => {
     if (abortControllerRef.current) {
@@ -121,12 +82,11 @@ export default function AIChat() {
       const data = await chatApi.sendMessage(question, controller.signal)
       const aiReply = data?.reply || data?.message || (typeof data === 'string' ? data : null)
       if (!aiReply?.trim()) throw new Error('Gemini không trả về nội dung.')
-      
+
       setMessages((prev) => [
         ...prev,
         { role: 'assistant', text: aiReply },
       ])
-      fetchChatSessions()
     } catch (error) {
       if (error?.name === 'CanceledError' || error?.code === 'ERR_CANCELED' || controller.signal.aborted) {
         return
@@ -186,6 +146,7 @@ export default function AIChat() {
                     <Bot size={17} />
                   </div>
                 )}
+
                 <div
                   className={`max-w-[85%] break-words rounded-2xl px-4 py-3 text-base leading-7 ${
                     message.role === 'user'
@@ -201,6 +162,7 @@ export default function AIChat() {
                     message.text
                   )}
                 </div>
+
                 {message.role === 'user' && (
                   <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-200 text-slate-600">
                     <UserRound size={17} />
@@ -278,40 +240,15 @@ export default function AIChat() {
                 </button>
               )}
             </div>
+
             <p className="mt-3 text-xs text-slate-400">
               Enter để gửi · Shift + Enter để xuống dòng · AI có thể mắc sai sót.
             </p>
           </div>
         </section>
 
-        {/* Sidebar Lịch sử & Thông tin */}
+        {/* Sidebar Gợi ý câu hỏi & Tính năng AI */}
         <aside className="space-y-5">
-          {/* Lịch sử phiên trò chuyện */}
-          <div className="card p-5">
-            <div className="flex items-center gap-2 mb-3 text-slate-900 font-bold text-base">
-              <History size={18} className="text-jade-700" />
-              <span>Phiên hội thoại trước</span>
-            </div>
-            {loadingSessions ? (
-              <p className="text-xs text-slate-400">Đang tải lịch sử...</p>
-            ) : sessions.length === 0 ? (
-              <p className="text-xs text-slate-400">Chưa có phiên trò chuyện nào.</p>
-            ) : (
-              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                {sessions.map((s) => (
-                  <button
-                    key={s.id}
-                    onClick={() => handleLoadSession(s.id)}
-                    className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-xs text-slate-700 truncate flex items-center gap-2 transition"
-                  >
-                    <MessageSquare size={13} className="shrink-0 text-slate-400" />
-                    <span className="truncate">{s.title || 'Phiên không tên'}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
           <div className="rounded-xl bg-slate-950 p-5 text-white">
             <Sparkles size={23} className="text-jade-400" />
             <h3 className="mt-4 text-lg font-semibold">Gợi ý câu hỏi</h3>

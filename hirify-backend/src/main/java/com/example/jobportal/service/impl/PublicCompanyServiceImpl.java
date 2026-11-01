@@ -16,59 +16,46 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 @SuppressWarnings("null")
-public class PublicCompanyServiceImpl
-        implements PublicCompanyService {
+public class PublicCompanyServiceImpl implements PublicCompanyService {
 
     private final CompanyRepository companyRepository;
     private final JobRepository jobRepository;
 
     @Override
     @Transactional(readOnly = true)
-    public List<CompanyPublicResponse> getCompanies(
-            String keyword
-    ) {
-        String searchKeyword =
-                keyword == null
-                        ? ""
-                        : keyword.trim();
+    public List<CompanyPublicResponse> getCompanies(String keyword) {
+        String searchKeyword = keyword == null ? "" : keyword.trim();
 
         return companyRepository
-                .findByNameContainingIgnoreCaseOrderByNameAsc(
-                        searchKeyword
-                )
+                .findByNameContainingIgnoreCaseOrderByNameAsc(searchKeyword)
                 .stream()
+                .filter(company -> "APPROVED".equalsIgnoreCase(company.getStatus()))
                 .map(this::mapToResponse)
                 .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public CompanyPublicResponse getCompanyById(
-            Long companyId
-    ) {
-        Company company =
-                companyRepository
-                        .findById(companyId)
-                        .orElseThrow(() ->
-                                new ResourceNotFoundException(
-                                        "Công ty",
-                                        "id",
-                                        companyId
-                                )
-                        );
+    public CompanyPublicResponse getCompanyById(Long companyId) {
+        Company company = companyRepository
+                .findById(companyId)
+                .filter(c -> "APPROVED".equalsIgnoreCase(c.getStatus()))
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Công ty",
+                                "id",
+                                companyId
+                        )
+                );
 
         return mapToResponse(company);
     }
 
-    private CompanyPublicResponse mapToResponse(
-            Company company
-    ) {
-        long openJobs =
-                jobRepository
-                        .countByCompanyIdAndStatus(
-                                company.getId(),
-                                JobStatus.PUBLISHED
-                        );
+    private CompanyPublicResponse mapToResponse(Company company) {
+        long openJobs = jobRepository.countByCompanyIdAndStatus(
+                company.getId(),
+                JobStatus.PUBLISHED
+        );
 
         return CompanyPublicResponse.builder()
                 .id(company.getId())
