@@ -1,6 +1,7 @@
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
+import AuthStats from '../../components/AuthStats'
 import Logo from '../../components/Logo'
 import { useAuth } from '../../context/AuthContext'
 
@@ -47,11 +48,7 @@ export default function Login() {
             <p className="mt-5 max-w-md leading-7 text-muted">
               Theo dõi cơ hội phù hợp, quản lý hồ sơ ứng tuyển và kết nối với doanh nghiệp trên Hirify.
             </p>
-            <div className="mt-8 grid grid-cols-3 gap-3">
-              <InfoBox value="1.2K+" label="Việc làm" />
-              <InfoBox value="480+" label="Công ty" />
-              <InfoBox value="12K+" label="Ứng viên" />
-            </div>
+            <AuthStats />
           </div>
           <p className="text-sm text-[#7d867a]">Hirify · Nền tảng tuyển dụng trực tuyến</p>
         </aside>
@@ -140,11 +137,3 @@ export default function Login() {
   )
 }
 
-function InfoBox({ value, label }) {
-  return (
-    <div className="rounded-xl bg-white/70 p-4">
-      <p className="text-lg font-semibold text-ink">{value}</p>
-      <p className="mt-1 text-sm text-muted">{label}</p>
-    </div>
-  )
-}
