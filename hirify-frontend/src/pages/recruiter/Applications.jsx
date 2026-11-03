@@ -1,10 +1,23 @@
-import { FileText, Search, Sparkles, X, Award, MapPin, Mail, Phone } from 'lucide-react'
+import {
+  FileText,
+  Search,
+  Sparkles,
+  X,
+  Award,
+  MapPin,
+  Mail,
+  Phone,
+  Calendar,
+  Video,
+  Clock
+} from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
 import { useCompany } from '../../context/CompanyContext'
 import applicationApi from '../../services/applicationApi'
 import { openResumePdf } from '../../services/resumeFileService'
 import api from '../../services/api'
+import interviewApi from '../../services/interviewApi'
 
 const statuses = [
   { value: 'PENDING', label: 'Chờ xử lý' },
@@ -43,11 +56,25 @@ export default function RecruiterApplications() {
   const [selectedJob, setSelectedJob] = useState('ALL')
   const [selectedStatus, setSelectedStatus] = useState('ALL')
 
-  // State cho Modal AI Candidate Matching
+  // State cho Modal AI Candidate Matching (giữ nguyên gốc)
   const [aiModalOpen, setAiModalOpen] = useState(false)
   const [aiCandidates, setAiCandidates] = useState([])
   const [loadingAi, setLoadingAi] = useState(false)
   const [selectedJobForAi, setSelectedJobForAi] = useState(null)
+
+  // State cho Quản lý Lịch phỏng vấn (Bổ sung mới)
+  const [scheduleModalOpen, setScheduleModalOpen] = useState(false)
+  const [scheduleApp, setScheduleApp] = useState(null)
+  const [scheduling, setScheduling] = useState(false)
+  const [scheduleForm, setScheduleForm] = useState({
+    interviewTime: '',
+    locationOrLink: '',
+    interviewerName: '',
+    notes: ''
+  })
+  const [viewInterviewModalOpen, setViewInterviewModalOpen] = useState(false)
+  const [currentInterviewDetail, setCurrentInterviewDetail] = useState(null)
+  const [loadingInterviewDetail, setLoadingInterviewDetail] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -75,6 +102,7 @@ export default function RecruiterApplications() {
         if (!cancelled) setLoading(false)
       }
     }
+
     loadApplications()
     return () => {
       cancelled = true
@@ -118,6 +146,13 @@ export default function RecruiterApplications() {
   // Cập nhật trạng thái ứng viên thật về PostgreSQL
   async function handleStatusChange(app, newStatus) {
     if (!companyId || newStatus === app.status || updatingId !== null) return
+
+    // Nếu chuyển sang trạng thái INTERVIEW -> Gợi ý mở modal lên lịch phỏng vấn kèm ngày giờ
+    if (newStatus === 'INTERVIEW') {
+      handleOpenScheduleModal(app)
+      return
+    }
+
     const targetCompanyId = companyId
     setUpdatingId(app.id)
     setError('')
@@ -146,7 +181,72 @@ export default function RecruiterApplications() {
     }
   }
 
-  // Gọi API AI Gợi ý Ứng viên cho tin đăng cụ thể
+  // Mở modal lên lịch phỏng vấn
+  const handleOpenScheduleModal = (app) => {
+    setScheduleApp(app)
+    setError('')
+    setSuccess('')
+    // Gợi ý ngày giờ phỏng vấn mặc định: ngày mai lúc 09:00 sáng
+    const tomorrow = new Date()
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    tomorrow.setHours(9, 0, 0, 0)
+    const pad = (n) => String(n).padStart(2, '0')
+    const defaultDateTime = `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}T09:00`
+
+    setScheduleForm({
+      interviewTime: defaultDateTime,
+      locationOrLink: 'https://meet.google.com/hirify-interview',
+      interviewerName: company?.name ? `${company.name} Interview Panel` : 'Ban Tuyển dụng',
+      notes: 'Ứng viên vui lòng chuẩn bị máy tính có camera, microphone và CV bản cứng/file mềm.'
+    })
+    setScheduleModalOpen(true)
+  }
+
+  // Xác nhận lên lịch phỏng vấn
+  const handleConfirmSchedule = async (e) => {
+    e.preventDefault()
+    if (!companyId || !scheduleApp) return
+    setScheduling(true)
+    setError('')
+    setSuccess('')
+    try {
+      await interviewApi.scheduleInterview(companyId, scheduleApp.id, scheduleForm)
+      setScheduleModalOpen(false)
+      setApplications((prev) =>
+        prev.map((a) => (a.id === scheduleApp.id ? { ...a, status: 'INTERVIEW' } : a))
+      )
+      setSuccess(
+        `Đã lên lịch phỏng vấn và gửi thư mời email tự động tới ${
+          scheduleApp.candidateName || scheduleApp.candidateEmail
+        }!`
+      )
+    } catch (err) {
+      setError(errorMessage(err, 'Không thể lên lịch phỏng vấn. Vui lòng kiểm tra lại.'))
+    } finally {
+      setScheduling(false)
+    }
+  }
+
+  // Xem chi tiết lịch phỏng vấn của hồ sơ
+  const handleViewInterview = async (applicationId) => {
+    setError('')
+    setLoadingInterviewDetail(true)
+    try {
+      const data = await interviewApi.getInterviewByApplication(applicationId)
+      if (data) {
+        setCurrentInterviewDetail(data)
+        setViewInterviewModalOpen(true)
+      } else {
+        setError('Chưa có thông tin lịch hẹn chi tiết cho ứng viên này.')
+      }
+    } catch (err) {
+      setError(errorMessage(err, 'Không thể tải chi tiết lịch phỏng vấn.'))
+    } finally {
+      setLoadingInterviewDetail(false)
+    }
+  }
+
+  // Gọi API AI Gợi ý Ứng viên cho tin đăng cụ thể (giữ nguyên gốc)
   const handleOpenAiMatching = async (jobId, jobTitle) => {
     if (!companyId || !jobId) return
     setSelectedJobForAi({ id: jobId, title: jobTitle })
@@ -284,22 +384,44 @@ export default function RecruiterApplications() {
                         : '—'}
                     </td>
                     <td className="p-4">
-                      <select
-                        aria-label={`Trạng thái ứng tuyển của ${app.candidateName || app.candidateEmail}`}
-                        title="Thay đổi trạng thái ứng tuyển"
-                        value={app.status || 'PENDING'}
-                        onChange={(event) => handleStatusChange(app, event.target.value)}
-                        disabled={updatingId !== null}
-                        className={`max-w-[170px] cursor-pointer rounded-lg border px-3 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-jade-200 disabled:cursor-wait disabled:opacity-60 ${
-                          statusColors[app.status] || statusColors.PENDING
-                        }`}
-                      >
-                        {statuses.map((s) => (
-                          <option key={s.value} value={s.value}>
-                            {s.label}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="flex flex-col gap-1.5">
+                        <select
+                          aria-label={`Trạng thái ứng tuyển của ${app.candidateName || app.candidateEmail}`}
+                          title="Thay đổi trạng thái ứng tuyển"
+                          value={app.status || 'PENDING'}
+                          onChange={(event) => handleStatusChange(app, event.target.value)}
+                          disabled={updatingId !== null}
+                          className={`max-w-[170px] cursor-pointer rounded-lg border px-3 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-jade-200 disabled:cursor-wait disabled:opacity-60 ${
+                            statusColors[app.status] || statusColors.PENDING
+                          }`}
+                        >
+                          {statuses.map((s) => (
+                            <option key={s.value} value={s.value}>
+                              {s.label}
+                            </option>
+                          ))}
+                        </select>
+
+                        {/* Nút thao tác nhanh với Lịch phỏng vấn */}
+                        {app.status === 'INTERVIEW' ? (
+                          <button
+                            type="button"
+                            disabled={loadingInterviewDetail}
+                            onClick={() => handleViewInterview(app.id)}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-700 hover:underline"
+                          >
+                            <Calendar size={12} /> Xem lịch hẹn PV
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenScheduleModal(app)}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline"
+                          >
+                            <Clock size={12} /> Đặt lịch phỏng vấn
+                          </button>
+                        )}
+                      </div>
                       {updatingId === app.id && (
                         <p className="mt-1 text-xs text-muted">Đang lưu...</p>
                       )}
@@ -327,7 +449,172 @@ export default function RecruiterApplications() {
         )}
       </div>
 
-      {/* Modal AI Gợi ý Ứng viên theo tin tuyển dụng */}
+      {/* Modal Đặt lịch phỏng vấn cho Recruiter */}
+      {scheduleModalOpen && scheduleApp && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-100">
+              <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-emerald-600" />
+                Lên lịch phỏng vấn: {scheduleApp.candidateName || scheduleApp.candidateEmail}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setScheduleModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmSchedule} className="mt-4 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Thời gian phỏng vấn *
+                </label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={scheduleForm.interviewTime}
+                  onChange={(e) =>
+                    setScheduleForm({ ...scheduleForm, interviewTime: e.target.value })
+                  }
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Địa điểm hoặc Link trực tuyến (Google Meet / Zoom / Văn phòng) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="VD: https://meet.google.com/xxx-yyyy-zzz hoặc Tầng 5 tòa nhà FPT..."
+                  value={scheduleForm.locationOrLink}
+                  onChange={(e) =>
+                    setScheduleForm({ ...scheduleForm, locationOrLink: e.target.value })
+                  }
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Người đại diện / Hội đồng phỏng vấn
+                </label>
+                <input
+                  type="text"
+                  placeholder="VD: Trưởng phòng Kỹ thuật hoặc Hội đồng chuyên môn"
+                  value={scheduleForm.interviewerName}
+                  onChange={(e) =>
+                    setScheduleForm({ ...scheduleForm, interviewerName: e.target.value })
+                  }
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Ghi chú & Hướng dẫn chuẩn bị cho ứng viên
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="Yêu cầu chuẩn bị máy tính, trang phục lịch sự, đồ án demo..."
+                  value={scheduleForm.notes}
+                  onChange={(e) =>
+                    setScheduleForm({ ...scheduleForm, notes: e.target.value })
+                  }
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={scheduling}
+                  onClick={() => setScheduleModalOpen(false)}
+                  className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={scheduling}
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm disabled:opacity-50 inline-flex items-center gap-1.5"
+                >
+                  {scheduling && <Clock size={14} className="animate-spin" />}
+                  {scheduling ? 'Đang gửi thư mời...' : 'Xác nhận & Gửi Email'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Xem chi tiết lịch phỏng vấn */}
+      {viewInterviewModalOpen && currentInterviewDetail && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex justify-between items-center pb-2 border-b">
+              <h3 className="font-bold text-slate-900 flex items-center gap-2">
+                <Calendar className="text-emerald-600 w-5 h-5" /> Thông tin buổi phỏng vấn
+              </h3>
+              <button
+                type="button"
+                onClick={() => setViewInterviewModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="text-sm space-y-2">
+              <p><strong>Ứng viên:</strong> {currentInterviewDetail.candidateName}</p>
+              <p><strong>Vị trí:</strong> {currentInterviewDetail.jobTitle}</p>
+              <p>
+                <strong>Thời gian:</strong>{' '}
+                <span className="text-emerald-700 font-semibold">
+                  {new Date(currentInterviewDetail.interviewTime).toLocaleString('vi-VN')}
+                </span>
+              </p>
+              <p>
+                <strong>Địa điểm / Link:</strong>{' '}
+                {currentInterviewDetail.locationOrLink.startsWith('http') ? (
+                  <a
+                    href={currentInterviewDetail.locationOrLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-blue-600 underline break-all inline-flex items-center gap-1"
+                  >
+                    <Video size={14} /> {currentInterviewDetail.locationOrLink}
+                  </a>
+                ) : (
+                  <span>{currentInterviewDetail.locationOrLink}</span>
+                )}
+              </p>
+              <p><strong>Hội đồng:</strong> {currentInterviewDetail.interviewerName || 'Chưa chỉ định'}</p>
+              <p><strong>Ghi chú:</strong> {currentInterviewDetail.notes || 'Không có'}</p>
+              <p>
+                <strong>Trạng thái:</strong>{' '}
+                <span className="bg-emerald-100 text-emerald-800 text-xs px-2.5 py-0.5 rounded-full font-bold">
+                  {currentInterviewDetail.status}
+                </span>
+              </p>
+            </div>
+            <div className="pt-3 border-t flex justify-end">
+              <button
+                type="button"
+                onClick={() => setViewInterviewModalOpen(false)}
+                className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal AI Gợi ý Ứng viên theo tin tuyển dụng (Nguyên vẹn 100%) */}
       {aiModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[85vh] flex flex-col overflow-hidden border border-slate-200 shadow-xl">
@@ -363,10 +650,18 @@ export default function RecruiterApplications() {
                     </div>
                     <p className="text-xs text-emerald-700 font-semibold">{item.candidate?.headline}</p>
                     <div className="flex flex-wrap gap-3 text-xs text-slate-500">
-                      <span className="flex items-center gap-1"><Award size={13} /> {item.candidate?.experienceYears} năm KN</span>
-                      <span className="flex items-center gap-1"><MapPin size={13} /> {item.candidate?.location}</span>
-                      <span className="flex items-center gap-1"><Mail size={13} /> {item.candidate?.email}</span>
-                      <span className="flex items-center gap-1"><Phone size={13} /> {item.candidate?.phoneNumber}</span>
+                      <span className="flex items-center gap-1">
+                        <Award size={13} /> {item.candidate?.experienceYears} năm KN
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <MapPin size={13} /> {item.candidate?.location}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Mail size={13} /> {item.candidate?.email}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Phone size={13} /> {item.candidate?.phoneNumber}
+                      </span>
                     </div>
                     {item.matchReasons && item.matchReasons.length > 0 && (
                       <div className="mt-2 text-xs text-slate-600 bg-white p-2.5 rounded-lg border">

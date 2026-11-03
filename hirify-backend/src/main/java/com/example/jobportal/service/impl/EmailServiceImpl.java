@@ -71,6 +71,54 @@ public class EmailServiceImpl implements EmailService {
         }
     }
 
+    @Override
+    @Async
+    public void sendInterviewEmail(String toEmail, String candidateName, String jobTitle, String companyName,
+                                String interviewTime, String locationOrLink, String notes) {
+        System.out.println("==========================================================");
+        System.out.println("[HIRIFY INTERVIEW SERVICE] Gửi thư mời phỏng vấn tới: " + toEmail);
+        System.out.println("Vị trí: " + jobTitle + " tại " + companyName + " vào lúc " + interviewTime);
+        System.out.println("Địa điểm/Link: " + locationOrLink);
+        System.out.println("==========================================================");
+
+        if (mailPassword == null || mailPassword.isBlank()) {
+            log.warn("[Email Service] Chưa cấu hình SMTP. Thư mời phỏng vấn đã được in ra console.");
+            return;
+        }
+
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, StandardCharsets.UTF_8.name());
+            helper.setFrom((fromEmail != null && !fromEmail.isBlank()) ? fromEmail.trim() : "no-reply@hirify.vn");
+            helper.setTo(toEmail.trim());
+            helper.setSubject("[Hirify] Thư mời phỏng vấn vị trí " + jobTitle + " - " + companyName);
+
+            String html = """
+                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                    <h2 style="color: #059669;">Thư mời tham dự phỏng vấn</h2>
+                    <p>Xin chào <strong>%s</strong>,</p>
+                    <p>Doanh nghiệp <strong>%s</strong> trân trọng mời bạn tham gia buổi phỏng vấn ứng tuyển vị trí <strong>%s</strong>.</p>
+                    <div style="background-color: #f8fafc; padding: 15px; border-left: 4px solid #059669; margin: 20px 0;">
+                        <p style="margin: 5px 0;"><strong>Thời gian:</strong> %s</p>
+                        <p style="margin: 5px 0;"><strong>Địa điểm / Đường dẫn:</strong> <a href="%s">%s</a></p>
+                        <p style="margin: 5px 0;"><strong>Ghi chú từ NTD:</strong> %s</p>
+                    </div>
+                    <p>Chúc bạn có một buổi phỏng vấn thành công tốt đẹp!</p>
+                    <p style="color: #64748b; font-size: 13px;">Trân trọng,<br>Ban tuyển dụng %s & Nền tảng Hirify</p>
+                </div>
+                """.formatted(
+                    candidateName, companyName, jobTitle, interviewTime, 
+                    locationOrLink, locationOrLink, (notes != null && !notes.isBlank() ? notes : "Không có"), companyName
+                );
+
+            helper.setText(html, true);
+            mailSender.send(message);
+            log.info("Đã gửi email mời phỏng vấn thành công tới: {}", toEmail);
+        } catch (Exception e) {
+            log.error("Lỗi khi gửi email mời phỏng vấn tới {}: {}", toEmail, e.getMessage());
+        }
+    }
+
     private String buildOtpEmailTemplate(String otp) {
         return """
             <!DOCTYPE html>

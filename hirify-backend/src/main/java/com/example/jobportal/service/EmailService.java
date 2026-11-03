@@ -8,4 +8,7 @@ public interface EmailService {
      * @param otp     Mã OTP 6 chữ số
      */
     void sendOtpEmail(String toEmail, String otp);
+
+    void sendInterviewEmail(String toEmail, String candidateName, String jobTitle, String companyName, 
+                        String interviewTime, String locationOrLink, String notes);
 }
