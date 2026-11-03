@@ -1,6 +1,7 @@
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import AuthStats from '../../components/AuthStats'
 import Logo from '../../components/Logo'
 import { useAuth } from '../../context/AuthContext'
 import { registerApi } from '../../services/authService'
@@ -74,11 +75,7 @@ export default function Register() {
               Kết nối ứng viên với doanh nghiệp, quản lý hồ sơ và theo dõi toàn bộ quá trình tuyển dụng trên một nền tảng.
             </p>
 
-            <div className="mt-8 grid grid-cols-3 gap-3">
-              <InfoBox value="1.2K+" label="Việc làm" />
-              <InfoBox value="480+" label="Công ty" />
-              <InfoBox value="12K+" label="Ứng viên" />
-            </div>
+            <AuthStats />
           </div>
 
           <p className="text-sm text-[#7d867a]">Hirify · Nền tảng tuyển dụng trực tuyến</p>
@@ -229,11 +226,3 @@ function RoleButton({ active, onClick, children }) {
   )
 }
 
-function InfoBox({ value, label }) {
-  return (
-    <div className="rounded-xl bg-white/70 p-4">
-      <p className="text-lg font-semibold text-ink">{value}</p>
-      <p className="mt-1 text-sm text-muted">{label}</p>
-    </div>
-  )
-}

@@ -52,10 +52,11 @@ const publicService = {
     )
   },
 
-  async getHomeStats() {
+  async getHomeStats({ signal } = {}) {
     return unwrap(
       await api.get(
         '/home/stats',
+        { signal },
       ),
     )
   },
