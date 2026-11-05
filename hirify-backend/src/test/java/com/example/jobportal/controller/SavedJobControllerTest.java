@@ -16,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,6 +26,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@SuppressWarnings("null")
 class SavedJobControllerTest {
     @Mock private SavedJobRepository savedJobRepository;
     @Mock private JobRepository jobRepository;
@@ -41,7 +43,7 @@ class SavedJobControllerTest {
 
         var response = controller.list(principal);
         assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().getData()).containsExactly(42L, 21L);
+        assertThat(Objects.requireNonNull(response.getBody()).getData()).containsExactly(42L, 21L);
         verify(savedJobRepository).findByUserIdOrderByIdDesc(7L);
     }
 
@@ -56,8 +58,11 @@ class SavedJobControllerTest {
         controller.save(principal, 42L);
 
         verify(savedJobRepository).save(argThat(bookmark ->
-                bookmark.getUser().getId().equals(7L) &&
-                bookmark.getJob().getId().equals(42L)));
+                bookmark != null &&
+                bookmark.getUser() != null &&
+                Long.valueOf(7L).equals(bookmark.getUser().getId()) &&
+                bookmark.getJob() != null &&
+                Long.valueOf(42L).equals(bookmark.getJob().getId())));
     }
 
     @Test

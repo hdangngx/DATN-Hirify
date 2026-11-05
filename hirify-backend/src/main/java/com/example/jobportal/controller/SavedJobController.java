@@ -21,6 +21,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/candidate/saved-jobs")
 @RequiredArgsConstructor
+@SuppressWarnings("null")
 public class SavedJobController {
 
     private final SavedJobRepository savedJobRepository;
