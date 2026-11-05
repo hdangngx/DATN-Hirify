@@ -34,6 +34,7 @@ const menus = {
     { to: '/admin/companies', label: 'Công ty', icon: Building2 },
     { to: '/admin/jobs', label: 'Tin tuyển dụng', icon: BriefcaseBusiness },
     { to: '/admin/categories', label: 'Ngành nghề', icon: Tags },
+    { to: '/admin/skills', label: 'Kỹ năng', icon: Tags },
     { to: '/admin/chat-logs', label: 'Lịch sử trò chuyện', icon: MessageSquareText },
   ],
 }
