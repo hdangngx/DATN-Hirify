@@ -94,7 +94,8 @@ export default function JobDetail() {
 
   async function toggleSaved() {
     if (user?.role !== 'candidate') {
-      navigate(user ? '/candidate' : '/login')
+      if (user) setSaveError('Chỉ tài khoản ứng viên mới có thể lưu việc làm.')
+      else navigate('/login')
       return
     }
     if (saving) return
