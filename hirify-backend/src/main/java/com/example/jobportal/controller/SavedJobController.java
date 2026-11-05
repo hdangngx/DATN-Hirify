@@ -12,7 +12,6 @@ import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.security.UserPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -22,7 +21,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/candidate/saved-jobs")
 @RequiredArgsConstructor
-@PreAuthorize("hasAuthority('ROLE_CANDIDATE')")
 public class SavedJobController {
 
     private final SavedJobRepository savedJobRepository;
