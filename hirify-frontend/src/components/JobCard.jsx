@@ -103,7 +103,6 @@ const JobCard = ({
   const location = job.location || 'Chưa cập nhật';
   const jobType = getJobTypeLabel(job.jobType || job.type);
   const level = job.level || job.experience || 'Chưa cập nhật';
-  const category = job.category || null;
 
   // Định dạng mức lương
   const formatSalary = () => {
@@ -135,7 +134,8 @@ const JobCard = ({
     e.preventDefault();
     e.stopPropagation();
     if (user?.role !== 'candidate') {
-      navigate(user ? '/candidate' : '/login');
+      if (user) window.alert('Chỉ tài khoản ứng viên mới có thể lưu việc làm.');
+      else navigate('/login');
       return;
     }
     if (saving) return;
