@@ -16,6 +16,7 @@ const routeTitles = [
   ['/recruiter', 'Không gian nhà tuyển dụng'],
   ['/admin/companies', 'Quản lý công ty'],
   ['/admin/categories', 'Quản lý ngành nghề'],
+  ['/admin/skills', 'Quản lý kỹ năng'],
   ['/admin/chat-logs', 'Lịch sử trò chuyện'],
   ['/admin/users', 'Quản lý người dùng'],
   ['/admin/jobs', 'Quản lý tin tuyển dụng'],
