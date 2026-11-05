@@ -8,6 +8,7 @@ import com.example.jobportal.repository.RoleRepository;
 import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.security.JwtAuthenticationFilter;
 import com.example.jobportal.security.JwtTokenProvider;
+import com.example.jobportal.service.AuthService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,7 @@ class AuthControllerTest {
     @MockitoBean private PasswordEncoder passwordEncoder;
     @MockitoBean private JwtTokenProvider tokenProvider;
     @MockitoBean private JwtAuthenticationFilter jwtAuthenticationFilter;
+    @MockitoBean private AuthService authService;
 
     @Test
     @DisplayName("POST /api/v1/auth/login - Đăng nhập thành công trả về HTTP 200 và Access Token")
