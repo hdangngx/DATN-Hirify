@@ -27,40 +27,48 @@ public class ChatbotController {
     public record ChatRequest(
             @NotBlank(message = "Tin nhắn không được để trống")
             @Size(max = 2000, message = "Tin nhắn tối đa 2000 ký tự")
-            String message
+            String message,
+            Long sessionId // Bổ sung sessionId để phân biệt phiên cũ hay phiên mới
     ){}
 
     @PostMapping(value = "/message", produces = MediaType.APPLICATION_JSON_VALUE + ";charset=UTF-8")
-    public ResponseEntity<ApiResponse<Map<String, String>>> send(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> send(
             @Valid @RequestBody ChatRequest request,
             @AuthenticationPrincipal UserPrincipal user) {
         boolean recruiter = user.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_RECRUITER"));
-        String reply = geminiChatService.chat(
+
+        // Gọi chat kèm sessionId để tự động tạo phiên mới nếu là cuộc trò chuyện mới
+        GeminiChatService.ChatResult result = geminiChatService.chatWithSession(
                 request.message().trim(),
                 recruiter,
-                user.getUsername()
+                user.getUsername(),
+                request.sessionId()
         );
+
         return ResponseEntity.ok(
-                ApiResponse.success(Map.of("reply", reply))
+                ApiResponse.success(Map.of(
+                        "reply", result.reply(),
+                        "sessionId", result.sessionId()
+                ))
         );
     }
 
     /**
-     * BỔ SUNG 2.2: GET /api/v1/chat/sessions
-     * Lấy danh sách các phiên trò chuyện của người dùng hiện tại (Candidate / Recruiter)
+     * BỔ SUNG: GET /api/v1/chat/sessions
+     * Lấy danh sách tất cả các phiên trò chuyện của người dùng hiện tại
      */
     @GetMapping("/sessions")
     public ResponseEntity<ApiResponse<Page<ChatSessionResponse>>> getChatSessions(
             @AuthenticationPrincipal UserPrincipal user,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "50") int size) {
         Page<ChatSessionResponse> sessions = geminiChatService.getUserChatSessions(user.getUsername(), page, size);
         return ResponseEntity.ok(ApiResponse.success("Lấy danh sách phiên trò chuyện thành công", sessions));
     }
 
     /**
-     * BỔ SUNG 2.2: GET /api/v1/chat/sessions/{id}
+     * BỔ SUNG: GET /api/v1/chat/sessions/{id}
      * Xem chi tiết tin nhắn trong một phiên hội thoại cụ thể theo ID
      */
     @GetMapping("/sessions/{id}")
@@ -69,6 +77,18 @@ public class ChatbotController {
             @AuthenticationPrincipal UserPrincipal user) {
         ChatSessionDetailResponse detail = geminiChatService.getChatSessionDetail(user.getUsername(), id);
         return ResponseEntity.ok(ApiResponse.success("Xem chi tiết phiên trò chuyện thành công", detail));
+    }
+
+    /**
+     * BỔ SUNG: DELETE /api/v1/chat/sessions/{id}
+     * Xóa vĩnh viễn một phiên trò chuyện cụ thể của người dùng
+     */
+    @DeleteMapping("/sessions/{id}")
+    public ResponseEntity<ApiResponse<Void>> deleteChatSession(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal user) {
+        geminiChatService.deleteChatSession(user.getUsername(), id);
+        return ResponseEntity.ok(ApiResponse.success("Xóa phiên trò chuyện thành công", null));
     }
 
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -83,5 +103,4 @@ public class ChatbotController {
                 user.getUsername()
         );
     }
-    
 }
