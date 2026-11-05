@@ -93,11 +93,10 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
         setSelectedCompanyId(firstCompanyId);
       }
     } catch (err) {
-      console.warn("Chưa kết nối API danh sách công ty, dùng dữ liệu giả lập:", err);
-      // Dữ liệu mẫu minh họa nếu backend chưa có bản ghi
-      const mockCompany = { companyId: 1, name: 'Công ty Công nghệ Hirify' };
-      setCompanies([mockCompany]);
-      setSelectedCompanyId(1);
+      console.error("Không thể tải danh sách công ty:", err);
+      setCompanies([]);
+      setSelectedCompanyId('');
+      setError("Không thể tải danh sách công ty từ hệ thống.");
     }
   };
 
@@ -112,10 +111,10 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
         setSelectedJobId(jobData[0].id);
       }
     } catch (err) {
-      console.warn("Chưa kết nối API bài đăng công ty, dùng dữ liệu mẫu:", err);
-      const mockJob = { id: 101, title: 'Java Backend Developer (Spring Boot)' };
-      setJobs([mockJob]);
-      setSelectedJobId(101);
+      console.error("Không thể tải tin tuyển dụng:", err);
+      setJobs([]);
+      setSelectedJobId('');
+      setError("Không thể tải tin tuyển dụng của công ty.");
     }
   };
 
@@ -143,78 +142,14 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
       }
     } catch (err) {
       console.error("Lỗi khi tải danh sách gợi ý ứng viên AI:", err);
-      setError("Không thể lấy dữ liệu gợi ý từ AI. Đang hiển thị dữ liệu minh họa.");
-      
-      // Fallback Dữ liệu mẫu chất lượng cao khi thử nghiệm local
-      setCandidates(getMockRecommendedCandidates());
+      setError("Không thể lấy dữ liệu gợi ý từ AI. Vui lòng thử lại.");
+      setCandidates([]);
       setTotalPages(1);
-      setTotalElements(2);
+      setTotalElements(0);
     } finally {
       setLoading(false);
     }
   };
-
-  // Mock data dự phòng
-  const getMockRecommendedCandidates = () => [
-    {
-      candidate: {
-        id: 1,
-        fullName: 'Trần Văn Ứng',
-        email: 'candidate@gmail.com',
-        phoneNumber: '0903333333',
-        location: 'Hà Nội',
-        headline: 'Java Backend Developer (Spring Boot & PostgreSQL)',
-        desiredPosition: 'Software Engineer / Java Developer',
-        summary: 'Lập trình viên Java Backend 2 năm kinh nghiệm, thành thạo Spring Boot, RESTful API và PostgreSQL.',
-        experienceYears: 2,
-        resumeUrl: '/api/v1/resumes/files/demo-cv.pdf',
-        skills: [
-          { id: 1, name: 'Java' },
-          { id: 2, name: 'Spring Boot' },
-          { id: 3, name: 'PostgreSQL' },
-          { id: 6, name: 'Docker' }
-        ]
-      },
-      matchScore: 92,
-      matchReasons: [
-        'Trùng khớp 4/4 kỹ năng bắt buộc (Java, Spring Boot, PostgreSQL, Docker)',
-        'Số năm kinh nghiệm (2 năm) đáp ứng tốt cấp bậc Middle',
-        'Vị trí mong muốn khớp hoàn toàn với tiêu đề công việc'
-      ],
-      skillMatchScore: 95.0,
-      locationMatchScore: 100.0,
-      experienceMatchScore: 90.0,
-      titleCategoryMatchScore: 85.0
-    },
-    {
-      candidate: {
-        id: 2,
-        fullName: 'Nguyễn Thị Minh',
-        email: 'minh.nguyen@example.com',
-        phoneNumber: '0912345678',
-        location: 'Hà Nội',
-        headline: 'Fullstack Developer (ReactJS & Java)',
-        desiredPosition: 'Backend Developer',
-        summary: '3 năm kinh nghiệm phát triển hệ thống web, chuyên sâu Java Spring và ReactJS.',
-        experienceYears: 3,
-        resumeUrl: null,
-        skills: [
-          { id: 1, name: 'Java' },
-          { id: 2, name: 'Spring Boot' },
-          { id: 4, name: 'ReactJS' }
-        ]
-      },
-      matchScore: 78,
-      matchReasons: [
-        'Trùng khớp 2/4 kỹ năng chính (Java, Spring Boot)',
-        'Địa điểm cư trú phù hợp tại Hà Nội'
-      ],
-      skillMatchScore: 70.0,
-      locationMatchScore: 100.0,
-      experienceMatchScore: 85.0,
-      titleCategoryMatchScore: 75.0
-    }
-  ];
 
   // Lọc dữ liệu local theo từ khóa và điểm phù hợp tối thiểu
   const filteredCandidates = candidates.filter((item) => {
@@ -328,7 +263,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
               ) : (
                 jobs.map((j) => (
                   <option key={j.id} value={j.id}>
-                    {j.title} ({j.location || 'Hà Nội'})
+                    {j.title} ({j.location || 'Chưa cập nhật'})
                   </option>
                 ))
               )}
@@ -442,7 +377,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
                       </div>
                       <div className="flex items-center gap-1.5">
                         <MapPin className="w-4 h-4 text-slate-400" />
-                        <span>{candidate.location || 'Hà Nội'}</span>
+                        <span>{candidate.location || 'Chưa cập nhật'}</span>
                       </div>
                       {candidate.email && (
                         <div className="flex items-center gap-1.5">
