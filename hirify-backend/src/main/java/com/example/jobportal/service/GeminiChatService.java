@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -39,6 +40,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @SuppressWarnings({"null", "unchecked"})
 public class GeminiChatService {
+
+    public record ChatResult(String reply, Long sessionId) {}
 
     @Value("${ai.gemini.api-key:}")
     private String apikey;
@@ -55,10 +58,8 @@ public class GeminiChatService {
     @Value("${ai.openai.model:gpt-3.5-turbo}")
     private String openAiModel;
 
-    // Ghi nhớ model đang hoạt động tốt để các tin nhắn sau không bị lặp lại chu kỳ chờ
     private static volatile String activeWorkingModel = null;
 
-    // Giảm timeout: 3s connect, 8s read (không để người dùng chờ 20s vô ích)
     private final RestClient client = RestClient.builder()
             .requestFactory(new SimpleClientHttpRequestFactory() {{
                 setConnectTimeout(3000);
@@ -76,30 +77,35 @@ public class GeminiChatService {
     private final JobRepository jobRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    // Giữ phương thức cũ để tương thích với các unit test hiện có
     public String chat(String message, boolean recruiter, String userEmail) {
+        return chatWithSession(message, recruiter, userEmail, null).reply();
+    }
+
+    // Phương thức chat chính hỗ trợ quản lý theo sessionId riêng biệt
+    public ChatResult chatWithSession(String message, boolean recruiter, String userEmail, Long sessionId) {
         String cleanGeminiKey = resolveGeminiApiKey();
         String cleanOpenAiKey = resolveOpenAiApiKey();
 
         if (cleanGeminiKey.isEmpty() && cleanOpenAiKey.isEmpty()) {
             System.err.println("[Hirify AI] LỖI: Chưa có API Key hợp lệ trong .env.local hoặc application.yml");
-            return "Chưa cấu hình GEMINI_API_KEY trong file .env.local. Vui lòng kiểm tra lại cấu hình API Key.";
+            return new ChatResult("Chưa cấu hình GEMINI_API_KEY trong file .env.local. Vui lòng kiểm tra lại cấu hình API Key.", sessionId);
         }
 
         String systemPrompt = recruiter
                 ? buildRecruiterSystemPrompt(userEmail)
                 : buildCandidateSystemPrompt(userEmail);
 
-        List<Map<String, String>> history = loadChatHistory(userEmail);
+        List<Map<String, String>> history = loadChatHistoryBySession(userEmail, sessionId);
         String reply = callAiWithMultiModelFallback(message, systemPrompt, history, cleanGeminiKey, cleanOpenAiKey);
-        saveChatSession(userEmail, message, reply);
-        return reply;
+        Long savedSessionId = saveChatSessionWithId(userEmail, sessionId, message, reply);
+        return new ChatResult(reply, savedSessionId);
     }
 
-    private List<Map<String, String>> loadChatHistory(String userEmail) {
-        if (userEmail == null || userEmail.isBlank()) return new ArrayList<>();
+    private List<Map<String, String>> loadChatHistoryBySession(String userEmail, Long sessionId) {
+        if (userEmail == null || userEmail.isBlank() || sessionId == null) return new ArrayList<>();
         try {
-            return userRepository.findByEmail(userEmail)
-                    .flatMap(user -> chatSessionRepository.findFirstByUserIdOrderByUpdatedAtDesc(user.getId()))
+            return chatSessionRepository.findById(sessionId)
                     .map(session -> {
                         try {
                             if (session.getMessages() != null && !session.getMessages().isBlank()) {
@@ -112,44 +118,55 @@ public class GeminiChatService {
                     })
                     .orElseGet(ArrayList::new);
         } catch (Exception e) {
-            log.error("Lỗi khi tải lịch sử chat từ CSDL:", e);
+            log.error("Lỗi khi tải lịch sử chat theo sessionId:", e);
             return new ArrayList<>();
         }
     }
 
     @Transactional
-    public void saveChatSession(String userEmail, String userMessage, String aiReply) {
-        if (userEmail == null || userEmail.isBlank()) return;
-        userRepository.findByEmail(userEmail).ifPresent(user -> {
-            ChatSession session = chatSessionRepository.findFirstByUserIdOrderByUpdatedAtDesc(user.getId())
-                    .orElseGet(() -> ChatSession.builder()
-                            .user(user)
-                            .title(userMessage.length() > 50 ? userMessage.substring(0, 47) + "..." : userMessage)
-                            .messages("[]")
-                            .build());
+    public Long saveChatSessionWithId(String userEmail, Long sessionId, String userMessage, String aiReply) {
+        if (userEmail == null || userEmail.isBlank()) return null;
 
-            try {
-                List<Map<String, String>> history = new ArrayList<>();
-                if (session.getMessages() != null && !session.getMessages().isBlank()) {
-                    history = objectMapper.readValue(session.getMessages(), List.class);
-                }
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "email", userEmail));
 
-                Map<String, String> userEntry = new HashMap<>();
-                userEntry.put("sender", "USER");
-                userEntry.put("content", userMessage);
-                history.add(userEntry);
+        ChatSession session = null;
+        if (sessionId != null) {
+            session = chatSessionRepository.findById(sessionId).orElse(null);
+        }
 
-                Map<String, String> aiEntry = new HashMap<>();
-                aiEntry.put("sender", "AI");
-                aiEntry.put("content", aiReply);
-                history.add(aiEntry);
+        // Nếu chưa có session hoặc phiên mới -> Tạo bản ghi ChatSession MỚI TOANH
+        if (session == null) {
+            session = ChatSession.builder()
+                    .user(user)
+                    .title(userMessage.length() > 50 ? userMessage.substring(0, 47) + "..." : userMessage)
+                    .messages("[]")
+                    .build();
+        }
 
-                session.setMessages(objectMapper.writeValueAsString(history));
-                chatSessionRepository.save(session);
-            } catch (Exception e) {
-                log.error("Lỗi khi lưu lịch sử chat:", e);
+        try {
+            List<Map<String, String>> history = new ArrayList<>();
+            if (session.getMessages() != null && !session.getMessages().isBlank()) {
+                history = objectMapper.readValue(session.getMessages(), List.class);
             }
-        });
+
+            Map<String, String> userEntry = new HashMap<>();
+            userEntry.put("sender", "USER");
+            userEntry.put("content", userMessage);
+            history.add(userEntry);
+
+            Map<String, String> aiEntry = new HashMap<>();
+            aiEntry.put("sender", "AI");
+            aiEntry.put("content", aiReply);
+            history.add(aiEntry);
+
+            session.setMessages(objectMapper.writeValueAsString(history));
+            ChatSession saved = chatSessionRepository.save(session);
+            return saved.getId();
+        } catch (Exception e) {
+            log.error("Lỗi khi lưu lịch sử chat:", e);
+            return session.getId();
+        }
     }
 
     @Transactional(readOnly = true)
@@ -158,7 +175,7 @@ public class GeminiChatService {
                 .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "email", userEmail));
 
         int safePage = Math.max(0, page);
-        int safeSize = size <= 0 ? 20 : size;
+        int safeSize = size <= 0 ? 50 : size;
         Pageable pageable = PageRequest.of(safePage, safeSize);
 
         Page<ChatSession> sessions = chatSessionRepository.findByUserIdOrderByUpdatedAtDesc(user.getId(), pageable);
@@ -199,6 +216,21 @@ public class GeminiChatService {
                 .createdAt(session.getCreatedAt())
                 .updatedAt(session.getUpdatedAt())
                 .build();
+    }
+
+    @Transactional
+    public void deleteChatSession(String userEmail, Long sessionId) {
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "email", userEmail));
+
+        ChatSession session = chatSessionRepository.findById(sessionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Phiên hội thoại", "id", sessionId));
+
+        if (!session.getUser().getId().equals(user.getId())) {
+            throw new UnauthorizedException("Bạn không có quyền xóa phiên hội thoại này!");
+        }
+
+        chatSessionRepository.delete(session);
     }
 
     private String buildCandidateSystemPrompt(String userEmail) {
@@ -271,6 +303,7 @@ public class GeminiChatService {
                             if (company.getDescription() != null && !company.getDescription().isBlank()) {
                                 prompt.append("Mô tả: ").append(company.getDescription().trim()).append("\n");
                             }
+
                             Page<Job> jobsPage = jobRepository.findByCompanyId(company.getId(), PageRequest.of(0, 3));
                             if (jobsPage != null && !jobsPage.getContent().isEmpty()) {
                                 prompt.append("Tin tuyển dụng gần đây:\n");
@@ -299,7 +332,6 @@ public class GeminiChatService {
         List<String> errorLogs = new ArrayList<>();
 
         if (!cleanGeminiKey.isEmpty()) {
-            // Ưu tiên model đang hoạt động tốt nhất đã ghi nhớ trước đó
             if (activeWorkingModel != null && modelChain.contains(activeWorkingModel)) {
                 try {
                     long start = System.currentTimeMillis();
@@ -320,7 +352,7 @@ public class GeminiChatService {
                     log.info("[Hirify AI] Thử kết nối model: {}", targetModel);
                     String response = executeGeminiRequest(targetModel, systemPrompt, message, history, cleanGeminiKey);
                     if (response != null && !response.isBlank()) {
-                        activeWorkingModel = targetModel; // Ghi nhớ model này chạy tốt
+                        activeWorkingModel = targetModel;
                         log.info("[Hirify AI] Model [{}] phản hồi thành công sau {} ms", targetModel, (System.currentTimeMillis() - start));
                         return response;
                     }
@@ -376,10 +408,10 @@ public class GeminiChatService {
     private String executeGeminiRequest(String targetModel, String systemPrompt, String message, List<Map<String, String>> history, String key) {
         List<Map<String, Object>> contents = new ArrayList<>();
 
-        // Giữ lại 4 tin nhắn gần nhất để tối ưu dung lượng context
         int maxHistory = 4;
         int startIndex = (history != null) ? Math.max(0, history.size() - maxHistory) : 0;
         String lastRole = null;
+
         if (history != null) {
             for (int i = startIndex; i < history.size(); i++) {
                 Map<String, String> entry = history.get(i);
@@ -403,7 +435,6 @@ public class GeminiChatService {
                 "parts", List.of(Map.of("text", message.trim()))
         ));
 
-        // LỚP 1: Đặt giới hạn token 4096 (thoải mái cho mọi lộ trình dài)
         Map<String, Object> generationConfig = new HashMap<>();
         generationConfig.put("temperature", 0.7);
         generationConfig.put("maxOutputTokens", 4096);
@@ -439,7 +470,6 @@ public class GeminiChatService {
                 }
             }
 
-            // LỚP 2: KIỂM TRA finishReason VÀ TỰ ĐỘNG TIẾP TỤC NẾU CHẠM TRẦN (MAX_TOKENS)
             String finishReason = candidate.path("finishReason").asText("");
             if ("MAX_TOKENS".equalsIgnoreCase(finishReason) && answer.length() > 0) {
                 log.warn("[Hirify AI] Phát hiện finishReason=MAX_TOKENS. Tự động kích hoạt cơ chế Continuation...");
@@ -458,15 +488,10 @@ public class GeminiChatService {
         return null;
     }
 
-    /**
-     * Tự động yêu cầu Gemini sinh tiếp phần còn dở nếu câu trả lời trước đó chạm trần MAX_TOKENS
-     */
     private String requestContinuation(String targetModel, String systemPrompt, List<Map<String, Object>> originalContents, String previousAnswer, String key) {
         try {
             List<Map<String, Object>> contContents = new ArrayList<>(originalContents);
-            // Đưa phần đã trả lời dở làm lượt của model
             contContents.add(Map.of("role", "model", "parts", List.of(Map.of("text", previousAnswer))));
-            // Gửi lệnh tiếp tục
             contContents.add(Map.of("role", "user", "parts", List.of(Map.of("text", "Hãy tiếp tục viết tiếp từ đúng vị trí vừa bị ngắt ở trên, không lặp lại nội dung đã trình bày."))));
 
             Map<String, Object> body = Map.of(
@@ -476,6 +501,7 @@ public class GeminiChatService {
             );
 
             URI targetUri = URI.create("https://generativelanguage.googleapis.com/v1beta/models/" + targetModel + ":generateContent?key=" + key);
+
             String rawBody = client.post()
                     .uri(targetUri)
                     .accept(MediaType.APPLICATION_JSON, MediaType.ALL)
@@ -549,9 +575,6 @@ public class GeminiChatService {
         return chat(message, recruiter, null);
     }
 
-    /**
-     * STREAMING SSE: Trả về từng token theo thời gian thực (TTFT < 1 giây)
-     */
     public org.springframework.web.servlet.mvc.method.annotation.SseEmitter streamChat(String message, boolean recruiter, String userEmail) {
         org.springframework.web.servlet.mvc.method.annotation.SseEmitter emitter =
                 new org.springframework.web.servlet.mvc.method.annotation.SseEmitter(60000L);
@@ -566,20 +589,20 @@ public class GeminiChatService {
         }
 
         String systemPrompt = recruiter ? buildRecruiterSystemPrompt(userEmail) : buildCandidateSystemPrompt(userEmail);
-        List<Map<String, String>> history = loadChatHistory(userEmail);
+        List<Map<String, String>> history = loadChatHistoryBySession(userEmail, null);
         String targetModel = (activeWorkingModel != null) ? activeWorkingModel : primaryModel;
 
-        // Chạy bất đồng bộ trong Thread riêng để đẩy stream về client
         new Thread(() -> {
             StringBuilder fullAiReply = new StringBuilder();
             try {
-                String streamUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + targetModel + 
+                String streamUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + targetModel +
                         ":streamGenerateContent?alt=sse&key=" + cleanGeminiKey;
 
                 List<Map<String, Object>> contents = new ArrayList<>();
                 int maxHistory = 4;
                 int startIndex = (history != null) ? Math.max(0, history.size() - maxHistory) : 0;
                 String lastRole = null;
+
                 if (history != null) {
                     for (int i = startIndex; i < history.size(); i++) {
                         Map<String, String> entry = history.get(i);
@@ -594,6 +617,7 @@ public class GeminiChatService {
                         }
                     }
                 }
+
                 contents.add(Map.of("role", "user", "parts", List.of(Map.of("text", message.trim()))));
 
                 Map<String, Object> body = Map.of(
@@ -609,7 +633,7 @@ public class GeminiChatService {
                         .POST(java.net.http.HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
                         .build();
 
-                java.net.http.HttpResponse<java.io.InputStream> httpResponse = 
+                java.net.http.HttpResponse<java.io.InputStream> httpResponse =
                         httpClient.send(httpRequest, java.net.http.HttpResponse.BodyHandlers.ofInputStream());
 
                 try (java.io.BufferedReader reader = new java.io.BufferedReader(
@@ -624,16 +648,15 @@ public class GeminiChatService {
                                 if (!textNode.isMissingNode()) {
                                     String chunkText = textNode.asText();
                                     fullAiReply.append(chunkText);
-                                    // Đẩy từng đoạn chữ về trình duyệt ngay lập tức
                                     emitter.send(chunkText);
                                 }
                             }
                         }
                     }
                 }
+
                 emitter.complete();
-                // Lưu lại toàn bộ đoạn hội thoại vào database sau khi stream xong
-                saveChatSession(userEmail, message, fullAiReply.toString());
+                saveChatSessionWithId(userEmail, null, message, fullAiReply.toString());
                 activeWorkingModel = targetModel;
             } catch (Exception ex) {
                 log.error("[Hirify AI Stream] Lỗi luồng stream: {}", ex.getMessage());
@@ -667,5 +690,4 @@ public class GeminiChatService {
         }
         return key;
     }
-
 }
