@@ -29,7 +29,12 @@ public class ChatbotController {
             @Size(max = 2000, message = "Tin nhắn tối đa 2000 ký tự")
             String message,
             Long sessionId // Bổ sung sessionId để phân biệt phiên cũ hay phiên mới
-    ){}
+    ){
+        // Constructor 1 tham số giúp tương thích ngược 100% với ChatbotControllerTest và code cũ
+        public ChatRequest(String message) {
+            this(message, null);
+        }
+    }
 
     @PostMapping(value = "/message", produces = MediaType.APPLICATION_JSON_VALUE + ";charset=UTF-8")
     public ResponseEntity<ApiResponse<Map<String, Object>>> send(
@@ -49,7 +54,7 @@ public class ChatbotController {
         return ResponseEntity.ok(
                 ApiResponse.success(Map.of(
                         "reply", result.reply(),
-                        "sessionId", result.sessionId()
+                        "sessionId", result.sessionId() != null ? result.sessionId() : 0L
                 ))
         );
     }

@@ -32,7 +32,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -77,7 +76,7 @@ public class GeminiChatService {
     private final JobRepository jobRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    // Giữ phương thức cũ để tương thích với các unit test hiện có
+    // Giữ phương thức cũ tương thích 100% với Unit Test
     public String chat(String message, boolean recruiter, String userEmail) {
         return chatWithSession(message, recruiter, userEmail, null).reply();
     }
@@ -121,6 +120,43 @@ public class GeminiChatService {
             log.error("Lỗi khi tải lịch sử chat theo sessionId:", e);
             return new ArrayList<>();
         }
+    }
+
+    // Giữ nguyên phương thức này để giải quyết lỗi trong GeminiChatServiceTest.java
+    @Transactional
+    public void saveChatSession(String userEmail, String userMessage, String aiReply) {
+        if (userEmail == null || userEmail.isBlank()) return;
+
+        userRepository.findByEmail(userEmail).ifPresent(user -> {
+            ChatSession session = chatSessionRepository.findFirstByUserIdOrderByUpdatedAtDesc(user.getId())
+                    .orElseGet(() -> ChatSession.builder()
+                            .user(user)
+                            .title(userMessage.length() > 50 ? userMessage.substring(0, 47) + "..." : userMessage)
+                            .messages("[]")
+                            .build());
+
+            try {
+                List<Map<String, String>> history = new ArrayList<>();
+                if (session.getMessages() != null && !session.getMessages().isBlank()) {
+                    history = objectMapper.readValue(session.getMessages(), List.class);
+                }
+
+                Map<String, String> userEntry = new HashMap<>();
+                userEntry.put("sender", "USER");
+                userEntry.put("content", userMessage);
+                history.add(userEntry);
+
+                Map<String, String> aiEntry = new HashMap<>();
+                aiEntry.put("sender", "AI");
+                aiEntry.put("content", aiReply);
+                history.add(aiEntry);
+
+                session.setMessages(objectMapper.writeValueAsString(history));
+                chatSessionRepository.save(session);
+            } catch (Exception e) {
+                log.error("Lỗi khi lưu lịch sử chat:", e);
+            }
+        });
     }
 
     @Transactional
