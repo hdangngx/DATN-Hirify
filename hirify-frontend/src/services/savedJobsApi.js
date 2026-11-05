@@ -46,20 +46,15 @@ const savedJobsApi = {
   async save(jobId) {
     if (!syncAccount()) throw new Error('Vui lòng đăng nhập để lưu việc làm.')
     await api.post(`/candidate/saved-jobs/${jobId}`)
-    // Refresh instead of reusing a possibly stale in-flight GET.
     cachedIds = null
-    const ids = await this.getIds({ force: true })
     broadcast()
-    return ids
   },
 
   async unsave(jobId) {
     if (!syncAccount()) throw new Error('Vui lòng đăng nhập để bỏ lưu việc làm.')
     await api.delete(`/candidate/saved-jobs/${jobId}`)
     cachedIds = null
-    const ids = await this.getIds({ force: true })
     broadcast()
-    return ids
   },
 }
 
