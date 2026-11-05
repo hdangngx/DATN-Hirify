@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { useAuth } from '../context/AuthContext';
+import savedJobsApi from '../services/savedJobsApi';
 import {
   Building2,
   MapPin,
@@ -23,9 +25,7 @@ import {
  * - Màn hình công khai: Danh sách việc làm, Trang chủ, Chi tiết công ty
  * - Màn hình Candidate: Việc làm đã lưu, Gợi ý việc làm AI
  *
- * Hỗ trợ cả 2 chuẩn dữ liệu:
- * 1. Backend REST API DTO (minSalary, maxSalary, company.name, skills: [{id, name}], matchScore, matchReasons)
- * 2. MockData Frontend Legacy (salary, company, skills: ["Java", "React"])
+ * Dữ liệu việc làm được lấy từ backend REST API.
  */
 const JobCard = ({
   job,
@@ -35,15 +35,39 @@ const JobCard = ({
   showMatchDetails = true,
   compact = false,
 }) => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [isSaved, setIsSaved] = useState(initialIsSaved);
+  const [saving, setSaving] = useState(false);
   const [showMatchReasons, setShowMatchReasons] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!job?.id || user?.role !== 'candidate') {
+      setIsSaved(false);
+      return;
+    }
+    const reload = () => {
+      savedJobsApi.getIds().then(ids => {
+        if (active) setIsSaved(ids.includes(Number(job.id)));
+      }).catch(() => {
+        if (active) setIsSaved(false);
+      });
+    };
+    reload();
+    window.addEventListener('hirify:saved-jobs-changed', reload);
+    return () => {
+      active = false;
+      window.removeEventListener('hirify:saved-jobs-changed', reload);
+    };
+  }, [job?.id, user?.role]);
 
   if (!job) return null;
 
   // Chuẩn hóa hiển thị nhãn hình thức làm việc sang tiếng Việt chuẩn
   const getJobTypeLabel = (type) => {
     if (type == null || String(type).trim() === '') {
-      return 'Toàn thời gian';
+      return 'Chưa cập nhật';
     }
 
     const normalized = String(type)
@@ -71,15 +95,15 @@ const JobCard = ({
     }
   };
 
-  // Chuẩn hóa dữ liệu tương thích cả Backend API & MockData
+  // Chuẩn hóa dữ liệu trả về từ backend
   const id = job.id;
   const title = job.title || 'Vị trí chưa cập nhật';
-  const companyName = job.company?.name || job.companyName || job.company || 'Doanh nghiệp Hirify';
+  const companyName = job.company?.name || job.companyName || (typeof job.company === 'string' ? job.company : null) || 'Chưa cập nhật công ty';
   const companyLogo = job.company?.logoUrl || job.companyLogo || job.logo || null;
-  const location = job.location || 'Hà Nội';
+  const location = job.location || 'Chưa cập nhật';
   const jobType = getJobTypeLabel(job.jobType || job.type);
-  const level = job.level || job.experience || 'Junior / Middle';
-  const category = job.category || 'Công nghệ thông tin';
+  const level = job.level || job.experience || 'Chưa cập nhật';
+  const category = job.category || null;
 
   // Định dạng mức lương
   const formatSalary = () => {
@@ -107,13 +131,25 @@ const JobCard = ({
   const titleCategoryMatchScore = job.titleCategoryMatchScore;
 
   // Xử lý lưu bài đăng
-  const handleSaveClick = (e) => {
+  const handleSaveClick = async (e) => {
     e.preventDefault();
     e.stopPropagation();
+    if (user?.role !== 'candidate') {
+      navigate(user ? '/candidate' : '/login');
+      return;
+    }
+    if (saving) return;
+    setSaving(true);
     const newSavedState = !isSaved;
-    setIsSaved(newSavedState);
-    if (onSaveToggle) {
-      onSaveToggle(job, newSavedState);
+    try {
+      if (newSavedState) await savedJobsApi.save(id);
+      else await savedJobsApi.unsave(id);
+      setIsSaved(newSavedState);
+      if (onSaveToggle) onSaveToggle(job, newSavedState);
+    } catch (error) {
+      window.alert(error?.response?.data?.message || 'Không thể thay đổi việc làm đã lưu.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -161,6 +197,7 @@ const JobCard = ({
         {/* Action Button: Save Job */}
         <button
           onClick={handleSaveClick}
+          disabled={saving}
           title={isSaved ? 'Bỏ lưu việc làm' : 'Lưu việc làm'}
           className={`p-2.5 rounded-xl border transition-all shrink-0 ${
             isSaved
