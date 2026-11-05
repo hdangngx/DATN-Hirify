@@ -20,8 +20,7 @@ import { useAuth } from '../../context/AuthContext'
 import applicationApi from '../../services/applicationApi'
 import candidateApi from '../../services/candidateApi'
 import publicJobService from '../../services/publicJobService'
-
-const SAVED_JOBS_KEY = 'hirify_saved_job_ids'
+import savedJobsApi from '../../services/savedJobsApi'
 
 export default function JobDetail() {
   const { id } = useParams()
@@ -32,6 +31,8 @@ export default function JobDetail() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   // Application Modal state
   const [applyOpen, setApplyOpen] = useState(false)
@@ -46,7 +47,7 @@ export default function JobDetail() {
   useEffect(() => {
     loadJob()
     checkSaved()
-  }, [id])
+  }, [id, user?.role])
 
   async function loadJob() {
     try {
@@ -80,20 +81,35 @@ export default function JobDetail() {
     }
   }
 
-  function checkSaved() {
-    const ids = getSavedJobIds()
-    setSaved(ids.includes(Number(id)))
+  async function checkSaved() {
+    setSaved(false)
+    if (user?.role !== 'candidate') return
+    try {
+      const ids = await savedJobsApi.getIds()
+      setSaved(ids.includes(Number(id)))
+    } catch {
+      setSaveError('Không thể kiểm tra trạng thái lưu việc làm.')
+    }
   }
 
-  function toggleSaved() {
-    const jobId = Number(id)
-    const ids = getSavedJobIds()
-    const next = ids.includes(jobId)
-      ? ids.filter((item) => item !== jobId)
-      : [...ids, jobId]
-    localStorage.setItem(SAVED_JOBS_KEY, JSON.stringify(next))
-    setSaved(next.includes(jobId))
-    window.dispatchEvent(new Event('hirify:saved-jobs-changed'))
+  async function toggleSaved() {
+    if (user?.role !== 'candidate') {
+      if (user) setSaveError('Chỉ tài khoản ứng viên mới có thể lưu việc làm.')
+      else navigate('/login')
+      return
+    }
+    if (saving) return
+    setSaving(true)
+    setSaveError('')
+    try {
+      if (saved) await savedJobsApi.unsave(Number(id))
+      else await savedJobsApi.save(Number(id))
+      setSaved(!saved)
+    } catch (err) {
+      setSaveError(err?.response?.data?.message || 'Không thể thay đổi việc làm đã lưu.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function handleShare() {
@@ -262,11 +278,13 @@ export default function JobDetail() {
               <button
                 type="button"
                 onClick={toggleSaved}
+                disabled={saving}
                 className={saved ? 'btn-primary' : 'btn-secondary'}
               >
                 <Bookmark size={18} fill={saved ? 'currentColor' : 'none'} />
-                {saved ? 'Đã lưu' : 'Lưu việc'}
+                {saving ? 'Đang lưu...' : saved ? 'Đã lưu' : 'Lưu việc'}
               </button>
+              {saveError && <p role="alert" className="text-sm text-rose-700">{saveError}</p>}
               <button type="button" onClick={handleShare} className="btn-secondary">
                 <Share2 size={18} />
                 Chia sẻ
@@ -677,11 +695,3 @@ function formatPosted(value) {
   return date.toLocaleDateString('vi-VN')
 }
 
-function getSavedJobIds() {
-  try {
-    const value = JSON.parse(localStorage.getItem(SAVED_JOBS_KEY) || '[]')
-    return Array.isArray(value) ? value.map(Number).filter(Number.isFinite) : []
-  } catch {
-    return []
-  }
-}

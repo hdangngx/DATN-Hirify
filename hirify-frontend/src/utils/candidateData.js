@@ -1,18 +1,3 @@
-export const SAVED_JOBS_KEY = 'hirify_saved_job_ids'
-
-export function getSavedJobIds() {
-  try {
-    const value = JSON.parse(
-      localStorage.getItem(SAVED_JOBS_KEY) || '[]',
-    )
-    return Array.isArray(value)
-      ? value.map(Number).filter(Number.isFinite)
-      : []
-  } catch {
-    return []
-  }
-}
-
 export function getProfileCompletion(profile) {
   if (!profile) return 0
 

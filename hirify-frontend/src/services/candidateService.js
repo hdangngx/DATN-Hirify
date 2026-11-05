@@ -24,6 +24,11 @@ export const candidateService = {
   // ==========================================
   // 2. QUẢN LÝ CV (RESUMES)
   // ==========================================
+  createResume: async (resumeData) => {
+    const response = await api.post('/candidate/resumes', resumeData);
+    return unwrap(response);
+  },
+
   getMyResumes: async () => {
     const response = await api.get('/candidate/resumes');
     return unwrap(response) || [];
@@ -128,48 +133,7 @@ export const candidateService = {
     return unwrap(response);
   },
 
-  // ==========================================
-  // 5. VIỆC LÀM ĐÃ LƯU (SAVED JOBS)
-  // ==========================================
-  getSavedJobs: () => {
-    try {
-      const saved = localStorage.getItem('hirify_saved_jobs') || localStorage.getItem('hirify_saved_job_ids');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  },
 
-  saveJob: (job) => {
-    const saved = candidateService.getSavedJobs();
-    const isIdArray = saved.length > 0 && typeof saved[0] === 'number';
-    if (isIdArray) {
-      if (!saved.includes(job.id)) {
-        saved.push(job.id);
-        localStorage.setItem('hirify_saved_job_ids', JSON.stringify(saved));
-      }
-    } else {
-      if (!saved.some((item) => item.id === job.id)) {
-        saved.push(job);
-        localStorage.setItem('hirify_saved_jobs', JSON.stringify(saved));
-      }
-    }
-    return saved;
-  },
-
-  unsaveJob: (jobId) => {
-    const targetId = Number(jobId);
-    let saved = candidateService.getSavedJobs();
-    saved = saved.filter((item) => (typeof item === 'object' ? item.id !== targetId : Number(item) !== targetId));
-    localStorage.setItem('hirify_saved_jobs', JSON.stringify(saved));
-    localStorage.setItem('hirify_saved_job_ids', JSON.stringify(saved.map((item) => (typeof item === 'object' ? item.id : item))));
-    return saved;
-  },
 };
-
-// Aliases tương thích với candidateApi.js
-candidateService.getResumes = candidateService.getMyResumes;
-candidateService.getSkills = candidateService.getAllSkills;
-candidateService.autofillProfileFromCv = candidateService.autoFillProfileFromCv;
 
 export default candidateService;

@@ -81,6 +81,8 @@ public class SecurityConfig {
             // Chatbot AI: Candidate + Recruiter
             .requestMatchers("/api/v1/chat/**")
                 .hasAnyAuthority("ROLE_CANDIDATE", "ROLE_RECRUITER")
+            // Saved jobs can only be accessed by candidates; ownership is always derived from JWT.
+            .requestMatchers("/api/v1/candidate/saved-jobs", "/api/v1/candidate/saved-jobs/**").hasAuthority("ROLE_CANDIDATE")
             // Recruiter APIs
             .requestMatchers("/api/v1/recruiter/**")
                 .hasAuthority("ROLE_RECRUITER")

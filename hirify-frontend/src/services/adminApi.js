@@ -171,21 +171,6 @@ const adminApi = {
     return response.data?.data || response.data
   },
 
-  createCategory: async (categoryData) => {
-    const response = await api.post('/admin/categories', categoryData)
-    return response.data
-  },
-
-  updateCategory: async (id, categoryData) => {
-    const response = await api.put(`/admin/categories/${id}`, categoryData)
-    return response.data
-  },
-
-  deleteCategory: async (id) => {
-    const response = await api.delete(`/admin/categories/${id}`)
-    return response.data
-  },
-
   // ==========================================
   // 7. QUẢN LÝ ỨNG TUYỂN (Applications Overview)
   // ==========================================

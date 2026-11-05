@@ -10,7 +10,8 @@ import candidateApi from '../../services/candidateApi'
 import applicationApi from '../../services/applicationApi'
 import publicJobService from '../../services/publicJobService'
 import { candidateService } from '../../services/candidateService'
-import { buildRecommendations, getProfileCompletion, getSavedJobIds } from '../../utils/candidateData'
+import { buildRecommendations, getProfileCompletion } from '../../utils/candidateData'
+import savedJobsApi from '../../services/savedJobsApi'
 
 export default function CandidateDashboard() {
   const { user } = useAuth()
@@ -24,7 +25,7 @@ export default function CandidateDashboard() {
   useEffect(() => {
     loadData()
     const handleSavedJobsChange = () => {
-      setSavedCount(getSavedJobIds().length)
+      savedJobsApi.getIds().then(ids => setSavedCount(ids.length)).catch(() => setSavedCount(0))
     }
     window.addEventListener('hirify:saved-jobs-changed', handleSavedJobsChange)
     return () => window.removeEventListener('hirify:saved-jobs-changed', handleSavedJobsChange)
@@ -67,7 +68,7 @@ export default function CandidateDashboard() {
         setRecommendations(buildRecommendations(profileData, jobPage?.content || []).slice(0, 5))
       }
 
-      setSavedCount(getSavedJobIds().length)
+      setSavedCount((await savedJobsApi.getIds().catch(() => [])).length)
     } catch (err) {
       setError(err?.response?.data?.message || 'Không thể tải dữ liệu tổng quan.')
     } finally {
@@ -115,7 +116,7 @@ export default function CandidateDashboard() {
           icon={BriefcaseBusiness}
           label="Việc đã lưu"
           value={String(savedCount)}
-          hint="Lưu trên trình duyệt này"
+          hint="Đồng bộ theo tài khoản"
         />
         <StatCard
           icon={Sparkles}

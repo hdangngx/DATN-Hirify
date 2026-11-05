@@ -26,11 +26,13 @@ import RecruiterJobs from './pages/recruiter/Jobs'
 import RecruiterJobForm from './pages/recruiter/JobForm'
 import RecruiterApplications from './pages/recruiter/Applications'
 import RecruiterStatistics from './pages/recruiter/Statistics'
+import RecruiterCandidateRecommendations from './pages/recruiter/CandidateRecommendations'
 import AdminDashboard from './pages/admin/Dashboard'
 import AdminUsers from './pages/admin/Users'
 import AdminCompanies from './pages/admin/Companies'
 import AdminJobs from './pages/admin/Jobs'
 import AdminCategories from './pages/admin/Categories'
+import AdminSkills from './pages/admin/Skills'
 import AdminChatLogs from './pages/admin/ChatLogs'
 
 function Guard({ role, children }) {
@@ -92,6 +94,7 @@ export default function App() {
           <Route path="jobs/:id/edit" element={<RecruiterJobForm />} />
           <Route path="applications" element={<RecruiterApplications />} />
           <Route path="statistics" element={<RecruiterStatistics />} />
+          <Route path="recommendations" element={<RecruiterCandidateRecommendations />} />
           <Route path="ai" element={<AIChat />} />
         </Route>
 
@@ -109,6 +112,7 @@ export default function App() {
           <Route path="companies" element={<AdminCompanies />} />
           <Route path="jobs" element={<AdminJobs />} />
           <Route path="categories" element={<AdminCategories />} />
+          <Route path="skills" element={<AdminSkills />} />
           <Route path="chat-logs" element={<AdminChatLogs />} />
         </Route>
 

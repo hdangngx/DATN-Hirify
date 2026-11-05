@@ -26,6 +26,7 @@ const menus = {
     { to: '/recruiter/jobs', label: 'Tin tuyển dụng', icon: BriefcaseBusiness },
     { to: '/recruiter/applications', label: 'Hồ sơ ứng viên', icon: UsersRound },
     { to: '/recruiter/statistics', label: 'Thống kê', icon: BarChart3 },
+    { to: '/recruiter/recommendations', label: 'Gợi ý ứng viên AI', icon: Sparkles },
     { to: '/recruiter/ai', label: 'Trợ lý tuyển dụng', icon: Bot },
   ],
   admin: [
@@ -34,6 +35,7 @@ const menus = {
     { to: '/admin/companies', label: 'Công ty', icon: Building2 },
     { to: '/admin/jobs', label: 'Tin tuyển dụng', icon: BriefcaseBusiness },
     { to: '/admin/categories', label: 'Ngành nghề', icon: Tags },
+    { to: '/admin/skills', label: 'Kỹ năng', icon: Tags },
     { to: '/admin/chat-logs', label: 'Lịch sử trò chuyện', icon: MessageSquareText },
   ],
 }

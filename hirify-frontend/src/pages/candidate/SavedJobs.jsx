@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
 import JobCard from '../../components/JobCard'
 import publicJobService from '../../services/publicJobService'
-import { getSavedJobIds } from '../../utils/candidateData'
+import savedJobsApi from '../../services/savedJobsApi'
 
 export default function SavedJobs() {
   const [jobs, setJobs] = useState([])
@@ -18,26 +18,25 @@ export default function SavedJobs() {
   }, [])
 
   async function loadJobs() {
-    const ids = getSavedJobIds()
-    if (ids.length === 0) {
-      setJobs([])
-      setLoading(false)
-      return
-    }
-
     try {
       setLoading(true)
       setError('')
+      const ids = await savedJobsApi.getIds({ force: true })
+      if (ids.length === 0) {
+        setJobs([])
+        return
+      }
       const results = await Promise.allSettled(
         ids.map((id) => publicJobService.getJobById(id))
       )
-      setJobs(
-        results
-          .filter((result) => result.status === 'fulfilled' && result.value)
-          .map((result) => result.value)
-      )
-    } catch {
-      setError('Không thể tải danh sách việc làm đã lưu.')
+      const loadedJobs = results
+        .filter((result) => result.status === 'fulfilled' && result.value)
+        .map((result) => result.value)
+      setJobs(loadedJobs)
+      if (loadedJobs.length < ids.length) setError('Một số việc làm đã lưu không còn có thể xem được.')
+    } catch (err) {
+      setJobs([])
+      setError(err?.response?.data?.message || 'Không thể tải danh sách việc làm đã lưu.')
     } finally {
       setLoading(false)
     }
@@ -48,7 +47,7 @@ export default function SavedJobs() {
       <PageHeader
         eyebrow="Danh sách cá nhân"
         title="Việc làm đã lưu"
-        description="Danh sách ID được lưu trên trình duyệt; thông tin việc làm luôn được tải lại từ backend."
+        description="Việc làm được lưu theo tài khoản ứng viên và đồng bộ từ backend."
       />
 
       {error && <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">{error}</div>}
