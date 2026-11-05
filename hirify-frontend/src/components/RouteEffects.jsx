@@ -11,6 +11,7 @@ const routeTitles = [
   ['/candidate', 'Không gian ứng viên'],
   ['/recruiter/applications', 'Hồ sơ ứng viên'],
   ['/recruiter/statistics', 'Thống kê tuyển dụng'],
+  ['/recruiter/recommendations', 'Gợi ý ứng viên AI'],
   ['/recruiter/company', 'Hồ sơ công ty'],
   ['/recruiter/jobs', 'Tin tuyển dụng'],
   ['/recruiter', 'Không gian nhà tuyển dụng'],
