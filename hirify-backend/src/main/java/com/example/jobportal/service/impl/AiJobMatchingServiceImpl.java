@@ -34,10 +34,11 @@ import java.util.stream.Collectors;
 @SuppressWarnings("null")
 public class AiJobMatchingServiceImpl implements AiJobMatchingService {
 
-    private static final double SKILL_WEIGHT = 0.40;
-    private static final double AI_CONTEXT_WEIGHT = 0.30;
-    private static final double LOCATION_WEIGHT = 0.15;
-    private static final double EXPERIENCE_WEIGHT = 0.15;
+    private static final double SKILL_WEIGHT = 0.50;           // Kỹ năng: 50%
+    private static final double LOCATION_WEIGHT = 0.20;        // Địa điểm: 20%
+    private static final double CATEGORY_TITLE_WEIGHT = 0.15;  // Ngành nghề / Vị trí: 15%
+    private static final double SALARY_WEIGHT = 0.10;          // Mức lương: 10%
+    private static final double EXPERIENCE_WEIGHT = 0.05;      // Kinh nghiệm: 5%
 
     // Bộ nhớ Cache lưu kết quả Matching giữa Candidate và Job tránh gọi lại LLM nhiều lần
     private static final Map<String, JobRecommendationResponse> MATCH_CACHE = new ConcurrentHashMap<>();
@@ -268,7 +269,6 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
                 }
             }
         }
-
         return JobRecommendationResponse.builder()
                 .job(hybrid.getJob())
                 .matchScore(combinedMatchScore)
@@ -276,36 +276,26 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
                 .skillMatchScore(roundTwoDecimals((hybrid.getSkillMatchScore() + llm.getSkillMatchScore()) / 2.0))
                 .titleCategoryMatchScore(roundTwoDecimals((hybrid.getTitleCategoryMatchScore() + llm.getTitleCategoryMatchScore()) / 2.0))
                 .locationMatchScore(roundTwoDecimals((hybrid.getLocationMatchScore() + llm.getLocationMatchScore()) / 2.0))
+                .salaryMatchScore(roundTwoDecimals(hybrid.getSalaryMatchScore()))
                 .experienceMatchScore(roundTwoDecimals((hybrid.getExperienceMatchScore() + llm.getExperienceMatchScore()) / 2.0))
                 .build();
     }
 
     private JobRecommendationResponse calculateMatchingByHybrid(CandidateInfo candidate, Job job) {
         List<String> matchReasons = new ArrayList<>();
-
+        
+        // 1. KỸ NĂNG (50%)
         Set<String> candidateSkillNames = candidate.getSkills() == null ? new HashSet<>() :
                 candidate.getSkills().stream()
                         .map(s -> normalizeText(s.getName()))
                         .filter(s -> !s.isBlank())
                         .collect(Collectors.toSet());
 
-        String candLocation = normalizeText(candidate.getLocation() != null ? candidate.getLocation() : "");
-        int candidateExp = candidate.getExperienceYears() != null ? candidate.getExperienceYears() : 0;
-        String candidateTarget = normalizeText(
-                (candidate.getDesiredPosition() != null && !candidate.getDesiredPosition().isBlank())
-                        ? candidate.getDesiredPosition()
-                        : (candidate.getHeadline() != null ? candidate.getHeadline() : "")
-        );
-
-        String jobTitle = normalizeText(job.getTitle() != null ? job.getTitle() : "");
         Set<String> jobSkillNames = job.getSkills() == null ? new HashSet<>() :
                 job.getSkills().stream()
                         .map(s -> normalizeText(s.getName()))
                         .filter(s -> !s.isBlank())
                         .collect(Collectors.toSet());
-
-        String jobLocation = normalizeText(job.getLocation() != null ? job.getLocation() : "");
-        String jobLevel = job.getLevel() != null ? job.getLevel().trim().toUpperCase() : "";
 
         double skillScore = 100.0;
         if (!jobSkillNames.isEmpty()) {
@@ -324,6 +314,31 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
             matchReasons.add("Công việc không yêu cầu kỹ năng bắt buộc cụ thể");
         }
 
+        // 2. ĐỊA ĐIỂM (20%)
+        String candLocation = normalizeText(candidate.getLocation() != null ? candidate.getLocation() : "");
+        String jobLocation = normalizeText(job.getLocation() != null ? job.getLocation() : "");
+        double locationScore = 50.0;
+        if (!candLocation.isBlank() && !jobLocation.isBlank()) {
+            if (candLocation.equalsIgnoreCase(jobLocation) || jobLocation.contains(candLocation) || candLocation.contains(jobLocation)) {
+                locationScore = 100.0;
+                matchReasons.add("Địa điểm làm việc phù hợp tại " + job.getLocation());
+            } else if (jobLocation.contains("remote") || candLocation.contains("remote")) {
+                locationScore = 90.0;
+                matchReasons.add("Công việc hỗ trợ hình thức làm việc từ xa (Remote)");
+            } else {
+                locationScore = 30.0;
+            }
+        } else {
+            locationScore = 70.0;
+        }
+
+        // 3. NGÀNH NGHỀ / VỊ TRÍ CHUYÊN MÔN (15%)
+        String candidateTarget = normalizeText(
+                (candidate.getDesiredPosition() != null && !candidate.getDesiredPosition().isBlank())
+                        ? candidate.getDesiredPosition()
+                        : (candidate.getHeadline() != null ? candidate.getHeadline() : "")
+        );
+        String jobTitle = normalizeText(job.getTitle() != null ? job.getTitle() : "");
         double titleCategoryScore = 50.0;
         if (!candidateTarget.isBlank() && !jobTitle.isBlank()) {
             if (candidateTarget.equalsIgnoreCase(jobTitle)) {
@@ -344,43 +359,33 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
                 }
             }
         }
-
-        // Tính điểm ngữ cảnh: Nếu có gọi AI thì lấy, nếu không có tính từ độ tương thích từ khóa tóm tắt
         double aiContextScore = evaluateContextScoreFast(candidate, job, titleCategoryScore);
+        double finalCategoryScore = (titleCategoryScore + aiContextScore) / 2.0;
 
-        double locationScore = 50.0;
-        if (!candLocation.isBlank() && !jobLocation.isBlank()) {
-            if (candLocation.equalsIgnoreCase(jobLocation) || jobLocation.contains(candLocation) || candLocation.contains(jobLocation)) {
-                locationScore = 100.0;
-                matchReasons.add("Địa điểm làm việc phù hợp tại " + job.getLocation());
-            } else if (jobLocation.contains("remote") || candLocation.contains("remote")) {
-                locationScore = 90.0;
-                matchReasons.add("Công việc hỗ trợ hình thức làm việc từ xa (Remote)");
-            } else {
-                locationScore = 30.0;
-            }
-        } else {
-            locationScore = 70.0;
-        }
+        // 4. MỨC LƯƠNG (10%)
+        double salaryScore = evaluateSalaryScore(job, matchReasons);
 
+        // 5. KINH NGHIỆM (5%)
+        int candidateExp = candidate.getExperienceYears() != null ? candidate.getExperienceYears() : 0;
+        String jobLevel = job.getLevel() != null ? job.getLevel().trim().toUpperCase() : "";
         double expScore = 80.0;
         if (jobLevel.contains("JUNIOR") || jobLevel.contains("INTERN")) {
             expScore = candidateExp <= 2 ? 100.0 : 85.0;
-            if (expScore == 100.0) matchReasons.add("Cấp bậc công việc (" + job.getLevel() + ") phù hợp với số năm kinh nghiệm");
+            if (expScore == 100.0) matchReasons.add("Cấp bậc (" + job.getLevel() + ") phù hợp với kinh nghiệm");
         } else if (jobLevel.contains("MIDDLE") || jobLevel.contains("SENIOR")) {
             if (candidateExp >= 2) {
                 expScore = 100.0;
-                matchReasons.add("Kinh nghiệm tích lũy (" + candidateExp + " năm) đáp ứng tốt yêu cầu vị trí " + job.getLevel());
+                matchReasons.add("Kinh nghiệm tích lũy (" + candidateExp + " năm) đáp ứng tốt vị trí " + job.getLevel());
             } else {
                 expScore = 50.0;
             }
         }
 
-        double combinedTitleScore = (titleCategoryScore + aiContextScore) / 2.0;
-
+        // TÍNH TỔNG ĐIỂM THEO ĐÚNG TRỌNG SỐ MỤC 4.7
         double totalWeightedScore = (skillScore * SKILL_WEIGHT) +
-                (aiContextScore * AI_CONTEXT_WEIGHT) +
                 (locationScore * LOCATION_WEIGHT) +
+                (finalCategoryScore * CATEGORY_TITLE_WEIGHT) +
+                (salaryScore * SALARY_WEIGHT) +
                 (expScore * EXPERIENCE_WEIGHT);
 
         int finalMatchScore = (int) Math.round(totalWeightedScore);
@@ -390,8 +395,9 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
                 .matchScore(finalMatchScore)
                 .matchReasons(matchReasons)
                 .skillMatchScore(roundTwoDecimals(skillScore))
-                .titleCategoryMatchScore(roundTwoDecimals(combinedTitleScore))
                 .locationMatchScore(roundTwoDecimals(locationScore))
+                .titleCategoryMatchScore(roundTwoDecimals(finalCategoryScore))
+                .salaryMatchScore(roundTwoDecimals(salaryScore))
                 .experienceMatchScore(roundTwoDecimals(expScore))
                 .build();
     }
@@ -412,6 +418,22 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
             if (matchCount > 0) return Math.min(90.0, fallbackScore + 5.0);
         }
         return fallbackScore;
+    }
+
+    private double evaluateSalaryScore(Job job, List<String> matchReasons) {
+        if (job.getMinSalary() != null && job.getMaxSalary() != null 
+                && job.getMinSalary().compareTo(java.math.BigDecimal.ZERO) > 0) {
+            String minMil = job.getMinSalary().divide(new java.math.BigDecimal("1000000")).setScale(0, java.math.RoundingMode.HALF_UP).toString();
+            String maxMil = job.getMaxSalary().divide(new java.math.BigDecimal("1000000")).setScale(0, java.math.RoundingMode.HALF_UP).toString();
+            matchReasons.add("Mức lương minh bạch và cạnh tranh (" + minMil + " - " + maxMil + " triệu VNĐ)");
+            return 100.0;
+        } else if (job.getMinSalary() != null && job.getMinSalary().compareTo(java.math.BigDecimal.ZERO) > 0) {
+            matchReasons.add("Mức lương khởi điểm rõ ràng");
+            return 95.0;
+        } else {
+            matchReasons.add("Chính sách đãi ngộ thỏa thuận linh hoạt theo năng lực ứng viên");
+            return 85.0;
+        }
     }
 
     private JobRecommendationResponse calculateMatchingByLlmPrompting(CandidateInfo candidate, Job job) {

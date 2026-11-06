@@ -65,6 +65,7 @@ export default function CandidateRecommendations() {
           locationMatchScore: item.locationMatchScore ?? 0,
           experienceMatchScore: item.experienceMatchScore ?? 0,
           titleCategoryMatchScore: item.titleCategoryMatchScore ?? 0,
+          salaryMatchScore: item.salaryMatchScore ?? 100, // Nhận điểm số khớp mức lương (10%)
           rawJob: job
         };
       });
@@ -304,7 +305,7 @@ export default function CandidateRecommendations() {
         </>
       )}
 
-      {/* Modal Chi tiết AI Match Detail */}
+      {/* Modal Chi tiết AI Match Detail (Hiển thị đầy đủ 5 tiêu chí theo Kế hoạch Mục 4.7) */}
       {selectedJob && (
         <div className="fixed inset-0 z-50 bg-black/45 p-4 backdrop-blur-sm flex items-center justify-center">
           <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl relative border border-[#e1e5de]">
@@ -314,9 +315,11 @@ export default function CandidateRecommendations() {
             >
               <X className="w-5 h-5" />
             </button>
+
             <div className="flex items-center gap-2 text-jade-700 text-xs font-bold uppercase tracking-wider mb-2">
-              <Sparkles className="w-4 h-4" /> Báo cáo phân tích AI Matching
+              <Sparkles className="w-4 h-4" /> Báo cáo phân tích AI Matching (Mục 4.7)
             </div>
+
             <h2 className="text-xl font-bold text-ink mb-1">{selectedJob.title}</h2>
             <p className="text-sm text-muted mb-4">{selectedJob.companyName} • {selectedJob.location}</p>
 
@@ -325,27 +328,39 @@ export default function CandidateRecommendations() {
                 <span className="text-sm font-medium text-slate-700">Tổng điểm phù hợp:</span>
                 <span className="text-base font-bold text-emerald-700">{selectedJob.matchScore}%</span>
               </div>
+
+              {/* Grid 5 tiêu chí trọng số: Kỹ năng (50%), Địa điểm (20%), Vị trí (15%), Lương (10%), KN (5%) */}
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div>
-                  <span className="text-slate-500">Khớp kỹ năng:</span>
+                  <span className="text-slate-500">Khớp kỹ năng (50%):</span>
                   <div className="w-full bg-slate-200 h-2 rounded-full mt-1 overflow-hidden">
                     <div className="bg-emerald-600 h-full" style={{ width: `${selectedJob.skillMatchScore || 0}%` }} />
                   </div>
                 </div>
+
                 <div>
-                  <span className="text-slate-500">Khớp vị trí / Ngành:</span>
-                  <div className="w-full bg-slate-200 h-2 rounded-full mt-1 overflow-hidden">
-                    <div className="bg-emerald-600 h-full" style={{ width: `${selectedJob.titleCategoryMatchScore || 0}%` }} />
-                  </div>
-                </div>
-                <div>
-                  <span className="text-slate-500">Khớp địa điểm:</span>
+                  <span className="text-slate-500">Khớp địa điểm (20%):</span>
                   <div className="w-full bg-slate-200 h-2 rounded-full mt-1 overflow-hidden">
                     <div className="bg-emerald-600 h-full" style={{ width: `${selectedJob.locationMatchScore || 0}%` }} />
                   </div>
                 </div>
+
                 <div>
-                  <span className="text-slate-500">Khớp kinh nghiệm:</span>
+                  <span className="text-slate-500">Khớp vị trí / Ngành nghề (15%):</span>
+                  <div className="w-full bg-slate-200 h-2 rounded-full mt-1 overflow-hidden">
+                    <div className="bg-emerald-600 h-full" style={{ width: `${selectedJob.titleCategoryMatchScore || 0}%` }} />
+                  </div>
+                </div>
+
+                <div>
+                  <span className="text-slate-500">Khớp mức lương (10%):</span>
+                  <div className="w-full bg-slate-200 h-2 rounded-full mt-1 overflow-hidden">
+                    <div className="bg-amber-500 h-full" style={{ width: `${selectedJob.salaryMatchScore || 100}%` }} />
+                  </div>
+                </div>
+
+                <div className="col-span-2">
+                  <span className="text-slate-500">Khớp kinh nghiệm (5%):</span>
                   <div className="w-full bg-slate-200 h-2 rounded-full mt-1 overflow-hidden">
                     <div className="bg-emerald-600 h-full" style={{ width: `${selectedJob.experienceMatchScore || 0}%` }} />
                   </div>
