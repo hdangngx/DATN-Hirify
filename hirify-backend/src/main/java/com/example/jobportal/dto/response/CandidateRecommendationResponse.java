@@ -4,7 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
 import java.util.List;
 
 @Data
@@ -17,6 +16,7 @@ public class CandidateRecommendationResponse {
     private List<String> matchReasons;
     private Double skillMatchScore;
     private Double locationMatchScore;
-    private Double experienceMatchScore;
     private Double titleCategoryMatchScore;
+    private Double salaryMatchScore; // BỔ SUNG: Điểm khớp mức lương (10%)
+    private Double experienceMatchScore;
 }
