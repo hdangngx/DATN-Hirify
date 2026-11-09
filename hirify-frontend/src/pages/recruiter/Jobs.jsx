@@ -1,4 +1,4 @@
-import { Briefcase, Plus, Power, PowerOff } from 'lucide-react'
+import { Briefcase, Plus, Power, PowerOff, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageHeader from '../../components/PageHeader'
@@ -77,6 +77,24 @@ export default function RecruiterJobs() {
     }
   }
 
+  // Xóa tin tuyển dụng
+  const handleDeleteJob = async (jobId) => {
+    if (!companyId) return
+    if (!window.confirm('Bạn có chắc chắn muốn xóa bài đăng tuyển dụng này không?')) return
+    try {
+      setActionId(jobId)
+      setError('')
+      setSuccess('')
+      await recruiterApi.deleteJob(companyId, jobId)
+      setSuccess('Đã xóa tin tuyển dụng thành công.')
+      setJobs((prev) => prev.filter((j) => j.id !== jobId))
+    } catch (err) {
+      setError(err?.response?.data?.message || err.message || 'Không thể xóa tin tuyển dụng.')
+    } finally {
+      setActionId(null)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -150,7 +168,9 @@ export default function RecruiterJobs() {
                         >
                           Chỉnh sửa
                         </Link>
-                        {job.status === 'PUBLISHED' ? (
+
+                        {/* Chỉ hiện Đóng tin khi PUBLISHED */}
+                        {job.status === 'PUBLISHED' && (
                           <button
                             type="button"
                             disabled={actionId === job.id}
@@ -159,7 +179,10 @@ export default function RecruiterJobs() {
                           >
                             <PowerOff size={13} /> Đóng tin
                           </button>
-                        ) : (
+                        )}
+
+                        {/* Chỉ hiện Mở lại khi CLOSED (PENDING_APPROVAL không hiển thị) */}
+                        {job.status === 'CLOSED' && (
                           <button
                             type="button"
                             disabled={actionId === job.id}
@@ -169,6 +192,17 @@ export default function RecruiterJobs() {
                             <Power size={13} /> Mở lại
                           </button>
                         )}
+
+                        {/* Thêm nút Xóa bài đăng */}
+                        <button
+                          type="button"
+                          disabled={actionId === job.id}
+                          onClick={() => handleDeleteJob(job.id)}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-rose-600 hover:underline disabled:opacity-50"
+                          title="Xóa tin đăng"
+                        >
+                          <Trash2 size={13} /> Xóa
+                        </button>
                       </td>
                     </tr>
                   ))}

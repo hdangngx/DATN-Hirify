@@ -40,6 +40,16 @@ function getErrorMessage(error) {
   return error?.response?.data?.message || error?.message || 'Đã xảy ra lỗi. Vui lòng thử lại.'
 }
 
+// Hàm lấy ngày mai theo định dạng YYYY-MM-DD để làm mốc tối thiểu cho hạn nộp
+function getMinDeadlineDate() {
+  const tomorrow = new Date()
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  const y = tomorrow.getFullYear()
+  const m = String(tomorrow.getMonth() + 1).padStart(2, '0')
+  const d = String(tomorrow.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
 export default function RecruiterJobForm() {
   const { company: selectedCompany } = useCompany()
   const { id } = useParams()
@@ -70,6 +80,7 @@ export default function RecruiterJobForm() {
           setError('Tin tuyển dụng này không thuộc công ty đang được chọn.')
           return
         }
+
         setForm({
           title: job.title || '',
           location: job.location || '',
@@ -103,9 +114,21 @@ export default function RecruiterJobForm() {
     event.preventDefault()
     if (!company) return
 
+    // KIỂM TRA HẠN NỘP: Không được trước ngày hôm nay (phải sau ngày hôm nay)
+    if (form.deadline) {
+      const selectedDeadline = new Date(`${form.deadline}T00:00:00`)
+      const today = new Date()
+      today.setHours(0, 0, 0, 0)
+      if (selectedDeadline <= today) {
+        setError('Hạn nộp hồ sơ không được trước ngày hôm nay (phải sau ngày hôm nay).')
+        return
+      }
+    }
+
     try {
       setSaving(true)
       setError('')
+
       const payload = {
         title: form.title.trim(),
         description: form.description.trim(),
@@ -208,6 +231,7 @@ export default function RecruiterJobForm() {
                 required
               />
             </div>
+
             <Field
               label="Địa điểm"
               name="location"
@@ -216,13 +240,16 @@ export default function RecruiterJobForm() {
               placeholder="Ví dụ: Hà Nội"
               required
             />
+
             <Field
               label="Hạn nộp"
               type="date"
               name="deadline"
               value={form.deadline}
               onChange={handleChange}
+              min={getMinDeadlineDate()}
             />
+
             <SelectField
               label="Ngành nghề"
               name="category"
@@ -232,6 +259,7 @@ export default function RecruiterJobForm() {
               placeholder="Chọn ngành nghề"
               required
             />
+
             <SelectField
               label="Hình thức làm việc"
               name="jobType"
@@ -241,6 +269,7 @@ export default function RecruiterJobForm() {
               placeholder="Chọn hình thức"
               required
             />
+
             <Field
               label="Lương tối thiểu (VNĐ)"
               type="number"
@@ -250,6 +279,7 @@ export default function RecruiterJobForm() {
               placeholder="15000000"
               min="0"
             />
+
             <Field
               label="Lương tối đa (VNĐ)"
               type="number"
@@ -273,6 +303,7 @@ export default function RecruiterJobForm() {
               placeholder="Mô tả nhiệm vụ và công việc chính..."
               required
             />
+
             <Area
               label="Yêu cầu ứng viên"
               name="requirements"
@@ -280,6 +311,7 @@ export default function RecruiterJobForm() {
               onChange={handleChange}
               placeholder="Kinh nghiệm, kiến thức và yêu cầu đối với ứng viên..."
             />
+
             <Area
               label="Quyền lợi"
               name="benefits"

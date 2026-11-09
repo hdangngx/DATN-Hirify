@@ -1,5 +1,6 @@
 package com.example.jobportal.controller;
 
+import com.example.jobportal.dto.request.ChangePasswordRequest;
 import com.example.jobportal.dto.request.ForgotPasswordRequest;
 import com.example.jobportal.dto.request.LoginRequest;
 import com.example.jobportal.dto.request.RefreshTokenRequest;
@@ -14,6 +15,7 @@ import com.example.jobportal.entity.Role;
 import com.example.jobportal.entity.RoleName;
 import com.example.jobportal.entity.User;
 import com.example.jobportal.exception.BadRequestException;
+import com.example.jobportal.exception.UnauthorizedException;
 import com.example.jobportal.repository.RoleRepository;
 import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.security.JwtTokenProvider;
@@ -184,6 +186,17 @@ public class AuthController {
     public ResponseEntity<ApiResponse<Void>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         authService.forgotPassword(request);
         return ResponseEntity.ok(ApiResponse.success("Mã OTP xác thực đã được gửi về email của bạn.", null));
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<ApiResponse<Void>> changePassword(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @Valid @RequestBody ChangePasswordRequest request) {
+        if (userPrincipal == null) {
+            throw new UnauthorizedException("Chưa đăng nhập hoặc phiên làm việc không hợp lệ.");
+        }
+        authService.changePassword(userPrincipal.getUsername(), request);
+        return ResponseEntity.ok(ApiResponse.success("Đổi mật khẩu thành công!", null));
     }
 
     @PostMapping("/verify-otp")

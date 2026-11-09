@@ -24,7 +24,6 @@ export const authService = {
     const resData = response.data;
     const token = resData?.accessToken || resData?.data?.accessToken;
     const refreshToken = resData?.refreshToken || resData?.data?.refreshToken;
-
     if (token) {
       localStorage.setItem('hirify_access_token', token);
       localStorage.setItem('hirify_token', token);
@@ -70,25 +69,33 @@ export const authService = {
   // ==========================================
   // LUỒNG QUÊN & ĐẶT LẠI MẬT KHẨU
   // ==========================================
-  // 6. Gửi yêu cầu OTP về Email
   forgotPassword: async (email) => {
     const response = await api.post('/auth/forgot-password', { email: email.trim() });
     return unwrap(response);
   },
 
-  // 7. Xác thực mã OTP 6 chữ số
   verifyOtp: async (email, otp) => {
     const response = await api.post('/auth/verify-otp', {
       email: email.trim(),
       otp: otp.trim(),
     });
-    return unwrap(response); // Trả về { resetSessionToken: "..." }
+    return unwrap(response);
   },
 
-  // 8. Đặt lại mật khẩu mới
   resetPassword: async (resetSessionToken, newPassword) => {
     const response = await api.post('/auth/reset-password', {
       resetSessionToken,
+      newPassword,
+    });
+    return unwrap(response);
+  },
+
+  // ==========================================
+  // 9. ĐỔI MẬT KHẨU CHO TÀI KHOẢN ĐANG ĐĂNG NHẬP (MỚI)
+  // ==========================================
+  changePassword: async ({ currentPassword, newPassword }) => {
+    const response = await api.post('/auth/change-password', {
+      currentPassword,
       newPassword,
     });
     return unwrap(response);
