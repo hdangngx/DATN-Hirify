@@ -1,5 +1,6 @@
 package com.example.jobportal.service;
 
+import com.example.jobportal.dto.request.ChangePasswordRequest;
 import com.example.jobportal.dto.request.ForgotPasswordRequest;
 import com.example.jobportal.dto.request.LoginRequest;
 import com.example.jobportal.dto.request.RegisterRequest;
@@ -23,4 +24,6 @@ public interface AuthService {
     VerifyOtpResponse verifyOtp(VerifyOtpRequest request);
 
     void resetPassword(ResetPasswordRequest request);
+
+    void changePassword(String email, ChangePasswordRequest request);
 }

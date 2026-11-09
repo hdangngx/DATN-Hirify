@@ -1,5 +1,6 @@
 package com.example.jobportal.service.impl;
 
+import com.example.jobportal.dto.request.ChangePasswordRequest;
 import com.example.jobportal.dto.request.ForgotPasswordRequest;
 import com.example.jobportal.dto.request.LoginRequest;
 import com.example.jobportal.dto.request.RegisterRequest;
@@ -183,6 +184,24 @@ public class AuthServiceImpl implements AuthService {
 
         // Xóa resetSessionToken sau khi hoàn tất
         otpStorageService.clearResetToken(request.getResetSessionToken());
+    }
+
+    @Override
+    @Transactional
+    public void changePassword(String email, ChangePasswordRequest request) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "email", email));
+
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            throw new BadRequestException("Mật khẩu hiện tại không chính xác!");
+        }
+
+        if (passwordEncoder.matches(request.getNewPassword(), user.getPassword())) {
+            throw new BadRequestException("Mật khẩu mới không được trùng với mật khẩu hiện tại!");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
     }
 
     private UserResponse mapToUserResponse(User user) {
