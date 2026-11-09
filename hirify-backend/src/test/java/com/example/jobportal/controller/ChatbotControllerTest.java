@@ -73,8 +73,8 @@ class ChatbotControllerTest {
     void sendMessage_Success() throws Exception {
         ChatbotController.ChatRequest request = new ChatbotController.ChatRequest("Tư vấn lộ trình Java");
 
-        when(geminiChatService.chat(eq("Tư vấn lộ trình Java"), eq(false), eq("candidate@hirify.vn")))
-                .thenReturn("Dưới đây là lộ trình học Java Backend...");
+        when(geminiChatService.chatWithSession(eq("Tư vấn lộ trình Java"), eq(false), eq("candidate@hirify.vn"), isNull()))
+                .thenReturn(new GeminiChatService.ChatResult("Dưới đây là lộ trình học Java Backend...", 0L));
 
         mockMvc.perform(post("/api/v1/chat/message")
                 .contentType(MediaType.APPLICATION_JSON)
