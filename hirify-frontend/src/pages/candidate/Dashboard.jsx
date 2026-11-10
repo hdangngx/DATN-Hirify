@@ -36,42 +36,51 @@ export default function CandidateDashboard() {
       setLoading(true)
       setError('')
 
-      // Tải song song: Hồ sơ ứng viên, Đơn ứng tuyển, Tin tuyển dụng và Gợi ý AI từ Backend
-      const [profileData, appPage, jobPage, aiRecData] = await Promise.all([
+      // 1. Tải trước thông tin cốt lõi (Hồ sơ, Đơn ứng tuyển, Tin tuyển dụng) để giao diện hiển thị ngay lập tức
+      const [profileData, appPage, jobPage] = await Promise.all([
         candidateApi.getProfile().catch(() => null),
         applicationApi.getMyApplications(0, 20).catch(() => null),
         publicJobService.getJobs({ page: 0, size: 100 }).catch(() => null),
-        candidateService.getRecommendedJobs(0, 5).catch(() => null),
       ])
 
       setProfile(profileData)
       setApplications(appPage?.content || (Array.isArray(appPage) ? appPage : []))
+      
+      // Đồng bộ số lượng việc đã lưu
+      savedJobsApi.getIds().then(ids => setSavedCount(ids.length)).catch(() => setSavedCount(0))
 
-      // Ưu tiên danh sách việc làm gợi ý từ AI Backend
-      const rawAiContent = aiRecData?.content || aiRecData?.data?.content || (Array.isArray(aiRecData) ? aiRecData : null)
-      if (Array.isArray(rawAiContent) && rawAiContent.length > 0) {
-        const mappedAiJobs = rawAiContent.map((item) => {
-          const job = item.job || {}
-          return {
-            ...job,
-            matchScore: item.matchScore ?? 0,
-            matchReasons: item.reasons || item.matchReasons || [],
-            skillMatchScore: item.skillMatchScore,
-            locationMatchScore: item.locationMatchScore,
-            experienceMatchScore: item.experienceMatchScore,
-            titleCategoryMatchScore: item.titleCategoryMatchScore,
-          }
-        })
-        setRecommendations(mappedAiJobs.slice(0, 5))
-      } else {
-        // Fallback thuật toán tính điểm nếu Backend AI chưa trả dữ liệu
+      // Mở khóa giao diện ngay lập tức cho người dùng
+      setLoading(false)
+
+      // 2. Tải danh sách gợi ý AI song song (không chặn luồng hiển thị của Dashboard)
+      try {
+        const aiRecData = await candidateService.getRecommendedJobs(0, 5)
+        const rawAiContent = aiRecData?.content || aiRecData?.data?.content || (Array.isArray(aiRecData) ? aiRecData : null)
+
+        if (Array.isArray(rawAiContent) && rawAiContent.length > 0) {
+          const mappedAiJobs = rawAiContent.map((item) => {
+            const job = item.job || {}
+            return {
+              ...job,
+              matchScore: item.matchScore ?? 0,
+              matchReasons: item.reasons || item.matchReasons || [],
+              skillMatchScore: item.skillMatchScore,
+              locationMatchScore: item.locationMatchScore,
+              experienceMatchScore: item.experienceMatchScore,
+              titleCategoryMatchScore: item.titleCategoryMatchScore,
+            }
+          })
+          setRecommendations(mappedAiJobs.slice(0, 5))
+        } else {
+          setRecommendations(buildRecommendations(profileData, jobPage?.content || []).slice(0, 5))
+        }
+      } catch {
+        // Fallback thuật toán heuristic nhanh nếu kết nối AI bận
         setRecommendations(buildRecommendations(profileData, jobPage?.content || []).slice(0, 5))
       }
 
-      setSavedCount((await savedJobsApi.getIds().catch(() => [])).length)
     } catch (err) {
       setError(err?.response?.data?.message || 'Không thể tải dữ liệu tổng quan.')
-    } finally {
       setLoading(false)
     }
   }

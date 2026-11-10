@@ -64,6 +64,8 @@ export default function AIChat() {
 
   const scrollRef = useRef(null)
   const abortControllerRef = useRef(null)
+  // Khóa đồng bộ tức thì ngăn spam click liên tiếp (Mục 5.2)
+  const isSendingRef = useRef(false)
 
   useEffect(() => {
     const element = scrollRef.current
@@ -114,7 +116,8 @@ export default function AIChat() {
   }, [loadSessions])
 
   const handleSelectSession = async (sessionId) => {
-    if (currentSessionId === sessionId) return
+    // Chặn chuyển phiên khi AI đang sinh phản hồi (Mục 5.2)
+    if (isSendingRef.current || sending || currentSessionId === sessionId) return
     try {
       setCurrentSessionId(sessionId)
       const detail = await chatApi.getSessionDetail(sessionId)
@@ -131,6 +134,7 @@ export default function AIChat() {
 
   // Bắt đầu một cuộc trò chuyện mới
   const handleNewChat = () => {
+    if (isSendingRef.current || sending) return
     setCurrentSessionId(null)
     setMessages([{ role: 'assistant', text: config.welcome(user?.name) }])
     setInput('')
@@ -139,12 +143,11 @@ export default function AIChat() {
   // Xóa một phiên trò chuyện
   const handleDeleteSession = async (e, sessionId) => {
     e.stopPropagation()
+    if (isSendingRef.current || sending) return
     if (!window.confirm('Bạn có chắc chắn muốn xóa phiên trò chuyện này không?')) return
-
     try {
       await chatApi.deleteSession(sessionId)
       setSessions((prev) => prev.filter((s) => s.id !== sessionId))
-
       if (currentSessionId === sessionId) {
         handleNewChat()
       }
@@ -158,26 +161,28 @@ export default function AIChat() {
       abortControllerRef.current.abort()
       abortControllerRef.current = null
     }
+    isSendingRef.current = false
     setSending(false)
   }
 
   async function send(text = input) {
     const question = text.trim()
-    if (!question || sending) return
+    // Khóa đồng bộ chặn hoàn toàn các request trùng lặp (Mục 5.2)
+    if (!question || isSendingRef.current || sending) return
 
+    isSendingRef.current = true
     const controller = new AbortController()
     abortControllerRef.current = controller
     setSending(true)
     setInput('')
-
     setMessages((prev) => [...prev, { role: 'user', text: question }])
 
     try {
       const data = await chatApi.sendMessage(question, currentSessionId, controller.signal)
       const aiReply = data?.reply || data?.message || (typeof data === 'string' ? data : null)
-      if (!aiReply?.trim()) throw new Error('Gemini không trả về nội dung.')
 
-      // Nếu đây là câu hỏi đầu tiên của phiên mới, lưu lại sessionId Backend vừa tạo
+      if (!aiReply?.trim()) throw new Error('Dịch vụ AI không trả về nội dung.')
+
       if (data?.sessionId) {
         setCurrentSessionId(data.sessionId)
       }
@@ -187,24 +192,33 @@ export default function AIChat() {
         { role: 'assistant', text: aiReply },
       ])
 
-      // Cập nhật lại danh sách lịch sử để xuất hiện phiên mới vừa tạo
       loadSessions(false)
     } catch (error) {
       if (error?.name === 'CanceledError' || error?.code === 'ERR_CANCELED' || controller.signal.aborted) {
         return
       }
+
+      const msg = error.response?.data?.message || error.message || ''
+      let userFriendlyMsg = 'Không thể nhận phản hồi từ AI. Vui lòng thử lại sau.'
+
+      if (error.response?.status === 429 || msg.includes('429') || msg.includes('Quota') || msg.includes('RESOURCE_EXHAUSTED')) {
+        userFriendlyMsg = 'Hệ thống AI đang tạm thời đạt giới hạn lượt gọi miễn phí (Quota 429). Vui lòng đợi 1 phút hoặc thử lại sau.'
+      } else if (error.response?.status === 503 || msg.includes('503')) {
+        userFriendlyMsg = 'Dịch vụ AI của nhà cung cấp đang tạm thời gián đoạn (HTTP 503). Vui lòng thử lại sau ít phút.'
+      } else if (msg) {
+        userFriendlyMsg = msg
+      }
+
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          text:
-            error.response?.data?.message ||
-            error.message ||
-            'Không thể nhận phản hồi từ AI. Vui lòng thử lại sau.',
+          text: userFriendlyMsg,
           error: true,
         },
       ])
     } finally {
+      isSendingRef.current = false
       setSending(false)
       abortControllerRef.current = null
     }
@@ -294,7 +308,7 @@ export default function AIChat() {
                   type="button"
                   disabled={sending}
                   onClick={() => send(question)}
-                  className="rounded-full bg-slate-100 px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-jade-100 hover:text-jade-900 disabled:opacity-50"
+                  className="rounded-full bg-slate-100 px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-jade-100 hover:text-jade-900 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {question}
                 </button>
@@ -302,22 +316,32 @@ export default function AIChat() {
             </div>
 
             <div className="flex items-end gap-3">
-              <textarea
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && !event.shiftKey) {
-                    event.preventDefault()
-                    send()
-                  }
-                }}
-                placeholder="Nhập câu hỏi của bạn..."
-                aria-label="Nội dung tin nhắn"
-                maxLength={2000}
-                rows={2}
-                disabled={sending}
-                className="input min-h-14 flex-1 resize-none"
-              />
+              <div className="relative flex-1">
+                <textarea
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !event.shiftKey) {
+                      event.preventDefault()
+                      if (!sending && input.trim()) send()
+                    }
+                  }}
+                  placeholder={sending ? 'AI đang xử lý phản hồi...' : 'Nhập câu hỏi của bạn...'}
+                  aria-label="Nội dung tin nhắn"
+                  maxLength={2000}
+                  rows={2}
+                  disabled={sending}
+                  className="input min-h-14 w-full resize-none pb-6 disabled:bg-slate-50 disabled:cursor-not-allowed"
+                />
+                {/* Bộ đếm ký tự thời gian thực theo Mục 1.2 */}
+                <span
+                  className={`absolute bottom-2 right-3 text-[11px] font-mono select-none ${
+                    input.length >= 1900 ? 'text-rose-600 font-bold' : 'text-slate-400'
+                  }`}
+                >
+                  {input.length}/2000
+                </span>
+              </div>
 
               {sending ? (
                 <button
@@ -333,7 +357,7 @@ export default function AIChat() {
                 <button
                   type="button"
                   onClick={() => send()}
-                  disabled={!input.trim()}
+                  disabled={!input.trim() || input.length > 2000 || sending}
                   className="btn-primary flex h-14 shrink-0 items-center justify-center gap-2 px-5 disabled:cursor-not-allowed disabled:opacity-50"
                   aria-label="Gửi tin nhắn"
                 >
@@ -342,15 +366,18 @@ export default function AIChat() {
               )}
             </div>
 
-            <p className="mt-3 text-xs text-slate-400">
-              Enter để gửi · Shift + Enter để xuống dòng · AI có thể mắc sai sót.
-            </p>
+            <div className="mt-3 flex items-center justify-between text-xs text-slate-400">
+              <p>Enter để gửi · Shift + Enter để xuống dòng · AI có thể mắc sai sót.</p>
+              {input.length > 1800 && (
+                <p className="text-amber-700 font-medium">Sắp đạt giới hạn 2000 ký tự</p>
+              )}
+            </div>
           </div>
         </section>
 
-        {/* Sidebar Bên phải: 1. Lịch sử trò chuyện -> 2. Gợi ý câu hỏi -> 3. AI có thể hỗ trợ */}
+        {/* Sidebar Bên phải */}
         <aside className="space-y-5">
-          {/* 1. MỤC LỊCH SỬ TRÒ CHUYỆN (Hiển thị đầy đủ danh sách + Nút xóa rõ ràng) */}
+          {/* 1. MỤC LỊCH SỬ TRÒ CHUYỆN */}
           <div className="card p-5">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
@@ -360,7 +387,8 @@ export default function AIChat() {
               <button
                 type="button"
                 onClick={handleNewChat}
-                className="inline-flex items-center gap-1 rounded-lg bg-jade-50 hover:bg-jade-100 px-2.5 py-1 text-xs font-semibold text-jade-800 border border-jade-200 transition shadow-xs"
+                disabled={sending}
+                className="inline-flex items-center gap-1 rounded-lg bg-jade-50 hover:bg-jade-100 px-2.5 py-1 text-xs font-semibold text-jade-800 border border-jade-200 transition shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
                 title="Tạo đoạn chat mới"
               >
                 <Plus size={14} /> Mới
@@ -379,7 +407,9 @@ export default function AIChat() {
                     <div
                       key={sess.id}
                       onClick={() => handleSelectSession(sess.id)}
-                      className={`group flex items-center justify-between gap-2 p-2.5 rounded-xl text-xs cursor-pointer transition border ${
+                      className={`group flex items-center justify-between gap-2 p-2.5 rounded-xl text-xs transition border ${
+                        sending ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                      } ${
                         isActive
                           ? 'bg-jade-50 border-jade-300 text-jade-900 font-semibold shadow-xs'
                           : 'border-transparent hover:bg-slate-100 text-slate-700'
@@ -391,8 +421,9 @@ export default function AIChat() {
                       </div>
                       <button
                         type="button"
+                        disabled={sending}
                         onClick={(e) => handleDeleteSession(e, sess.id)}
-                        className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition shrink-0"
+                        className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition shrink-0 disabled:opacity-40"
                         title="Xóa phiên trò chuyện"
                       >
                         <Trash2 size={14} />
@@ -404,7 +435,7 @@ export default function AIChat() {
             </div>
           </div>
 
-          {/* 2. GỢI Ý CÂU HỎI (Nguyên gốc) */}
+          {/* 2. GỢI Ý CÂU HỎI */}
           <div className="rounded-xl bg-slate-950 p-5 text-white">
             <Sparkles size={23} className="text-jade-400" />
             <h3 className="mt-4 text-lg font-semibold">Gợi ý câu hỏi</h3>
@@ -418,7 +449,7 @@ export default function AIChat() {
                   type="button"
                   onClick={() => send(question)}
                   disabled={sending}
-                  className="rounded-xl bg-slate-900 px-4 py-3 text-left text-sm leading-6 text-slate-200 transition-colors hover:bg-slate-800 disabled:opacity-50"
+                  className="rounded-xl bg-slate-900 px-4 py-3 text-left text-sm leading-6 text-slate-200 transition-colors hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {question}
                 </button>
@@ -426,7 +457,7 @@ export default function AIChat() {
             </div>
           </div>
 
-          {/* 3. AI CÓ THỂ HỖ TRỢ (Nguyên gốc) */}
+          {/* 3. AI CÓ THỂ HỖ TRỢ */}
           <div className="card p-5">
             <h3 className="text-lg font-semibold text-ink">AI có thể hỗ trợ</h3>
             <div className="mt-4 space-y-3">

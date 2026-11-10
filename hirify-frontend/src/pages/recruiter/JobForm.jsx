@@ -1,5 +1,5 @@
-import { ArrowLeft, Building2, Send } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ArrowLeft, Building2, Send, Loader2 } from 'lucide-react'
+import { useEffect, useState, useRef } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import PageHeader from '../../components/PageHeader'
 import { useCompany } from '../../context/CompanyContext'
@@ -40,7 +40,6 @@ function getErrorMessage(error) {
   return error?.response?.data?.message || error?.message || 'Đã xảy ra lỗi. Vui lòng thử lại.'
 }
 
-// Hàm lấy ngày mai theo định dạng YYYY-MM-DD để làm mốc tối thiểu cho hạn nộp
 function getMinDeadlineDate() {
   const tomorrow = new Date()
   tomorrow.setDate(tomorrow.getDate() + 1)
@@ -55,12 +54,15 @@ export default function RecruiterJobForm() {
   const { id } = useParams()
   const navigate = useNavigate()
   const editing = Boolean(id)
-
   const [company, setCompany] = useState(null)
+
   const [form, setForm] = useState(emptyForm)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+
+  // Khóa đồng bộ chống double-submit và spam request (Mục 5.2)
+  const isSubmittingRef = useRef(false)
 
   useEffect(() => {
     loadData()
@@ -80,7 +82,6 @@ export default function RecruiterJobForm() {
           setError('Tin tuyển dụng này không thuộc công ty đang được chọn.')
           return
         }
-
         setForm({
           title: job.title || '',
           location: job.location || '',
@@ -114,13 +115,17 @@ export default function RecruiterJobForm() {
     event.preventDefault()
     if (!company) return
 
-    // KIỂM TRA HẠN NỘP: Không được trước ngày hôm nay (phải sau ngày hôm nay)
+    // Chặn tức thì mọi cú nhấp đúp submit liên tiếp (Mục 5.2)
+    if (isSubmittingRef.current || saving) return
+    isSubmittingRef.current = true
+
     if (form.deadline) {
       const selectedDeadline = new Date(`${form.deadline}T00:00:00`)
       const today = new Date()
       today.setHours(0, 0, 0, 0)
       if (selectedDeadline <= today) {
         setError('Hạn nộp hồ sơ không được trước ngày hôm nay (phải sau ngày hôm nay).')
+        isSubmittingRef.current = false
         return
       }
     }
@@ -128,7 +133,6 @@ export default function RecruiterJobForm() {
     try {
       setSaving(true)
       setError('')
-
       const payload = {
         title: form.title.trim(),
         description: form.description.trim(),
@@ -154,6 +158,7 @@ export default function RecruiterJobForm() {
     } catch (err) {
       setError(getErrorMessage(err))
     } finally {
+      isSubmittingRef.current = false
       setSaving(false)
     }
   }
@@ -228,6 +233,7 @@ export default function RecruiterJobForm() {
                 value={form.title}
                 onChange={handleChange}
                 placeholder="Ví dụ: Java Backend Developer"
+                disabled={saving}
                 required
               />
             </div>
@@ -238,6 +244,7 @@ export default function RecruiterJobForm() {
               value={form.location}
               onChange={handleChange}
               placeholder="Ví dụ: Hà Nội"
+              disabled={saving}
               required
             />
 
@@ -247,6 +254,7 @@ export default function RecruiterJobForm() {
               name="deadline"
               value={form.deadline}
               onChange={handleChange}
+              disabled={saving}
               min={getMinDeadlineDate()}
             />
 
@@ -257,6 +265,7 @@ export default function RecruiterJobForm() {
               onChange={handleChange}
               options={categoryOptions}
               placeholder="Chọn ngành nghề"
+              disabled={saving}
               required
             />
 
@@ -267,6 +276,7 @@ export default function RecruiterJobForm() {
               onChange={handleChange}
               options={jobTypeOptions}
               placeholder="Chọn hình thức"
+              disabled={saving}
               required
             />
 
@@ -277,6 +287,7 @@ export default function RecruiterJobForm() {
               value={form.minSalary}
               onChange={handleChange}
               placeholder="15000000"
+              disabled={saving}
               min="0"
             />
 
@@ -287,6 +298,7 @@ export default function RecruiterJobForm() {
               value={form.maxSalary}
               onChange={handleChange}
               placeholder="30000000"
+              disabled={saving}
               min="0"
             />
           </div>
@@ -301,6 +313,7 @@ export default function RecruiterJobForm() {
               value={form.description}
               onChange={handleChange}
               placeholder="Mô tả nhiệm vụ và công việc chính..."
+              disabled={saving}
               required
             />
 
@@ -309,6 +322,7 @@ export default function RecruiterJobForm() {
               name="requirements"
               value={form.requirements}
               onChange={handleChange}
+              disabled={saving}
               placeholder="Kinh nghiệm, kiến thức và yêu cầu đối với ứng viên..."
             />
 
@@ -317,18 +331,36 @@ export default function RecruiterJobForm() {
               name="benefits"
               value={form.benefits}
               onChange={handleChange}
+              disabled={saving}
               placeholder="Bảo hiểm, thưởng, phúc lợi hấp dẫn..."
             />
           </div>
         </section>
 
         <div className="flex justify-end gap-3">
-          <Link viewTransition to="/recruiter/jobs" className="btn-secondary">
+          <Link
+            viewTransition
+            to="/recruiter/jobs"
+            className={`btn-secondary ${saving ? 'pointer-events-none opacity-50' : ''}`}
+          >
             Hủy
           </Link>
-          <button type="submit" className="btn-primary" disabled={saving}>
-            <Send size={17} />
-            {saving ? 'Đang lưu...' : editing ? 'Lưu thay đổi' : 'Đăng tin'}
+          <button
+            type="submit"
+            className="btn-primary flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={saving}
+          >
+            {saving ? (
+              <>
+                <Loader2 size={17} className="animate-spin" />
+                <span>Đang kiểm duyệt & lưu...</span>
+              </>
+            ) : (
+              <>
+                <Send size={17} />
+                <span>{editing ? 'Lưu thay đổi' : 'Đăng tin'}</span>
+              </>
+            )}
           </button>
         </div>
       </form>
@@ -336,12 +368,12 @@ export default function RecruiterJobForm() {
   )
 }
 
-function Field({ label, name, value, onChange, placeholder, type = 'text', required = false, min }) {
+function Field({ label, name, value, onChange, placeholder, type = 'text', required = false, min, disabled = false }) {
   return (
     <div>
       <label className="label">{label}</label>
       <input
-        className="input"
+        className="input disabled:bg-slate-50"
         type={type}
         name={name}
         value={value}
@@ -349,16 +381,17 @@ function Field({ label, name, value, onChange, placeholder, type = 'text', requi
         placeholder={placeholder}
         required={required}
         min={min}
+        disabled={disabled}
       />
     </div>
   )
 }
 
-function SelectField({ label, name, value, onChange, options, placeholder, required = false }) {
+function SelectField({ label, name, value, onChange, options, placeholder, required = false, disabled = false }) {
   return (
     <div>
       <label className="label">{label}</label>
-      <select className="input" name={name} value={value} onChange={onChange} required={required}>
+      <select className="input disabled:bg-slate-50" name={name} value={value} onChange={onChange} required={required} disabled={disabled}>
         <option value="">{placeholder}</option>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -370,17 +403,18 @@ function SelectField({ label, name, value, onChange, options, placeholder, requi
   )
 }
 
-function Area({ label, name, value, onChange, placeholder, required = false }) {
+function Area({ label, name, value, onChange, placeholder, required = false, disabled = false }) {
   return (
     <div>
       <label className="label">{label}</label>
       <textarea
-        className="input min-h-36 resize-y"
+        className="input min-h-36 resize-y disabled:bg-slate-50"
         name={name}
         value={value}
         onChange={onChange}
         placeholder={placeholder}
         required={required}
+        disabled={disabled}
       />
     </div>
   )

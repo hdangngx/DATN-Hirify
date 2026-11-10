@@ -27,11 +27,11 @@ import api from '../../services/api';
 /**
  * CandidateRecommendations Component
  * Màn hình Gợi ý Ứng viên AI dành cho Nhà tuyển dụng (Recruiter)
- * 
+ *
  * Tương thích REST API Endpoint Backend:
  * GET /api/v1/recruiter/companies/{companyId}/jobs/{jobId}/recommended-candidates
- * 
- * Đã chuẩn hóa bộ 5 trọng số khớp theo Kế hoạch Mục 4.7:
+ *
+ * Chuẩn hóa bộ 5 trọng số khớp theo Kế hoạch Mục 4.7:
  * - Kỹ năng: 50%
  * - Địa điểm: 20%
  * - Chuyên môn / Vị trí: 15%
@@ -83,6 +83,8 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
       fetchRecommendedCandidates(selectedCompanyId, selectedJobId, page);
     } else {
       setCandidates([]);
+      setTotalPages(1);
+      setTotalElements(0);
     }
   }, [selectedCompanyId, selectedJobId, page]);
 
@@ -97,10 +99,8 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
         setSelectedCompanyId(firstCompanyId);
       }
     } catch (err) {
-      console.warn("Chưa kết nối API danh sách công ty, dùng dữ liệu giả lập:", err);
-      const mockCompany = { companyId: 1, name: 'Công ty Công nghệ Hirify' };
-      setCompanies([mockCompany]);
-      setSelectedCompanyId(1);
+      console.error('Lỗi khi tải danh sách công ty:', err);
+      setError('Không thể tải danh sách công ty bạn đang quản lý.');
     }
   };
 
@@ -114,14 +114,12 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
         setSelectedJobId(jobData[0].id);
       }
     } catch (err) {
-      console.warn("Chưa kết nối API bài đăng công ty, dùng dữ liệu mẫu:", err);
-      const mockJob = { id: 101, title: 'Java Backend Developer (Spring Boot)' };
-      setJobs([mockJob]);
-      setSelectedJobId(101);
+      console.error('Lỗi khi tải danh sách tin tuyển dụng:', err);
+      setError('Không thể tải danh sách bài đăng của công ty.');
     }
   };
 
-  // Lấy danh sách ứng viên gợi ý từ API AI Matching Backend
+  // Lấy danh sách ứng viên gợi ý từ API AI Matching Backend (Chuẩn hóa minh bạch lỗi - Mục 5.1)
   const fetchRecommendedCandidates = async (compCompanyId, jId, pageNum = 0) => {
     setLoading(true);
     setError(null);
@@ -141,83 +139,32 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
         setTotalElements(responseData.length);
       } else {
         setCandidates([]);
+        setTotalPages(1);
+        setTotalElements(0);
       }
     } catch (err) {
-      console.error("Lỗi khi tải danh sách gợi ý ứng viên AI:", err);
-      setError("Không thể lấy dữ liệu gợi ý từ AI. Đang hiển thị dữ liệu minh họa.");
-      setCandidates(getMockRecommendedCandidates());
+      console.error('Lỗi khi tải danh sách gợi ý ứng viên AI:', err);
+      const msg = err.response?.data?.message || err.message || '';
+      let friendlyError = 'Không thể lấy dữ liệu gợi ý từ AI. Vui lòng kiểm tra lại sau.';
+
+      // Bắt và chuẩn hóa thông điệp lỗi Quota 429 và Service gián đoạn 503
+      if (err.response?.status === 429 || msg.includes('429') || msg.includes('Quota') || msg.includes('RESOURCE_EXHAUSTED')) {
+        friendlyError = 'Hệ thống AI đang tạm thời đạt giới hạn lượt gọi miễn phí (Quota 429). Vui lòng đợi 1 phút hoặc thử lại sau.';
+      } else if (err.response?.status === 503 || msg.includes('503') || msg.includes('UNAVAILABLE')) {
+        friendlyError = 'Dịch vụ AI của nhà cung cấp đang tạm thời gián đoạn (HTTP 503). Vui lòng thử lại sau ít phút.';
+      } else if (msg) {
+        friendlyError = msg;
+      }
+      setError(friendlyError);
+
+      // Tuân thủ cam kết 5.1: Minh bạch dữ liệu, không chèn ứng viên giả định (mock data)
+      setCandidates([]);
       setTotalPages(1);
-      setTotalElements(2);
+      setTotalElements(0);
     } finally {
       setLoading(false);
     }
   };
-
-  // Mock data dự phòng (cập nhật đầy đủ salaryMatchScore)
-  const getMockRecommendedCandidates = () => [
-    {
-      candidate: {
-        id: 1,
-        fullName: 'Trần Văn Ứng',
-        email: 'candidate@gmail.com',
-        phoneNumber: '0903333333',
-        location: 'Hà Nội',
-        headline: 'Java Backend Developer (Spring Boot & PostgreSQL)',
-        desiredPosition: 'Software Engineer / Java Developer',
-        summary: 'Lập trình viên Java Backend 2 năm kinh nghiệm, thành thạo Spring Boot, RESTful API và PostgreSQL.',
-        experienceYears: 2,
-        resumeUrl: '/api/v1/resumes/files/demo-cv.pdf',
-        skills: [
-          { id: 1, name: 'Java' },
-          { id: 2, name: 'Spring Boot' },
-          { id: 3, name: 'PostgreSQL' },
-          { id: 6, name: 'Docker' }
-        ]
-      },
-      matchScore: 92,
-      matchReasons: [
-        'Trùng khớp 4/4 kỹ năng bắt buộc (Java, Spring Boot, PostgreSQL, Docker)',
-        'Mức lương đáp ứng kỳ vọng và chính sách đãi ngộ của công ty',
-        'Địa điểm cư trú phù hợp tại Hà Nội',
-        'Vị trí mong muốn khớp hoàn toàn với tiêu đề công việc'
-      ],
-      skillMatchScore: 95.0,
-      locationMatchScore: 100.0,
-      titleCategoryMatchScore: 85.0,
-      salaryMatchScore: 100.0,
-      experienceMatchScore: 90.0
-    },
-    {
-      candidate: {
-        id: 2,
-        fullName: 'Nguyễn Thị Minh',
-        email: 'minh.nguyen@example.com',
-        phoneNumber: '0912345678',
-        location: 'Hà Nội',
-        headline: 'Fullstack Developer (ReactJS & Java)',
-        desiredPosition: 'Backend Developer',
-        summary: '3 năm kinh nghiệm phát triển hệ thống web, chuyên sâu Java Spring và ReactJS.',
-        experienceYears: 3,
-        resumeUrl: null,
-        skills: [
-          { id: 1, name: 'Java' },
-          { id: 2, name: 'Spring Boot' },
-          { id: 4, name: 'ReactJS' }
-        ]
-      },
-      matchScore: 78,
-      matchReasons: [
-        'Trùng khớp 2/4 kỹ năng chính (Java, Spring Boot)',
-        'Mức lương và chế độ đãi ngộ phù hợp',
-        'Địa điểm cư trú phù hợp tại Hà Nội'
-      ],
-      skillMatchScore: 70.0,
-      locationMatchScore: 100.0,
-      titleCategoryMatchScore: 75.0,
-      salaryMatchScore: 90.0,
-      experienceMatchScore: 85.0
-    }
-  ];
 
   // Lọc dữ liệu local theo từ khóa và điểm phù hợp tối thiểu
   const filteredCandidates = candidates.filter((item) => {
@@ -236,7 +183,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
   // Xem CV trực tiếp
   const handleViewCv = (resumeUrl) => {
     if (!resumeUrl) {
-      alert("Ứng viên này chưa tải lên CV dạng tệp PDF.");
+      alert('Ứng viên này chưa tải lên CV dạng tệp PDF.');
       return;
     }
     setSelectedCvUrl(resumeUrl);
@@ -482,6 +429,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
                       <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
                       Phân rã điểm khớp AI (Mục 4.7):
                     </h4>
+
                     <div className="space-y-2 text-xs">
                       {/* 1. Kỹ năng (50%) */}
                       <div>
@@ -516,7 +464,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
                         </div>
                       </div>
 
-                      {/* 4. Mức lương (10%) - Bổ sung đồng bộ */}
+                      {/* 4. Mức lương (10%) */}
                       <div>
                         <div className="flex justify-between font-medium mb-1 text-slate-600 dark:text-slate-400">
                           <span>Mức lương (10%)</span>

@@ -317,7 +317,7 @@ export default function CandidateRecommendations() {
             </button>
 
             <div className="flex items-center gap-2 text-jade-700 text-xs font-bold uppercase tracking-wider mb-2">
-              <Sparkles className="w-4 h-4" /> Báo cáo phân tích AI Matching (Mục 4.7)
+              <Sparkles className="w-4 h-4" /> Báo cáo phân tích AI Matching
             </div>
 
             <h2 className="text-xl font-bold text-ink mb-1">{selectedJob.title}</h2>

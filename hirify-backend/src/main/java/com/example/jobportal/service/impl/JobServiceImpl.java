@@ -13,9 +13,11 @@ import com.example.jobportal.repository.CompanyRecruiterRepository;
 import com.example.jobportal.repository.JobRepository;
 import com.example.jobportal.repository.SkillRepository;
 import com.example.jobportal.repository.UserRepository;
+import com.example.jobportal.service.JobModerationGateway;
 import com.example.jobportal.service.JobService;
 import com.example.jobportal.service.SecurityTransformerScannerService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -43,6 +45,10 @@ public class JobServiceImpl implements JobService {
     private final SkillRepository skillRepository;
     private final SecurityTransformerScannerService securityScannerService;
 
+    // Cổng kết nối mở rộng tới Service ML nội bộ (hirify-ml) - Tự động autowire nếu có
+    @Autowired(required = false)
+    private JobModerationGateway jobModerationGateway;
+
     private User getUserByEmail(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "email", email));
@@ -57,6 +63,7 @@ public class JobServiceImpl implements JobService {
         if (membership.getStatus() != CompanyRecruiterStatus.APPROVED) {
             throw new UnauthorizedException("Bạn chưa được cấp quyền quản lý công ty này!");
         }
+
         return membership;
     }
 
@@ -67,6 +74,7 @@ public class JobServiceImpl implements JobService {
         if (job.getCompany() == null || !job.getCompany().getId().equals(companyId)) {
             throw new UnauthorizedException("Tin tuyển dụng không thuộc công ty này!");
         }
+
         return job;
     }
 
@@ -75,9 +83,10 @@ public class JobServiceImpl implements JobService {
     public JobResponse createJob(String recruiterEmail, Long companyId, JobCreateRequest request) {
         CompanyRecruiter membership = requireCompanyMembership(recruiterEmail, companyId);
         Company company = membership.getCompany();
+
         Set<Skill> skills = resolveSkills(request.getSkillIds());
 
-        // 1. KIỂM DUYỆT NỘI DUNG TỰ ĐỘNG BẰNG AI / SECURITY SCANNER
+        // 1. KIỂM DUYỆT NỘI DUNG TỰ ĐỘNG BẰNG AI / SECURITY SCANNER (HEURISTICS)
         String fullJobContent = (request.getTitle() != null ? request.getTitle() : "") + "\n"
                 + (request.getDescription() != null ? request.getDescription() : "") + "\n"
                 + (request.getRequirements() != null ? request.getRequirements() : "") + "\n"
@@ -86,7 +95,29 @@ public class JobServiceImpl implements JobService {
         SecurityTransformerScannerService.SecurityResult scanResult =
                 securityScannerService.scanContent(fullJobContent, null);
 
-        // 2. PHÂN CẤP XỬ LÝ VI PHẠM TỰ ĐỘNG
+        // 2. KẾT NỐI MỞ RỘNG VỚI MODULE ML NỘI BỘ (Mục 6.1)
+        if (jobModerationGateway != null) {
+            JobModerationGateway.ModerationDecision mlDecision = jobModerationGateway.checkJob(fullJobContent);
+            if (mlDecision.available() && "SCAM".equalsIgnoreCase(mlDecision.label())
+                    && mlDecision.confidence() != null && mlDecision.confidence() >= 0.80) {
+                scanResult = new SecurityTransformerScannerService.SecurityResult(
+                        SecurityRiskLevel.MALICIOUS,
+                        mlDecision.confidence(),
+                        "Phát hiện tin tuyển dụng lừa đảo từ mô hình ML (" + mlDecision.modelVersion() + ")"
+                );
+            } else if (mlDecision.available() && "SUSPICIOUS".equalsIgnoreCase(mlDecision.label())) {
+                if (scanResult.riskLevel() == SecurityRiskLevel.SAFE) {
+                    scanResult = new SecurityTransformerScannerService.SecurityResult(
+                            SecurityRiskLevel.SUSPICIOUS,
+                            mlDecision.confidence() != null ? mlDecision.confidence() : 0.60,
+                            "Nội dung bị gắn cờ nghi vấn bởi mô hình ML (" + mlDecision.modelVersion() + "). Chờ Admin duyệt."
+                    );
+                }
+            }
+            // Nếu ML báo HTTP 503 hoặc chưa khởi động -> Giữ nguyên scanResult của Heuristics Scanner an toàn
+        }
+
+        // 3. PHÂN CẤP XỬ LÝ VI PHẠM TỰ ĐỘNG
         if (scanResult.riskLevel() == SecurityRiskLevel.MALICIOUS) {
             // Lưu vết tin tuyển dụng với trạng thái REJECTED trước khi báo lỗi về client
             Job rejectedJob = Job.builder()
@@ -105,6 +136,7 @@ public class JobServiceImpl implements JobService {
                     .company(company)
                     .skills(skills)
                     .build();
+
             jobRepository.save(rejectedJob);
 
             throw new BadRequestException("Tạo bài đăng thất bại: Bài đăng bị hệ thống từ chối tự động do vi phạm tiêu chuẩn an toàn ("
@@ -149,6 +181,27 @@ public class JobServiceImpl implements JobService {
 
         SecurityTransformerScannerService.SecurityResult scanResult =
                 securityScannerService.scanContent(fullJobContent, null);
+
+        // 2. KẾT NỐI MỞ RỘNG VỚI MODULE ML NỘI BỘ (Mục 6.1)
+        if (jobModerationGateway != null) {
+            JobModerationGateway.ModerationDecision mlDecision = jobModerationGateway.checkJob(fullJobContent);
+            if (mlDecision.available() && "SCAM".equalsIgnoreCase(mlDecision.label())
+                    && mlDecision.confidence() != null && mlDecision.confidence() >= 0.80) {
+                scanResult = new SecurityTransformerScannerService.SecurityResult(
+                        SecurityRiskLevel.MALICIOUS,
+                        mlDecision.confidence(),
+                        "Phát hiện tin tuyển dụng lừa đảo từ mô hình ML (" + mlDecision.modelVersion() + ")"
+                );
+            } else if (mlDecision.available() && "SUSPICIOUS".equalsIgnoreCase(mlDecision.label())) {
+                if (scanResult.riskLevel() == SecurityRiskLevel.SAFE) {
+                    scanResult = new SecurityTransformerScannerService.SecurityResult(
+                            SecurityRiskLevel.SUSPICIOUS,
+                            mlDecision.confidence() != null ? mlDecision.confidence() : 0.60,
+                            "Nội dung bị gắn cờ nghi vấn bởi mô hình ML (" + mlDecision.modelVersion() + "). Chờ Admin duyệt."
+                    );
+                }
+            }
+        }
 
         if (scanResult.riskLevel() == SecurityRiskLevel.MALICIOUS) {
             // Chuyển bài đăng gốc sang REJECTED và lưu lại
@@ -197,6 +250,7 @@ public class JobServiceImpl implements JobService {
     private JobResponse changeJobStatus(String recruiterEmail, Long companyId, Long jobId, JobStatus status) {
         requireCompanyMembership(recruiterEmail, companyId);
         Job job = requireCompanyJob(companyId, jobId);
+
         job.setStatus(status);
         Job updatedJob = jobRepository.save(job);
         return mapToJobResponse(updatedJob);
@@ -225,6 +279,7 @@ public class JobServiceImpl implements JobService {
     public Page<JobResponse> filterJobs(JobFilterParams params) {
         String keyword = normalizeText(params.getKeyword());
         String location = normalizeText(params.getLocation());
+
         boolean filterMinSalary = params.getMinSalary() != null;
         boolean filterMaxSalary = params.getMaxSalary() != null;
         BigDecimal minSalary = filterMinSalary ? params.getMinSalary() : DEFAULT_MIN_SALARY;
@@ -242,6 +297,7 @@ public class JobServiceImpl implements JobService {
         String sortBy = normalizeSortBy(params.getSortBy());
         Sort.Direction direction = "asc".equalsIgnoreCase(params.getSortDir()) ? Sort.Direction.ASC : Sort.Direction.DESC;
         Sort.Order order = new Sort.Order(direction, sortBy).nullsLast();
+
         Pageable pageable = PageRequest.of(page, size, Sort.by(order));
 
         Page<Job> jobs = jobRepository.filterJobs(
@@ -285,6 +341,7 @@ public class JobServiceImpl implements JobService {
         if (sortBy == null || sortBy.isBlank()) {
             return "createdAt";
         }
+
         return switch (sortBy) {
             case "createdAt", "updatedAt", "title", "minSalary", "maxSalary", "deadline" -> sortBy;
             default -> "createdAt";
@@ -295,6 +352,7 @@ public class JobServiceImpl implements JobService {
         if (company == null) {
             return null;
         }
+
         return CompanyDTO.builder()
                 .id(company.getId())
                 .name(company.getName())

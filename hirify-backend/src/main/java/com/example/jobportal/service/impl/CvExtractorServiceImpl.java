@@ -31,16 +31,15 @@ public class CvExtractorServiceImpl implements CvExtractorService {
         if (isPdf) {
             try (InputStream inputStream = file.getInputStream();
                  PDDocument document = PDDocument.load(inputStream)) {
-
                 PDFTextStripper stripper = new PDFTextStripper();
                 stripper.setSortByPosition(true);
                 String pdfText = stripper.getText(document);
-
                 if (pdfText != null && !pdfText.isBlank()) {
                     return normalizeText(pdfText);
                 }
             } catch (Exception pdfEx) {
-                log.warn("Trích xuất bằng PDFBox chưa thành công, tự động chuyển sang Apache Tika dự phòng: {}", pdfEx.getMessage());
+                log.warn("[CV Extractor] Trích xuất bằng PDFBox chưa thành công, tự động chuyển sang Apache Tika dự phòng: {}",
+                        pdfEx.getMessage());
             }
         }
 
@@ -49,33 +48,42 @@ public class CvExtractorServiceImpl implements CvExtractorService {
             String rawText = tika.parseToString(inputStream);
             return normalizeText(rawText);
         } catch (Exception e) {
-            log.error("Lỗi khi trích xuất văn bản từ tệp CV: {}", e.getMessage());
+            log.error("[CV Extractor] Lỗi khi trích xuất văn bản từ tệp CV: {}", e.getMessage());
             return "";
         }
     }
 
     /**
-     * 1.2. Làm sạch văn bản (Text Normalization):
-     * - Loại bỏ ký tự đặc biệt/ký tự điều khiển không hợp lệ.
-     * - Chuẩn hóa khoảng trắng thừa và dòng trống lặp lại.
-     * - Chuẩn hóa font/mã Unicode tiếng Việt & tiếng Anh về dạng NFC.
+     * TỐI ƯU HÓA TIỀN XỬ LÝ VĂN BẢN CV (MỤC 2.3):
+     * - Chuẩn hóa font/mã Unicode tiếng Việt về chuẩn NFC (khắc phục lỗi NFD).
+     * - Loại bỏ ký tự điều khiển ẩn ASCII rác (ngoại trừ \n, \r, \t).
+     * - Loại bỏ ký tự Zero-width (\u200B, \u200C, \u200D, \uFEFF) và Non-breaking space (\u00A0).
+     * - Gộp khoảng trắng lặp và dòng trống dư thừa giúp tiết kiệm token.
      */
     private String normalizeText(String text) {
         if (text == null || text.isBlank()) {
             return "";
         }
 
-        // 1. Chuẩn hóa Font & Mã Unicode tiếng Việt / tiếng Anh về dạng chuẩn NFC (tránh lỗi tổ hợp NFD/Unicode dựng sẵn)
+        // 1. Chuẩn hóa bảng mã Unicode tiếng Việt về chuẩn dựng sẵn NFC
         String normalized = Normalizer.normalize(text, Normalizer.Form.NFC);
 
-        // 2. Loại bỏ các ký tự điều khiển ẩn (Control characters / non-printable) ngoại trừ xuống dòng (\n, \r) và tab (\t)
-        normalized = normalized.replaceAll("[\\p{Cntrl}&&[^\\r\\n\\t]]", "");
+        // 2. Loại bỏ các ký tự ẩn nguy hiểm: Zero-width space, Zero-width non-joiner, BOM
+        normalized = normalized.replaceAll("[\u200B\u200C\u200D\uFEFF]", "");
 
-        // 3. Thay thế các dạng khoảng trắng lặp lại hoặc khoảng trắng đặc biệt (Non-breaking space \u00A0, Zero-width space \u200B) thành 1 khoảng trắng chuẩn
-        normalized = normalized.replaceAll("[\\s\\u00A0\\u200B]+", " ");
+        // 3. Thay thế khoảng trắng đặc biệt (Non-breaking space \u00A0) thành khoảng trắng thường
+        normalized = normalized.replace('\u00A0', ' ');
 
-        // 4. Loại bỏ khoảng trắng thừa ở đầu/cuối mỗi dòng và gộp dòng trống dư thừa
+        // 4. Loại bỏ các ký tự điều khiển ẩn ASCII (Control characters) ngoại trừ xuống dòng (\r, \n) và tab (\t)
+        normalized = normalized.replaceAll("[\\p{Cntrl}&&[^\r\n\t]]", "");
+
+        // 5. Gộp nhiều khoảng trắng và dấu tab liên tiếp trên cùng 1 dòng thành 1 khoảng trắng duy nhất
+        normalized = normalized.replaceAll("[ \\t]+", " ");
+
+        // 6. Xóa khoảng trắng thừa ở đầu và cuối mỗi dòng
         normalized = normalized.replaceAll("(?m)^[ \\t]+|[ \\t]+$", "");
+
+        // 7. Gộp từ 3 dòng trống liên tiếp trở lên thành 2 dòng trống để giữ phân tách đoạn mà không tốn token
         normalized = normalized.replaceAll("(\\r?\\n){3,}", "\n\n");
 
         return normalized.trim();

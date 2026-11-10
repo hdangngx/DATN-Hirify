@@ -71,6 +71,11 @@ app:
     openai:
       api-key: ${OPENAI_API_KEY:}
       model: ${OPENAI_MODEL:gpt-3.5-turbo}
+    moderation:
+      enabled: ${ML_MODERATION_ENABLED:false}
+      base-url: ${ML_MODERATION_BASE_URL:http://127.0.0.1:8091}
+      api-key: ${ML_MODERATION_API_KEY:}
+      timeout-ms: ${ML_MODERATION_TIMEOUT_MS:2000}
 
 springdoc:
   api-docs:
