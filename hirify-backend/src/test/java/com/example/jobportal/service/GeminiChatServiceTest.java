@@ -72,7 +72,8 @@ class GeminiChatServiceTest {
     @DisplayName("Tự động lưu lịch sử cuộc trò chuyện vào CSDL bảng chat_sessions")
     void saveChatSession_Success() {
         when(userRepository.findByEmail("candidate@hirify.vn")).thenReturn(Optional.of(sampleUser));
-        when(chatSessionRepository.findFirstByUserIdOrderByUpdatedAtDesc(1L)).thenReturn(Optional.empty());
+        when(chatSessionRepository.save(any(ChatSession.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
         geminiChatService.saveChatSession("candidate@hirify.vn", "Xin chào AI", "Chào bạn, tôi là Hirify AI");
 
@@ -118,4 +119,20 @@ class GeminiChatServiceTest {
                 .isInstanceOf(UnauthorizedException.class)
                 .hasMessageContaining("Bạn không có quyền truy cập phiên hội thoại này");
     }
+
+    @Test
+    @DisplayName("Không được phép gửi tin nhắn vào phiên trò chuyện của người dùng khác (IDOR)")
+    void chatWithSession_UnauthorizedSession_ThrowsException() {
+        User otherUser = User.builder().id(99L).email("other@hirify.vn").build();
+        when(userRepository.findByEmail("candidate@hirify.vn")).thenReturn(Optional.of(sampleUser));
+        when(chatSessionRepository.findById(100L)).thenReturn(Optional.of(ChatSession.builder()
+                .id(100L)
+                .user(otherUser)
+                .build()));
+
+        assertThatThrownBy(() -> geminiChatService.chatWithSession("Tiếp tục nói chuyện", false, "candidate@hirify.vn", 100L))
+                .isInstanceOf(UnauthorizedException.class)
+                .hasMessageContaining("Bạn không có quyền truy cập hoặc tiếp tục phiên hội thoại này!");
+    }
+    
 }

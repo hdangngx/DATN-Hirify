@@ -40,10 +40,11 @@ public class ChatbotController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> send(
             @Valid @RequestBody ChatRequest request,
             @AuthenticationPrincipal UserPrincipal user) {
+
         boolean recruiter = user.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_RECRUITER"));
 
-        // Gọi chat kèm sessionId để tự động tạo phiên mới nếu là cuộc trò chuyện mới
+        // Gọi chat kèm sessionId; Backend tự xác thực JWT và bảo vệ quyền sở hữu
         GeminiChatService.ChatResult result = geminiChatService.chatWithSession(
                 request.message().trim(),
                 recruiter,
@@ -100,12 +101,15 @@ public class ChatbotController {
     public org.springframework.web.servlet.mvc.method.annotation.SseEmitter streamMessage(
             @Valid @RequestBody ChatRequest request,
             @AuthenticationPrincipal UserPrincipal user) {
+
         boolean recruiter = user.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_RECRUITER"));
+
         return geminiChatService.streamChat(
                 request.message().trim(),
                 recruiter,
-                user.getUsername()
+                user.getUsername(),
+                request.sessionId()
         );
     }
 }

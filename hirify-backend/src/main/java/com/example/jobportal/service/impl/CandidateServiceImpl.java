@@ -18,6 +18,7 @@ import com.example.jobportal.service.CvExtractorService;
 import com.example.jobportal.service.ResumeStorageService;
 import com.example.jobportal.service.SecurityTransformerScannerService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @SuppressWarnings("null")
@@ -102,6 +104,10 @@ public class CandidateServiceImpl implements CandidateService {
         }
 
         CandidateInfo updatedProfile = candidateProfileRepository.save(profile);
+        
+        // Invalidate Cache Matching khi ứng viên sửa hồ sơ
+        AiJobMatchingServiceImpl.invalidateCandidateCache(profile.getId());
+
         return mapToProfileResponse(updatedProfile, user);
     }
 
@@ -136,12 +142,12 @@ public class CandidateServiceImpl implements CandidateService {
     ) {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
+
         String cleanTitle = title == null ? "" : title.trim();
         if (cleanTitle.isEmpty()) {
             throw new BadRequestException("Tiêu đề CV không được để trống");
         }
 
-        // Lưu tệp vật lý lên đĩa
         String storedFileName = resumeStorageService.store(file);
         boolean defaultResume = Boolean.TRUE.equals(isDefault);
 
@@ -150,7 +156,7 @@ public class CandidateServiceImpl implements CandidateService {
                 clearDefaultResumes(profile.getId());
             }
 
-            // 1. Trích xuất nội dung văn bản thô từ CV (cực nhanh bằng PDFBox, chỉ mất ~0.1s)
+            // 1. Trích xuất text thô
             String extractedText = "";
             String parsingStatus = "PENDING";
             try {
@@ -160,28 +166,32 @@ public class CandidateServiceImpl implements CandidateService {
                 parsingStatus = "FAILED";
             }
 
-            // 2. Kiểm tra an toàn tệp qua SecurityTransformerScannerService (~0.05s)
+            // 2. Kiểm tra bảo mật
             byte[] fileBytes = null;
             try {
                 fileBytes = file.getBytes();
-            } catch (Exception ignored) {
-            }
+            } catch (Exception ignored) {}
 
             String fullTextToScan = cleanTitle + "\n" + (extractedText != null ? extractedText : "");
             SecurityTransformerScannerService.SecurityResult scanResult =
                     securityScannerService.scanContent(fullTextToScan, fileBytes);
 
-            // 3. XỬ LÝ PHÂN CẤP RỦI RO
             if (scanResult.riskLevel() == SecurityRiskLevel.MALICIOUS) {
                 throw new BadRequestException(
                         "Tải CV thất bại: Tệp bị tự động chặn do vi phạm quy định an toàn (" + scanResult.details() + ")"
                 );
             }
+
             if (scanResult.riskLevel() == SecurityRiskLevel.SUSPICIOUS) {
                 parsingStatus = "SUSPICIOUS";
             }
 
-            // 4. LƯU BẢN GHI RESUME NGAY LẬP TỨC VÀO CSDL
+            // 3. Lưu bản ghi Resume với trạng thái PARSING nếu an toàn
+            boolean willParse = scanResult.riskLevel() == SecurityRiskLevel.SAFE && extractedText != null && !extractedText.isBlank();
+            if (willParse) {
+                parsingStatus = "PARSING";
+            }
+
             Resume resume = Resume.builder()
                     .title(cleanTitle)
                     .fileUrl("/api/v1/resumes/files/" + storedFileName)
@@ -197,7 +207,6 @@ public class CandidateServiceImpl implements CandidateService {
 
             Resume savedResume = resumeRepository.save(resume);
 
-            // Lưu bản ghi kiểm tra an toàn vào cv_security_checks
             try {
                 CvSecurityCheck securityCheck = CvSecurityCheck.builder()
                         .resume(savedResume)
@@ -207,12 +216,10 @@ public class CandidateServiceImpl implements CandidateService {
                         .isAutoBlocked(false)
                         .build();
                 cvSecurityCheckRepository.save(securityCheck);
-            } catch (Exception ignored) {
-            }
+            } catch (Exception ignored) {}
 
-            // 5. ĐƯA TÁC VỤ GỌI AI VÀO BACKGROUND (BẤT ĐỒNG BỘ - ASYNC WORKER)
-            // Không bắt người dùng chờ, HTTP request sẽ trả về ngay trong 0.3 giây!
-            if (scanResult.riskLevel() == SecurityRiskLevel.SAFE && extractedText != null && !extractedText.isBlank()) {
+            // 4. LUỒNG BẤT ĐỒNG BỘ: Hoàn thiện trạng thái SUCCESS/FAILED & Rollback an toàn (Mục 2.2)
+            if (willParse) {
                 final String textToParse = extractedText;
                 final Long profileId = profile.getId();
                 final Long resumeId = savedResume.getId();
@@ -220,8 +227,8 @@ public class CandidateServiceImpl implements CandidateService {
                 java.util.concurrent.CompletableFuture.runAsync(() -> {
                     try {
                         CvParsedDataResponse parsedData = cvParsingService.parseCvText(textToParse);
-                        if (parsedData != null) {
-                            // Cập nhật Profile trong database ngầm
+                        if (parsedData != null && parsedData.getFullName() != null) {
+                            // Cập nhật Profile ngầm
                             candidateProfileRepository.findById(profileId).ifPresent(p -> {
                                 if (parsedData.getHeadline() != null && !parsedData.getHeadline().isBlank()) {
                                     p.setHeadline(parsedData.getHeadline());
@@ -238,6 +245,7 @@ public class CandidateServiceImpl implements CandidateService {
                                 if (parsedData.getLocation() != null && !parsedData.getLocation().isBlank()) {
                                     p.setLocation(parsedData.getLocation());
                                 }
+
                                 List<String> extractedSkills = parsedData.getExtractedSkills();
                                 if (extractedSkills != null && !extractedSkills.isEmpty()) {
                                     Set<Skill> currentSkills = p.getSkills() != null ? p.getSkills() : new HashSet<>();
@@ -250,23 +258,32 @@ public class CandidateServiceImpl implements CandidateService {
                                     p.setSkills(currentSkills);
                                 }
                                 candidateProfileRepository.save(p);
+                                AiJobMatchingServiceImpl.invalidateCandidateCache(p.getId());
                             });
 
-                            // Đánh dấu CV đã bóc tách AI thành công
+                            // Đánh dấu thành công
                             resumeRepository.findById(resumeId).ifPresent(r -> {
                                 r.setParsingStatus("SUCCESS");
                                 resumeRepository.save(r);
                             });
+                        } else {
+                            // AI không nhận diện được dữ liệu -> Chuyển FAILED an toàn
+                            resumeRepository.findById(resumeId).ifPresent(r -> {
+                                r.setParsingStatus("FAILED");
+                                resumeRepository.save(r);
+                            });
                         }
                     } catch (Exception ex) {
-                        System.err.println("[Hirify AI Worker] Lỗi phân tích ngầm CV: " + ex.getMessage());
+                        log.error("[Hirify AI Worker] Lỗi phân tích ngầm CV (resumeId={}): {}", resumeId, ex.getMessage());
+                        resumeRepository.findById(resumeId).ifPresent(r -> {
+                            r.setParsingStatus("FAILED");
+                            resumeRepository.save(r);
+                        });
                     }
                 });
             }
 
-            // Trả kết quả về ngay lập tức cho Frontend (< 0.5s)
             return mapToResumeResponse(savedResume);
-
         } catch (RuntimeException exception) {
             resumeStorageService.delete(storedFileName);
             throw exception;
@@ -307,6 +324,9 @@ public class CandidateServiceImpl implements CandidateService {
         }
 
         Resume updatedResume = resumeRepository.save(resume);
+        // Hủy cache bóc tách cũ
+        CvParsingServiceImpl.invalidateCache(resume.getExtractedText());
+
         return mapToResumeResponse(updatedResume);
     }
 
@@ -323,17 +343,17 @@ public class CandidateServiceImpl implements CandidateService {
             throw new UnauthorizedException("Bạn không có quyền xóa CV này!");
         }
 
-        // 1. Xóa các bản ghi liên kết trong cv_security_checks trước để không vi phạm ràng buộc khóa ngoại
+        // Hủy cache của CV này
+        CvParsingServiceImpl.invalidateCache(resume.getExtractedText());
+
         List<CvSecurityCheck> securityChecks = cvSecurityCheckRepository.findByResumeId(resumeId);
         if (securityChecks != null && !securityChecks.isEmpty()) {
             cvSecurityCheckRepository.deleteAll(securityChecks);
         }
 
-        // 2. Xóa bản ghi CV trong database
         String storedFileName = resume.getStoredFileName();
         resumeRepository.delete(resume);
 
-        // 3. Xóa file vật lý lưu trên đĩa
         if (storedFileName != null) {
             resumeStorageService.delete(storedFileName);
         }
@@ -342,7 +362,6 @@ public class CandidateServiceImpl implements CandidateService {
     @Override
     @Transactional(readOnly = true)
     public ResumeFileResponse getResumeFile(String storedFileName, String userEmail) {
-        // Tự động đối soát cả có đuôi .pdf hoặc không có đuôi để khớp chính xác trong CSDL
         String lookupFileName = (storedFileName != null && !storedFileName.endsWith(".pdf"))
                 ? storedFileName + ".pdf"
                 : storedFileName;
@@ -353,18 +372,18 @@ public class CandidateServiceImpl implements CandidateService {
 
         User viewer = getUserByEmail(userEmail);
         boolean isOwner = resume.getCandidateInfo().getUser().getId().equals(viewer.getId());
-        boolean canRecruiterView = !isOwner && applicationRepository.canRecruiterViewResume(
+        boolean isAdmin = viewer.getRole() != null && RoleName.ROLE_ADMIN.equals(viewer.getRole().getName());
+        boolean canRecruiterView = !isOwner && !isAdmin && applicationRepository.canRecruiterViewResume(
                 resume.getFileUrl(),
                 resume.getCandidateInfo().getId(),
                 viewer.getId(),
                 CompanyRecruiterStatus.APPROVED
         );
 
-        if (!isOwner && !canRecruiterView) {
+        if (!isOwner && !canRecruiterView && !isAdmin) {
             throw new UnauthorizedException("Bạn không có quyền xem CV này.");
         }
 
-        // Luôn sử dụng đúng tên file lưu thực tế (đầy đủ .pdf) để đọc từ ổ đĩa
         return ResumeFileResponse.builder()
                 .resource(resumeStorageService.load(resume.getStoredFileName()))
                 .fileName(resume.getOriginalFileName() != null ? resume.getOriginalFileName() : resume.getStoredFileName())
@@ -389,7 +408,6 @@ public class CandidateServiceImpl implements CandidateService {
     public CvParsedDataResponse parseResumeById(String userEmail, Long resumeId) {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
-
         Resume resume = resumeRepository.findById(resumeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Resume", "id", resumeId));
 
@@ -402,7 +420,13 @@ public class CandidateServiceImpl implements CandidateService {
             throw new BadRequestException("CV này chưa có dữ liệu văn bản được trích xuất.");
         }
 
-        return cvParsingService.parseCvText(textToParse);
+        CvParsedDataResponse parsedResponse = cvParsingService.parseCvText(textToParse);
+        // Kiểm tra tính minh bạch (Mục 5.1): Nếu AI không phân tích được, báo lỗi rõ ràng thay vì giả mạo kết quả rỗng thành công
+        if (parsedResponse == null || parsedResponse.getFullName() == null) {
+            throw new BadRequestException("Hệ thống AI không thể hoàn tất phân tích nội dung CV này (có thể do quá tải lượt gọi hoặc dịch vụ tạm ngắt). Vui lòng thử lại sau ít phút.");
+        }
+
+        return parsedResponse;
     }
 
     @Override
@@ -410,27 +434,40 @@ public class CandidateServiceImpl implements CandidateService {
     public CandidateProfileResponse autoFillProfileFromCv(String userEmail, Long resumeId) {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
-
         CvParsedDataResponse parsedData = parseResumeById(userEmail, resumeId);
 
-        // 1. Cập nhật headline, desiredPosition, summary, experienceYears, location
+        // 1. ĐỒNG BỘ THÔNG TIN USER (Họ tên & Số điện thoại từ CV vào bảng users)
+        boolean userUpdated = false;
+        if (parsedData.getFullName() != null && !parsedData.getFullName().isBlank()) {
+            user.setFullName(parsedData.getFullName().trim());
+            userUpdated = true;
+        }
+        if (parsedData.getPhoneNumber() != null && !parsedData.getPhoneNumber().isBlank()) {
+            user.setPhoneNumber(parsedData.getPhoneNumber().trim());
+            userUpdated = true;
+        }
+        if (userUpdated) {
+            user = userRepository.save(user);
+        }
+
+        // 2. ĐỒNG BỘ THÔNG TIN PROFILE (Chức danh, Vị trí mong muốn, Tóm tắt, KN, Địa điểm)
         if (parsedData.getHeadline() != null && !parsedData.getHeadline().isBlank()) {
-            profile.setHeadline(parsedData.getHeadline());
+            profile.setHeadline(parsedData.getHeadline().trim());
         }
         if (parsedData.getDesiredPosition() != null && !parsedData.getDesiredPosition().isBlank()) {
-            profile.setDesiredPosition(parsedData.getDesiredPosition());
+            profile.setDesiredPosition(parsedData.getDesiredPosition().trim());
         }
         if (parsedData.getSummary() != null && !parsedData.getSummary().isBlank()) {
-            profile.setSummary(parsedData.getSummary());
+            profile.setSummary(parsedData.getSummary().trim());
         }
         if (parsedData.getExperienceYears() != null && parsedData.getExperienceYears() >= 0) {
             profile.setExperienceYears(parsedData.getExperienceYears());
         }
         if (parsedData.getLocation() != null && !parsedData.getLocation().isBlank()) {
-            profile.setLocation(parsedData.getLocation());
+            profile.setLocation(parsedData.getLocation().trim());
         }
 
-        // 2. Tự động ghép nối kỹ năng trích xuất được vào candidate_skills
+        // 3. ĐỒNG BỘ DANH SÁCH KỸ NĂNG VÀO HỒ SƠ
         List<String> extractedSkills = parsedData.getExtractedSkills();
         if (extractedSkills != null && !extractedSkills.isEmpty()) {
             Set<Skill> currentSkills = profile.getSkills() != null ? profile.getSkills() : new HashSet<>();
@@ -444,6 +481,7 @@ public class CandidateServiceImpl implements CandidateService {
         }
 
         CandidateInfo updatedProfile = candidateProfileRepository.save(profile);
+        AiJobMatchingServiceImpl.invalidateCandidateCache(profile.getId());
         return mapToProfileResponse(updatedProfile, user);
     }
 

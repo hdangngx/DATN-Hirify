@@ -1,22 +1,73 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
 /**
- * AIMarkdown Component
+ * Kiểm tra tính an toàn của URL (Chống javascript:, data:, vbscript: XSS)
+ */
+function isSafeUrl(url) {
+  if (!url || typeof url !== 'string') return false
+  const trimmed = url.trim().toLowerCase()
+
+  // Chặn tuyệt đối các giao thức thực thi mã độc
+  if (
+    trimmed.startsWith('javascript:') ||
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('vbscript:') ||
+    trimmed.startsWith('file:')
+  ) {
+    return false
+  }
+
+  // Cho phép đường dẫn tương đối nội bộ hoặc anchor
+  if (trimmed.startsWith('/') || trimmed.startsWith('#')) {
+    return true
+  }
+
+  try {
+    const parsed = new URL(url, 'https://hirify.vn')
+    return ['http:', 'https:', 'mailto:', 'tel:'].includes(parsed.protocol)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Làm sạch văn bản Markdown thô trước khi đưa vào parser:
+ * - Triệt tiêu các thẻ script, iframe, object, embed
+ * - Xóa bỏ các thuộc tính event handler dạng on*=...
+ */
+function sanitizeMarkdownContent(raw) {
+  if (!raw || typeof raw !== 'string') return ''
+  return raw
+    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
+    .replace(/<object\b[^<]*(?:(?!<\/object>)<[^<]*)*<\/object>/gi, '')
+    .replace(/<embed\b[^<]*(?:(?!<\/embed>)<[^<]*)*<\/embed>/gi, '')
+    .replace(/\bon\w+\s*=\s*(?:'[^']*'|"[^"]*"|[^\s>]+)/gi, '')
+}
+
+/**
+ * AIMarkdown Component (Bản nâng cấp bảo mật Mục 4.3)
  * Chuyển đổi mã Markdown do Gemini / LLM AI trả về thành giao diện đẹp mắt, dễ đọc:
+ * - Lọc sạch mã độc XSS và các URL nguy hiểm
  * - Render tiêu đề (h1, h2, h3) rõ ràng, khoảng cách thoáng
  * - Render chữ in đậm (**) và in nghiêng (*) chuẩn xác
  * - Render danh sách (ul, ol, li) có thụt lề và dấu chấm bullet màu xanh
  * - Render khối mã lệnh (code block) và bảng dữ liệu (table)
+ * - Tự động bổ sung rel="noopener noreferrer" cho liên kết ngoài
  */
 export default function AIMarkdown({ content }) {
   if (!content) return null
+
+  // Làm sạch văn bản nội dung trước khi render
+  const cleanContent = useMemo(() => sanitizeMarkdownContent(content), [content])
 
   return (
     <div className="ai-markdown-content text-slate-800 leading-relaxed text-base space-y-2">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        urlTransform={(url) => (isSafeUrl(url) ? url : '')}
         components={{
           h1: ({ node, ...props }) => (
             <h1 className="text-xl font-bold text-slate-900 mt-4 mb-2 pb-1 border-b border-slate-200" {...props} />
@@ -74,10 +125,50 @@ export default function AIMarkdown({ content }) {
           ),
           hr: ({ node, ...props }) => (
             <hr className="my-4 border-slate-200" {...props} />
-          )
+          ),
+          // Bổ sung render thẻ <a> có kiểm soát an toàn và chống Reverse Tabnabbing (Mục 4.3)
+          a: ({ node, href, children, ...props }) => {
+            const safe = isSafeUrl(href)
+            if (!safe) {
+              return (
+                <span
+                  className="text-slate-500 underline decoration-dotted cursor-not-allowed"
+                  title="Liên kết này đã bị chặn do không an toàn"
+                >
+                  {children}
+                </span>
+              )
+            }
+            return (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-emerald-700 hover:text-emerald-800 underline font-medium transition-colors"
+                {...props}
+              >
+                {children}
+              </a>
+            )
+          },
+          // Bổ sung render thẻ <img> có kiểm tra nguồn an toàn (Mục 4.3)
+          img: ({ node, src, alt, ...props }) => {
+            if (!isSafeUrl(src)) {
+              return null
+            }
+            return (
+              <img
+                src={src}
+                alt={alt || 'Hình ảnh từ AI'}
+                loading="lazy"
+                className="rounded-xl max-w-full h-auto my-2 border border-slate-200"
+                {...props}
+              />
+            )
+          },
         }}
       >
-        {content}
+        {cleanContent}
       </ReactMarkdown>
     </div>
   )

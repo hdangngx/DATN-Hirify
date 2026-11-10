@@ -37,6 +37,12 @@ export default function CandidateCV() {
   const [toast, setToast] = useState({ show: false, message: '', type: 'info' })
   const fileInputRef = useRef(null)
 
+  // Khóa đồng bộ chống spam click tác vụ AI (Mục 5.2)
+  const isActionRunningRef = useRef(false)
+
+  // Biến cờ: Bất kỳ tác vụ AI/Upload nào đang chạy
+  const isAnyAiBusy = parsingId !== null || autofillingId !== null || uploading
+
   useEffect(() => {
     fetchResumes()
   }, [])
@@ -93,6 +99,9 @@ export default function CandidateCV() {
       return
     }
 
+    if (isActionRunningRef.current || uploading) return
+    isActionRunningRef.current = true
+
     try {
       setUploading(true)
       const formData = new FormData()
@@ -111,6 +120,7 @@ export default function CandidateCV() {
         'error'
       )
     } finally {
+      isActionRunningRef.current = false
       setUploading(false)
     }
   }
@@ -131,6 +141,7 @@ export default function CandidateCV() {
   }
 
   const handleSetDefault = async (resumeId) => {
+    if (isActionRunningRef.current) return
     try {
       const target = resumes.find((r) => r.id === resumeId)
       if (!target) return
@@ -150,6 +161,9 @@ export default function CandidateCV() {
   }
 
   const handleParseCv = async (resumeId) => {
+    if (isActionRunningRef.current || isAnyAiBusy) return
+    isActionRunningRef.current = true
+
     try {
       setParsingId(resumeId)
       const result = await candidateApi.parseResume(resumeId)
@@ -163,14 +177,34 @@ export default function CandidateCV() {
         'error'
       )
     } finally {
+      isActionRunningRef.current = false
       setParsingId(null)
     }
   }
 
   const handleAutoFillProfile = async (resumeId) => {
+    if (isActionRunningRef.current || isAnyAiBusy) return
+    isActionRunningRef.current = true
+
     try {
       setAutofillingId(resumeId)
-      await candidateApi.autofillProfileFromCv(resumeId)
+      const updatedProfile = await candidateApi.autofillProfileFromCv(resumeId)
+
+      // Cập nhật tên hiển thị trong phiên đăng nhập nếu AI trích xuất họ tên mới
+      if (updatedProfile?.fullName) {
+        const storedUser = localStorage.getItem('hirify_user')
+        if (storedUser) {
+          try {
+            const userObj = JSON.parse(storedUser)
+            userObj.name = updatedProfile.fullName
+            userObj.fullName = updatedProfile.fullName
+            localStorage.setItem('hirify_user', JSON.stringify(userObj))
+          } catch (e) {
+            console.error('Lỗi cập nhật local user:', e)
+          }
+        }
+      }
+
       showNotification('Đã tự động cập nhật Hồ sơ cá nhân từ CV!', 'success')
     } catch (error) {
       showNotification(
@@ -178,11 +212,13 @@ export default function CandidateCV() {
         'error'
       )
     } finally {
+      isActionRunningRef.current = false
       setAutofillingId(null)
     }
   }
 
   const handleDelete = async (resumeId) => {
+    if (isActionRunningRef.current || isAnyAiBusy) return
     if (!window.confirm('Bạn có chắc chắn muốn xóa CV này không?')) return
     try {
       await candidateApi.deleteResume(resumeId)
@@ -215,11 +251,12 @@ export default function CandidateCV() {
         action={
           <button
             type="button"
+            disabled={isAnyAiBusy}
             onClick={() => {
               resetForm()
               setShowUploadModal(true)
             }}
-            className="btn-primary"
+            className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Upload size={18} /> Tải CV mới lên
           </button>
@@ -324,12 +361,18 @@ export default function CandidateCV() {
                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap shrink-0 ${
                             resume.parsingStatus === 'SUCCESS'
                               ? 'bg-emerald-100 text-emerald-800'
+                              : resume.parsingStatus === 'PARSING'
+                              ? 'bg-blue-100 text-blue-800'
                               : 'bg-slate-100 text-slate-600'
                           }`}
                         >
                           {resume.parsingStatus === 'SUCCESS' ? (
                             <>
                               <FileCheck size={12} /> Đã phân tích AI
+                            </>
+                          ) : resume.parsingStatus === 'PARSING' ? (
+                            <>
+                              <Loader2 size={12} className="animate-spin" /> Đang phân tích...
                             </>
                           ) : (
                             'Chưa phân tích'
@@ -343,17 +386,19 @@ export default function CandidateCV() {
                       </p>
                     </div>
                   </div>
+
                   <button
                     type="button"
+                    disabled={isAnyAiBusy}
                     onClick={() => handleDelete(resume.id)}
-                    className="p-2 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors shrink-0"
+                    className="p-2 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
                     title="Xóa CV"
                   >
                     <Trash2 size={18} />
                   </button>
                 </div>
 
-                {/* Hàng nút hành động */}
+                {/* Hàng nút hành động: Có khóa Concurrency Control (Mục 5.2) */}
                 <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
@@ -373,8 +418,9 @@ export default function CandidateCV() {
                   {!resume.isDefault && (
                     <button
                       type="button"
+                      disabled={isAnyAiBusy}
                       onClick={() => handleSetDefault(resume.id)}
-                      className="btn-secondary py-2 px-3 text-sm text-amber-700 hover:bg-amber-50 whitespace-nowrap inline-flex items-center gap-1.5"
+                      className="btn-secondary py-2 px-3 text-sm text-amber-700 hover:bg-amber-50 whitespace-nowrap inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                       title="Đặt CV này làm mặc định khi ứng tuyển"
                     >
                       <Star size={15} /> Đặt mặc định
@@ -383,31 +429,41 @@ export default function CandidateCV() {
 
                   <button
                     type="button"
-                    disabled={parsingId === resume.id}
+                    disabled={isAnyAiBusy}
                     onClick={() => handleParseCv(resume.id)}
-                    className="btn-secondary py-2 px-3 text-sm text-purple-700 hover:bg-purple-50 disabled:opacity-50 whitespace-nowrap inline-flex items-center gap-1.5"
+                    className="btn-secondary py-2 px-3 text-sm text-purple-700 hover:bg-purple-50 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap inline-flex items-center gap-1.5"
                   >
                     {parsingId === resume.id ? (
-                      <Loader2 size={15} className="animate-spin" />
+                      <>
+                        <Loader2 size={15} className="animate-spin" />
+                        <span>Đang phân tích AI...</span>
+                      </>
                     ) : (
-                      <Sparkles size={15} />
+                      <>
+                        <Sparkles size={15} />
+                        <span>Phân tích AI</span>
+                      </>
                     )}
-                    Phân tích AI
                   </button>
 
                   <button
                     type="button"
-                    disabled={autofillingId === resume.id}
+                    disabled={isAnyAiBusy}
                     onClick={() => handleAutoFillProfile(resume.id)}
-                    className="btn-secondary py-2 px-3 text-sm text-jade-800 hover:bg-jade-100 disabled:opacity-50 whitespace-nowrap inline-flex items-center gap-1.5"
+                    className="btn-secondary py-2 px-3 text-sm text-jade-800 hover:bg-jade-100 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap inline-flex items-center gap-1.5"
                     title="Tự động điền dữ liệu hồ sơ cá nhân từ CV này"
                   >
                     {autofillingId === resume.id ? (
-                      <Loader2 size={15} className="animate-spin" />
+                      <>
+                        <Loader2 size={15} className="animate-spin" />
+                        <span>Đang cập nhật...</span>
+                      </>
                     ) : (
-                      <Bot size={15} />
+                      <>
+                        <Bot size={15} />
+                        <span>Cập nhật Hồ sơ</span>
+                      </>
                     )}
-                    Cập nhật Hồ sơ
                   </button>
                 </div>
               </div>
@@ -427,7 +483,7 @@ export default function CandidateCV() {
               type="button"
               disabled={uploading}
               onClick={() => setShowUploadModal(false)}
-              className="btn-secondary py-2 px-4"
+              className="btn-secondary py-2 px-4 disabled:opacity-50"
             >
               Hủy
             </button>
@@ -435,10 +491,10 @@ export default function CandidateCV() {
               type="button"
               disabled={uploading}
               onClick={handleUpload}
-              className="btn-primary py-2 px-4"
+              className="btn-primary py-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
             >
               {uploading && <Loader2 size={16} className="animate-spin" />}
-              {uploading ? 'Đang tải lên...' : 'Tải lên CV'}
+              {uploading ? 'Đang phân tích & tải lên...' : 'Tải lên CV'}
             </button>
           </>
         }
@@ -452,8 +508,9 @@ export default function CandidateCV() {
               type="text"
               placeholder="Ví dụ: CV Java Backend Developer - 2026"
               value={title}
+              disabled={uploading}
               onChange={(e) => setTitle(e.target.value)}
-              className="input"
+              className="input disabled:bg-slate-50"
               required
             />
           </div>
@@ -466,8 +523,9 @@ export default function CandidateCV() {
               ref={fileInputRef}
               type="file"
               accept="application/pdf"
+              disabled={uploading}
               onChange={handleFileChange}
-              className="input file:mr-4 file:rounded-lg file:border-0 file:bg-jade-100 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-jade-800 hover:file:bg-jade-200"
+              className="input file:mr-4 file:rounded-lg file:border-0 file:bg-jade-100 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-jade-800 hover:file:bg-jade-200 disabled:opacity-60"
               required
             />
           </div>
@@ -477,6 +535,7 @@ export default function CandidateCV() {
               type="checkbox"
               id="isDefaultCheckbox"
               checked={isDefault}
+              disabled={uploading}
               onChange={(e) => setIsDefault(e.target.checked)}
               className="h-4 w-4 rounded border-slate-300 text-jade-700 focus:ring-jade-500"
             />

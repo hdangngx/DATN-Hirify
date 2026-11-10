@@ -1,6 +1,7 @@
 package com.example.jobportal.service.impl;
 
 import com.example.jobportal.dto.response.CvParsedDataResponse;
+import com.example.jobportal.entity.JobCategory;
 import com.example.jobportal.service.CvParsingService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -9,17 +10,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -27,12 +25,28 @@ import java.util.concurrent.ConcurrentHashMap;
 @SuppressWarnings("null")
 public class CvParsingServiceImpl implements CvParsingService {
 
-    // Giới hạn ký tự hợp lý để tránh quá tải token đầu vào
     private static final int MAX_CV_TEXT_LENGTH = 5000;
-
-    // Bộ nhớ đệm (Cache) lưu kết quả phân tích: Tránh gọi lại AI nhiều lần cho cùng 1 CV
     private static final Map<Integer, CvParsedDataResponse> CV_CACHE = new ConcurrentHashMap<>();
 
+    private static final Map<String, String> CATEGORY_SYNONYMS = Map.ofEntries(
+            Map.entry("CÔNG NGHỆ THÔNG TIN", JobCategory.INFORMATION_TECHNOLOGY.name()),
+            Map.entry("IT", JobCategory.INFORMATION_TECHNOLOGY.name()),
+            Map.entry("LẬP TRÌNH", JobCategory.INFORMATION_TECHNOLOGY.name()),
+            Map.entry("PHẦN MỀM", JobCategory.INFORMATION_TECHNOLOGY.name()),
+            Map.entry("KINH DOANH", JobCategory.BUSINESS.name()),
+            Map.entry("BÁN HÀNG", JobCategory.BUSINESS.name()),
+            Map.entry("SALES", JobCategory.BUSINESS.name()),
+            Map.entry("MARKETING", JobCategory.MARKETING.name()),
+            Map.entry("TRUYỀN THÔNG", JobCategory.MARKETING.name()),
+            Map.entry("TÀI CHÍNH", JobCategory.FINANCE.name()),
+            Map.entry("KẾ TOÁN", JobCategory.FINANCE.name()),
+            Map.entry("THIẾT KẾ", JobCategory.DESIGN.name()),
+            Map.entry("ĐỒ HỌA", JobCategory.DESIGN.name()),
+            Map.entry("NHÂN SỰ", JobCategory.HUMAN_RESOURCES.name()),
+            Map.entry("TUYỂN DỤNG", JobCategory.HUMAN_RESOURCES.name())
+    );
+
+    // GIỮ NGUYÊN 100% DANH SÁCH MODEL THEO HỆ THỐNG
     @Value("${ai.gemini.api-key:}")
     private String apiKey;
 
@@ -49,14 +63,19 @@ public class CvParsingServiceImpl implements CvParsingService {
                 setConnectTimeout(4000);
                 setReadTimeout(15000);
             }})
-            .messageConverters(converters ->
-                    converters.add(0, new StringHttpMessageConverter(StandardCharsets.UTF_8))
-            )
             .build();
 
-    /**
-     * Cơ chế tự động giải quyết API Key an toàn: nạp từ @Value, System Property hoặc OS Environment
-     */
+    public static void invalidateCache(String extractedText) {
+        if (extractedText != null && !extractedText.isBlank()) {
+            CV_CACHE.remove(extractedText.trim().hashCode());
+            log.info("[Hirify AI CV Parser] Đã hủy Cache cho CV được cập nhật.");
+        }
+    }
+
+    public static void clearAllCache() {
+        CV_CACHE.clear();
+    }
+
     private String resolveApiKey() {
         String key = apiKey != null ? apiKey.trim().replace("\"", "").replace("*", "") : "";
         if (key.isEmpty()) {
@@ -80,7 +99,6 @@ public class CvParsingServiceImpl implements CvParsingService {
             return new CvParsedDataResponse();
         }
 
-        // 1. Kiểm tra cache: Nếu CV này đã được phân tích lúc Upload -> Trả kết quả ngay lập tức
         int textHash = extractedText.trim().hashCode();
         if (CV_CACHE.containsKey(textHash)) {
             log.info("[Hirify AI CV Parser] Trả về kết quả từ Cache thành công (phản hồi 0ms).");
@@ -108,7 +126,7 @@ public class CvParsingServiceImpl implements CvParsingService {
                 if (jsonResponse != null && !jsonResponse.isBlank()) {
                     CvParsedDataResponse parsed = parseJsonToResponse(jsonResponse);
                     if (parsed != null && parsed.getFullName() != null) {
-                        CV_CACHE.put(textHash, parsed); // Lưu cache cho các lần xem tiếp theo
+                        CV_CACHE.put(textHash, parsed);
                         return parsed;
                     }
                 }
@@ -120,19 +138,16 @@ public class CvParsingServiceImpl implements CvParsingService {
         return new CvParsedDataResponse();
     }
 
-    /**
-     * 2.1. System Prompt chuẩn hóa JSON theo yêu cầu
-     */
     private String buildPrompt(String cvText) {
         return """
                 Bạn là một chuyên gia HR AI phân tích CV tự động cho hệ thống tuyển dụng Hirify.
                 Nhiệm vụ của bạn là đọc toàn bộ văn bản CV thô bên dưới, trích xuất dữ liệu và trả về MỘT CHUỖI JSON CHUẨN DUY NHẤT.
-                
+
                 CÁC QUY TẮC ÉP ĐỊNH DẠNG (STRICT RULES):
                 1. CHỈ TRẢ VỀ DỮ LIỆU JSON NGUYÊN BẢN (RAW JSON).
                 2. KHÔNG chèn thẻ markdown block như ```json hoặc ``` ở đầu/cuối.
                 3. KHÔNG chèn bất kỳ lời chào, lời giải thích hay câu dẫn dắt nào khác.
-                4. `experienceYears`: Kiểu số nguyên (Integer). Nếu không xác định được hoặc là sinh viên mới tốt nghiệp thì ghi là 0.
+                4. `experienceYears`: Kiểu số nguyên (Integer từ 0 đến 50). Nếu không xác định được hoặc sinh viên mới tốt nghiệp thì ghi là 0.
                 5. `extractedSkills`: Mảng chứa tên các kỹ năng kỹ thuật, công nghệ, công cụ chuyên môn tìm thấy trong CV (ví dụ: ["Java", "Spring Boot", "ReactJS", "PostgreSQL"]).
                 6. `suggestedCategory`: Bắt buộc thuộc 1 trong các giá trị enum sau dựa trên chuyên môn chính của ứng viên:
                    - "INFORMATION_TECHNOLOGY" (Công nghệ thông tin, Lập trình, Phần mềm, Phần cứng, QA/Tester)
@@ -142,7 +157,7 @@ public class CvParsingServiceImpl implements CvParsingService {
                    - "DESIGN" (Thiết kế đồ họa, UI/UX, Media)
                    - "HUMAN_RESOURCES" (Nhân sự, Tuyển dụng, C&B)
                    - "OTHER" (Các ngành nghề khác)
-                
+
                 CẤU TRÚC JSON YÊU CẦU:
                 {
                   "fullName": "Họ và tên đầy đủ của ứng viên",
@@ -158,7 +173,7 @@ public class CvParsingServiceImpl implements CvParsingService {
                   "education": "Thông tin học vấn (Trường đại học, chuyên ngành, bằng cấp)",
                   "workExperience": "Tóm tắt quá trình làm việc và dự án đã tham gia"
                 }
-                
+
                 NỘI DUNG CV THÔ CẦN PHÂN TÍCH:
                 ---
                 %s
@@ -185,14 +200,10 @@ public class CvParsingServiceImpl implements CvParsingService {
     private String callGeminiApi(String model, String prompt, String key) {
         URI uri = URI.create("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + key);
 
-        // CẤU HÌNH TỐI ƯU SIÊU TỐC:
-        // 1. responseMimeType: application/json -> ép sinh JSON trực tiếp không qua markdown
-        // 2. thinkingBudget: 0 -> tắt cơ chế suy nghĩ ngầm gây chậm 30-40s
         Map<String, Object> generationConfig = new HashMap<>();
         generationConfig.put("responseMimeType", "application/json");
         generationConfig.put("temperature", 0.1);
         generationConfig.put("maxOutputTokens", 1200);
-        generationConfig.put("thinkingConfig", Map.of("thinkingBudget", 0));
 
         Map<String, Object> body = Map.of(
                 "contents", List.of(
@@ -201,46 +212,137 @@ public class CvParsingServiceImpl implements CvParsingService {
                 "generationConfig", generationConfig
         );
 
-        JsonNode response = client.post()
-                .uri(uri)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve()
-                .body(JsonNode.class);
+        try {
+            String rawJson = client.post()
+                    .uri(uri)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .exchange((request, response) -> {
+                        byte[] bytes = response.getBody().readAllBytes();
+                        String bodyStr = new String(bytes, StandardCharsets.UTF_8);
+                        if (response.getStatusCode().isError()) {
+                            throw new org.springframework.web.client.RestClientResponseException(
+                                    bodyStr,
+                                    response.getStatusCode().value(),
+                                    response.getStatusText(),
+                                    response.getHeaders(),
+                                    bytes,
+                                    StandardCharsets.UTF_8
+                            );
+                        }
+                        return bodyStr;
+                    });
 
-        if (response != null) {
-            JsonNode parts = response.path("candidates").path(0).path("content").path("parts");
-            if (parts.isArray() && parts.size() > 0) {
-                return parts.get(0).path("text").asText();
+            if (rawJson != null && !rawJson.isBlank()) {
+                JsonNode response = objectMapper.readTree(rawJson);
+                JsonNode parts = response.path("candidates").path(0).path("content").path("parts");
+                if (parts.isArray() && parts.size() > 0) {
+                    return parts.get(0).path("text").asText();
+                }
             }
+        } catch (Exception e) {
+            log.error("[Hirify AI CV Parser] Lỗi khi gọi model {}: {}", model, e.getMessage());
         }
+
         return null;
+    }
+
+    private String extractPureJsonString(String rawText) {
+        if (rawText == null || rawText.isBlank()) return "";
+        String text = rawText.trim();
+        if (text.startsWith("```json")) {
+            text = text.substring(7);
+        } else if (text.startsWith("```")) {
+            text = text.substring(3);
+        }
+        if (text.endsWith("```")) {
+            text = text.substring(0, text.length() - 3);
+        }
+        text = text.trim();
+
+        int firstBrace = text.indexOf('{');
+        int lastBrace = text.lastIndexOf('}');
+        if (firstBrace != -1 && lastBrace != -1 && lastBrace > firstBrace) {
+            return text.substring(firstBrace, lastBrace + 1).trim();
+        }
+        return text;
     }
 
     private CvParsedDataResponse parseJsonToResponse(String rawText) {
         try {
-            String cleanJson = rawText.trim();
-            if (cleanJson.startsWith("```json")) {
-                cleanJson = cleanJson.substring(7);
+            String cleanJson = extractPureJsonString(rawText);
+            if (cleanJson.isEmpty()) {
+                return new CvParsedDataResponse();
             }
-            if (cleanJson.startsWith("```")) {
-                cleanJson = cleanJson.substring(3);
-            }
-            if (cleanJson.endsWith("```")) {
-                cleanJson = cleanJson.substring(0, cleanJson.length() - 3);
-            }
-            cleanJson = cleanJson.trim();
-
             CvParsedDataResponse parsed = objectMapper.readValue(cleanJson, CvParsedDataResponse.class);
-            if (parsed.getExtractedSkills() != null && (parsed.getSkills() == null || parsed.getSkills().isEmpty())) {
-                parsed.setSkills(parsed.getExtractedSkills());
-            } else if (parsed.getSkills() != null && (parsed.getExtractedSkills() == null || parsed.getExtractedSkills().isEmpty())) {
-                parsed.setExtractedSkills(parsed.getSkills());
-            }
-            return parsed;
+            return validateAndNormalizeResponse(parsed);
         } catch (Exception e) {
             log.error("[Hirify AI CV Parser] Lỗi parse JSON phản hồi từ Gemini: {}", e.getMessage());
             return new CvParsedDataResponse();
         }
+    }
+
+    private CvParsedDataResponse validateAndNormalizeResponse(CvParsedDataResponse parsed) {
+        if (parsed == null) return new CvParsedDataResponse();
+
+        if (parsed.getExperienceYears() == null || parsed.getExperienceYears() < 0) {
+            parsed.setExperienceYears(0);
+        } else if (parsed.getExperienceYears() > 50) {
+            parsed.setExperienceYears(50);
+        }
+
+        String rawCategory = parsed.getSuggestedCategory();
+        String normalizedCategory = JobCategory.OTHER.name();
+        if (rawCategory != null && !rawCategory.isBlank()) {
+            String cleanCat = rawCategory.trim().toUpperCase();
+            boolean matchedDirectly = false;
+            for (JobCategory cat : JobCategory.values()) {
+                if (cat.name().equals(cleanCat)) {
+                    normalizedCategory = cat.name();
+                    matchedDirectly = true;
+                    break;
+                }
+            }
+            if (!matchedDirectly) {
+                for (Map.Entry<String, String> entry : CATEGORY_SYNONYMS.entrySet()) {
+                    if (cleanCat.contains(entry.getKey())) {
+                        normalizedCategory = entry.getValue();
+                        matchedDirectly = true;
+                        break;
+                    }
+                }
+            }
+        }
+        parsed.setSuggestedCategory(normalizedCategory);
+
+        List<String> rawSkills = parsed.getExtractedSkills();
+        if (rawSkills == null || rawSkills.isEmpty()) {
+            rawSkills = parsed.getSkills();
+        }
+        if (rawSkills != null) {
+            List<String> cleanSkills = rawSkills.stream()
+                    .filter(Objects::nonNull)
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .distinct()
+                    .collect(Collectors.toList());
+            parsed.setSkills(cleanSkills);
+            parsed.setExtractedSkills(cleanSkills);
+        } else {
+            parsed.setSkills(Collections.emptyList());
+            parsed.setExtractedSkills(Collections.emptyList());
+        }
+
+        if (parsed.getFullName() != null) parsed.setFullName(parsed.getFullName().trim());
+        if (parsed.getEmail() != null) parsed.setEmail(parsed.getEmail().trim());
+        if (parsed.getPhoneNumber() != null) parsed.setPhoneNumber(parsed.getPhoneNumber().trim());
+        if (parsed.getLocation() != null) parsed.setLocation(parsed.getLocation().trim());
+        if (parsed.getHeadline() != null) parsed.setHeadline(parsed.getHeadline().trim());
+        if (parsed.getDesiredPosition() != null) parsed.setDesiredPosition(parsed.getDesiredPosition().trim());
+        if (parsed.getSummary() != null) parsed.setSummary(parsed.getSummary().trim());
+        if (parsed.getEducation() != null) parsed.setEducation(parsed.getEducation().trim());
+        if (parsed.getWorkExperience() != null) parsed.setWorkExperience(parsed.getWorkExperience().trim());
+
+        return parsed;
     }
 }
