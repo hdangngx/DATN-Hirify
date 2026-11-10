@@ -72,7 +72,8 @@ class GeminiChatServiceTest {
     @DisplayName("Tự động lưu lịch sử cuộc trò chuyện vào CSDL bảng chat_sessions")
     void saveChatSession_Success() {
         when(userRepository.findByEmail("candidate@hirify.vn")).thenReturn(Optional.of(sampleUser));
-        when(chatSessionRepository.findFirstByUserIdOrderByUpdatedAtDesc(1L)).thenReturn(Optional.empty());
+        when(chatSessionRepository.save(any(ChatSession.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
         geminiChatService.saveChatSession("candidate@hirify.vn", "Xin chào AI", "Chào bạn, tôi là Hirify AI");
 
