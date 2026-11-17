@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, Building2, MessageSquareText, UsersRound } from 'lucide-react'
+import { BriefcaseBusiness, Building2, MessageSquareText, MessagesSquare, UsersRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
 import StatCard from '../../components/StatCard'
@@ -54,7 +54,7 @@ export default function AdminDashboard() {
         description="Theo dõi người dùng, doanh nghiệp, tin tuyển dụng và hoạt động trên nền tảng từ CSDL."
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard
           icon={UsersRound}
           label="Người dùng"
@@ -78,6 +78,12 @@ export default function AdminDashboard() {
           label="Hồ sơ ứng tuyển"
           value={loading ? '...' : (stats?.totalApplications ?? 0)}
           hint="Đơn ứng tuyển"
+        />
+        <StatCard
+          icon={MessagesSquare}
+          label="Lịch sử trò chuyện"
+          value={loading ? '...' : (stats?.totalChatSessions ?? 0)}
+          hint="Phiên trò chuyện AI"
         />
       </div>
 

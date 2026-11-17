@@ -4,12 +4,13 @@ import {
   Sparkles,
   UserRound,
   LoaderCircle,
-  ShieldCheck,
   Square,
   MessageSquare,
   Trash2,
   Plus,
   Clock,
+  Copy,
+  Check,
 } from 'lucide-react'
 import { useEffect, useRef, useState, useCallback } from 'react'
 import PageHeader from '../../components/PageHeader'
@@ -62,25 +63,30 @@ export default function AIChat() {
   const [currentSessionId, setCurrentSessionId] = useState(null)
   const [loadingSessions, setLoadingSessions] = useState(true)
 
+  // State tiện ích Copy & Feedback (Mục 6.1)
+  const [copiedIndex, setCopiedIndex] = useState(null)
+
   const scrollRef = useRef(null)
   const abortControllerRef = useRef(null)
-  // Khóa đồng bộ tức thì ngăn spam click liên tiếp (Mục 5.2)
   const isSendingRef = useRef(false)
 
   useEffect(() => {
     const element = scrollRef.current
-    if (element) element.scrollTop = element.scrollHeight
+    if (element) {
+      element.scrollTop = element.scrollHeight
+    }
   }, [messages, sending])
 
   const formatBackendMessages = useCallback((rawMessages) => {
     if (!Array.isArray(rawMessages) || rawMessages.length === 0) return []
     return rawMessages.map((m) => ({
+      id: m.id ? Number(m.id) : null,
       role: m.sender === 'USER' ? 'user' : 'assistant',
       text: m.content,
+      feedback: m.feedback || null,
     }))
   }, [])
 
-  // Tải danh sách tất cả các phiên trò chuyện
   const loadSessions = useCallback(async (autoSelectLatest = false) => {
     try {
       setLoadingSessions(true)
@@ -116,7 +122,6 @@ export default function AIChat() {
   }, [loadSessions])
 
   const handleSelectSession = async (sessionId) => {
-    // Chặn chuyển phiên khi AI đang sinh phản hồi (Mục 5.2)
     if (isSendingRef.current || sending || currentSessionId === sessionId) return
     try {
       setCurrentSessionId(sessionId)
@@ -132,7 +137,6 @@ export default function AIChat() {
     }
   }
 
-  // Bắt đầu một cuộc trò chuyện mới
   const handleNewChat = () => {
     if (isSendingRef.current || sending) return
     setCurrentSessionId(null)
@@ -140,7 +144,6 @@ export default function AIChat() {
     setInput('')
   }
 
-  // Xóa một phiên trò chuyện
   const handleDeleteSession = async (e, sessionId) => {
     e.stopPropagation()
     if (isSendingRef.current || sending) return
@@ -165,9 +168,17 @@ export default function AIChat() {
     setSending(false)
   }
 
+  // Tiện ích sao chép câu trả lời
+  const handleCopy = (text, index) => {
+    if (!text) return
+    navigator.clipboard.writeText(text).then(() => {
+      setCopiedIndex(index)
+      setTimeout(() => setCopiedIndex(null), 2000)
+    })
+  }
+
   async function send(text = input) {
     const question = text.trim()
-    // Khóa đồng bộ chặn hoàn toàn các request trùng lặp (Mục 5.2)
     if (!question || isSendingRef.current || sending) return
 
     isSendingRef.current = true
@@ -175,48 +186,92 @@ export default function AIChat() {
     abortControllerRef.current = controller
     setSending(true)
     setInput('')
-    setMessages((prev) => [...prev, { role: 'user', text: question }])
+
+    setMessages((prev) => [
+      ...prev,
+      { role: 'user', text: question },
+      { role: 'assistant', text: '', id: null },
+    ])
 
     try {
-      const data = await chatApi.sendMessage(question, currentSessionId, controller.signal)
-      const aiReply = data?.reply || data?.message || (typeof data === 'string' ? data : null)
-
-      if (!aiReply?.trim()) throw new Error('Dịch vụ AI không trả về nội dung.')
-
-      if (data?.sessionId) {
-        setCurrentSessionId(data.sessionId)
-      }
-
-      setMessages((prev) => [
-        ...prev,
-        { role: 'assistant', text: aiReply },
-      ])
-
-      loadSessions(false)
+      await chatApi.streamMessage({
+        message: question,
+        sessionId: currentSessionId,
+        signal: controller.signal,
+        onMeta: (newSessionId) => {
+          if (newSessionId && !currentSessionId) {
+            setCurrentSessionId(newSessionId)
+            // 👉 Cập nhật danh sách lịch sử bên phải NGAY LẬP TỨC khi phiên vừa được tạo
+            loadSessions(false)
+          }
+        },
+        onChunk: (chunkText) => {
+          setMessages((prev) => {
+            const next = [...prev]
+            const lastIdx = next.length - 1
+            if (lastIdx >= 0 && next[lastIdx].role === 'assistant') {
+              next[lastIdx] = {
+                ...next[lastIdx],
+                text: next[lastIdx].text + chunkText,
+              }
+            }
+            return next
+          })
+        },
+        onError: (errorMessage) => {
+          setMessages((prev) => {
+            const next = [...prev]
+            const lastIdx = next.length - 1
+            if (lastIdx >= 0 && next[lastIdx].role === 'assistant') {
+              next[lastIdx] = {
+                ...next[lastIdx],
+                text: next[lastIdx].text
+                  ? `${next[lastIdx].text}\n\n[Lỗi]: ${errorMessage}`
+                  : errorMessage,
+                error: true,
+              }
+            }
+            return next
+          })
+          isSendingRef.current = false
+          setSending(false)
+        },
+        onDone: (finalSessionId, messageId) => {
+          if (finalSessionId) {
+            setCurrentSessionId(finalSessionId)
+          }
+          if (messageId) {
+            setMessages((prev) => {
+              const next = [...prev]
+              const lastIdx = next.length - 1
+              if (lastIdx >= 0 && next[lastIdx].role === 'assistant') {
+                next[lastIdx] = { ...next[lastIdx], id: Number(messageId) }
+              }
+              return next
+            })
+          }
+          // 👉 ĐƯA NÚT VỀ GỬI VÀ LOAD LẠI TIÊU ĐỀ PHIÊN TỨC THÌ
+          isSendingRef.current = false
+          setSending(false)
+          loadSessions(false)
+        },
+      })
     } catch (error) {
-      if (error?.name === 'CanceledError' || error?.code === 'ERR_CANCELED' || controller.signal.aborted) {
+      if (error?.name === 'AbortError' || controller.signal.aborted) {
         return
       }
-
-      const msg = error.response?.data?.message || error.message || ''
-      let userFriendlyMsg = 'Không thể nhận phản hồi từ AI. Vui lòng thử lại sau.'
-
-      if (error.response?.status === 429 || msg.includes('429') || msg.includes('Quota') || msg.includes('RESOURCE_EXHAUSTED')) {
-        userFriendlyMsg = 'Hệ thống AI đang tạm thời đạt giới hạn lượt gọi miễn phí (Quota 429). Vui lòng đợi 1 phút hoặc thử lại sau.'
-      } else if (error.response?.status === 503 || msg.includes('503')) {
-        userFriendlyMsg = 'Dịch vụ AI của nhà cung cấp đang tạm thời gián đoạn (HTTP 503). Vui lòng thử lại sau ít phút.'
-      } else if (msg) {
-        userFriendlyMsg = msg
-      }
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          text: userFriendlyMsg,
-          error: true,
-        },
-      ])
+      setMessages((prev) => {
+        const next = [...prev]
+        const lastIdx = next.length - 1
+        if (lastIdx >= 0 && next[lastIdx].role === 'assistant') {
+          next[lastIdx] = {
+            ...next[lastIdx],
+            text: 'Không thể nhận phản hồi từ AI vào lúc này. Vui lòng thử lại sau ít phút.',
+            error: true,
+          }
+        }
+        return next
+      })
     } finally {
       isSendingRef.current = false
       setSending(false)
@@ -241,7 +296,7 @@ export default function AIChat() {
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-base font-semibold text-ink">{config.name}</p>
-              <p className="text-sm text-jade-700">Trợ lý AI · Gemini</p>
+              <p className="text-sm text-jade-700">Trợ lý AI · Gemini Stream</p>
             </div>
             <span className="hidden rounded-full bg-jade-50 px-3 py-1.5 text-xs font-semibold text-jade-800 sm:block">
               {role === 'recruiter' ? 'Recruiter' : 'Candidate'}
@@ -263,21 +318,55 @@ export default function AIChat() {
                     <Bot size={17} />
                   </div>
                 )}
-                <div
-                  className={`max-w-[85%] break-words rounded-2xl px-4 py-3 text-base leading-7 ${
-                    message.role === 'user'
-                      ? 'rounded-tr-md bg-slate-950 text-white whitespace-pre-wrap'
-                      : message.error
-                      ? 'rounded-tl-md border border-red-200 bg-red-50 text-red-700 whitespace-pre-wrap'
-                      : 'rounded-tl-md border border-slate-200 bg-white text-slate-700 shadow-xs'
-                  }`}
-                >
-                  {message.role === 'assistant' && !message.error ? (
-                    <AIMarkdown content={message.text} />
-                  ) : (
-                    message.text
+                <div className={`max-w-[85%] ${message.role === 'user' ? 'items-end' : 'items-start'} flex flex-col`}>
+                  <div
+                    className={`w-full break-words rounded-2xl px-4 py-3 text-base leading-7 ${
+                      message.role === 'user'
+                        ? 'rounded-tr-md bg-slate-950 text-white whitespace-pre-wrap'
+                        : message.error
+                        ? 'rounded-tl-md border border-red-200 bg-red-50 text-red-700 whitespace-pre-wrap'
+                        : 'rounded-tl-md border border-slate-200 bg-white text-slate-700 shadow-xs'
+                    }`}
+                  >
+                    {message.role === 'assistant' && !message.error ? (
+                      message.text ? (
+                        <AIMarkdown content={message.text} />
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 text-sm text-slate-400 animate-pulse">
+                          <LoaderCircle size={14} className="animate-spin text-jade-600" />
+                          Đang chuẩn bị câu trả lời...
+                        </span>
+                      )
+                    ) : (
+                      message.text
+                    )}
+                  </div>
+
+                  {/* Thanh công cụ Copy & Feedback dưới mỗi câu trả lời AI (Mục 6.1) */}
+                  {message.role === 'assistant' && !message.error && message.text && (
+                    <div className="mt-1.5 flex items-center gap-1 text-slate-400 pl-1">
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(message.text, index)}
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs hover:bg-slate-200/60 hover:text-slate-700 transition"
+                        title="Sao chép nội dung"
+                      >
+                        {copiedIndex === index ? (
+                          <>
+                            <Check size={13} className="text-emerald-600" />
+                            <span className="text-emerald-600 font-medium">Đã chép</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy size={13} />
+                            <span>Sao chép</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                   )}
                 </div>
+
                 {message.role === 'user' && (
                   <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-200 text-slate-600">
                     <UserRound size={17} />
@@ -285,18 +374,6 @@ export default function AIChat() {
                 )}
               </div>
             ))}
-
-            {sending && (
-              <div className="flex items-center gap-3">
-                <div className="grid h-9 w-9 place-items-center rounded-xl bg-jade-400 text-white">
-                  <Bot size={17} />
-                </div>
-                <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">
-                  <LoaderCircle size={16} className="animate-spin text-jade-700" />
-                  Hirify AI đang trả lời...
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Form nhập liệu */}
@@ -326,14 +403,13 @@ export default function AIChat() {
                       if (!sending && input.trim()) send()
                     }
                   }}
-                  placeholder={sending ? 'AI đang xử lý phản hồi...' : 'Nhập câu hỏi của bạn...'}
+                  placeholder={sending ? 'AI đang stream phản hồi...' : 'Nhập câu hỏi của bạn...'}
                   aria-label="Nội dung tin nhắn"
                   maxLength={2000}
                   rows={2}
                   disabled={sending}
                   className="input min-h-14 w-full resize-none pb-6 disabled:bg-slate-50 disabled:cursor-not-allowed"
                 />
-                {/* Bộ đếm ký tự thời gian thực theo Mục 1.2 */}
                 <span
                   className={`absolute bottom-2 right-3 text-[11px] font-mono select-none ${
                     input.length >= 1900 ? 'text-rose-600 font-bold' : 'text-slate-400'
@@ -347,8 +423,8 @@ export default function AIChat() {
                 <button
                   type="button"
                   onClick={handleStop}
-                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white transition-colors hover:bg-slate-800"
-                  aria-label="Dừng câu trả lời"
+                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white transition-colors hover:bg-rose-700"
+                  aria-label="Dừng phản hồi"
                   title="Dừng phản hồi"
                 >
                   <Square size={16} fill="currentColor" />
@@ -367,7 +443,7 @@ export default function AIChat() {
             </div>
 
             <div className="mt-3 flex items-center justify-between text-xs text-slate-400">
-              <p>Enter để gửi · Shift + Enter để xuống dòng · AI có thể mắc sai sót.</p>
+              <p>Enter để gửi · Shift + Enter để xuống dòng.</p>
               {input.length > 1800 && (
                 <p className="text-amber-700 font-medium">Sắp đạt giới hạn 2000 ký tự</p>
               )}
@@ -377,7 +453,7 @@ export default function AIChat() {
 
         {/* Sidebar Bên phải */}
         <aside className="space-y-5">
-          {/* 1. MỤC LỊCH SỬ TRÒ CHUYỆN */}
+          {/* Lịch sử trò chuyện */}
           <div className="card p-5">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
@@ -416,8 +492,13 @@ export default function AIChat() {
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <MessageSquare size={15} className={`shrink-0 ${isActive ? 'text-jade-700' : 'text-slate-400'}`} />
-                        <span className="truncate" title={sess.title}>{sess.title || 'Đoạn hội thoại'}</span>
+                        <MessageSquare
+                          size={15}
+                          className={`shrink-0 ${isActive ? 'text-jade-700' : 'text-slate-400'}`}
+                        />
+                        <span className="truncate" title={sess.title}>
+                          {sess.title || 'Đoạn hội thoại'}
+                        </span>
                       </div>
                       <button
                         type="button"
@@ -435,7 +516,7 @@ export default function AIChat() {
             </div>
           </div>
 
-          {/* 2. GỢI Ý CÂU HỎI */}
+          {/* Gợi ý câu hỏi */}
           <div className="rounded-xl bg-slate-950 p-5 text-white">
             <Sparkles size={23} className="text-jade-400" />
             <h3 className="mt-4 text-lg font-semibold">Gợi ý câu hỏi</h3>
@@ -457,13 +538,13 @@ export default function AIChat() {
             </div>
           </div>
 
-          {/* 3. AI CÓ THỂ HỖ TRỢ */}
+          {/* Tính năng AI hỗ trợ */}
           <div className="card p-5">
             <h3 className="text-lg font-semibold text-ink">AI có thể hỗ trợ</h3>
             <div className="mt-4 space-y-3">
               {config.features.map((feature) => (
                 <div key={feature} className="flex items-center gap-2.5 text-sm text-slate-600">
-                  <ShieldCheck size={17} className="shrink-0 text-jade-700" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-jade-600"></span>
                   <span>{feature}</span>
                 </div>
               ))}

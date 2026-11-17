@@ -11,6 +11,8 @@ import com.example.jobportal.repository.CompanyRecruiterRepository;
 import com.example.jobportal.repository.CompanyRepository;
 import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.service.RecruiterCompanyService;
+import com.example.jobportal.service.NotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +27,8 @@ public class RecruiterCompanyServiceImpl implements RecruiterCompanyService {
     private final UserRepository userRepository;
     private final CompanyRepository companyRepository;
     private final CompanyRecruiterRepository companyRecruiterRepository;
+    @Autowired(required = false)
+    private NotificationService notificationService;
 
     private User getRecruiter(String email) {
         return userRepository.findByEmail(email)
@@ -182,7 +186,9 @@ public class RecruiterCompanyServiceImpl implements RecruiterCompanyService {
             }
             previous.setStatus(CompanyRecruiterStatus.PENDING);
             previous.setRole(CompanyRecruiterRole.HR);
-            return mapJoinRequest(companyRecruiterRepository.save(previous));
+            CompanyJoinRequestResponse response = mapJoinRequest(companyRecruiterRepository.save(previous));
+            notifyMainHr(company, recruiter);
+            return response;
         }
 
         CompanyRecruiter membership =
@@ -193,9 +199,22 @@ public class RecruiterCompanyServiceImpl implements RecruiterCompanyService {
                         .status(CompanyRecruiterStatus.PENDING)
                         .build();
 
-        return mapJoinRequest(
-                companyRecruiterRepository.save(membership)
-        );
+        CompanyJoinRequestResponse response = mapJoinRequest(companyRecruiterRepository.save(membership));
+        notifyMainHr(company, recruiter);
+        return response;
+    }
+
+    private void notifyMainHr(Company company, User requester) {
+        if (notificationService == null) {
+            return;
+        }
+        companyRecruiterRepository.findByCompany_IdAndRoleAndStatus(
+                        company.getId(), CompanyRecruiterRole.MAIN_HR, CompanyRecruiterStatus.APPROVED)
+                .map(CompanyRecruiter::getRecruiter)
+                .ifPresent(mainHr -> notificationService.createNotification(mainHr,
+                        "Yêu cầu gia nhập công ty",
+                        requester.getFullName() + " đã gửi yêu cầu gia nhập " + company.getName(),
+                        NotificationType.HR_REQUEST, company.getId(), "/recruiter/company"));
     }
 
     @Override

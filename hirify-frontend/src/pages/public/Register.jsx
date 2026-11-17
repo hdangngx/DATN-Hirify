@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import AuthStats from '../../components/AuthStats'
 import Logo from '../../components/Logo'
-import { useAuth } from '../../context/AuthContext'
 import { registerApi } from '../../services/authService'
 
 export default function Register() {
@@ -19,7 +18,6 @@ export default function Register() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const { login } = useAuth()
   const navigate = useNavigate()
 
   const change = (e) => {
@@ -46,8 +44,14 @@ export default function Register() {
         role: form.role === 'recruiter' ? 'ROLE_RECRUITER' : 'ROLE_CANDIDATE',
       })
 
-      const user = await login(form.email, form.password)
-      navigate(user.role === 'recruiter' ? '/recruiter' : '/candidate', {
+      const normalizedEmail = form.email.trim()
+      sessionStorage.setItem('hirify_registration_email', normalizedEmail)
+      localStorage.setItem(
+        `hirify_otp_resend_registration_${normalizedEmail.toLowerCase()}`,
+        String(Date.now() + 60000)
+      )
+      navigate('/verify-registration', {
+        state: { email: normalizedEmail },
         replace: true,
         viewTransition: true,
       })

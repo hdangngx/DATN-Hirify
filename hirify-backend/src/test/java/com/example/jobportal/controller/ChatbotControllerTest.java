@@ -2,12 +2,15 @@ package com.example.jobportal.controller;
 
 import com.example.jobportal.dto.response.ChatSessionDetailResponse;
 import com.example.jobportal.dto.response.ChatSessionResponse;
+import com.example.jobportal.exception.RateLimitExceededException;
 import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.security.CustomUserDetailsService;
 import com.example.jobportal.security.JwtAuthenticationFilter;
 import com.example.jobportal.security.JwtTokenProvider;
 import com.example.jobportal.security.UserPrincipal;
 import com.example.jobportal.service.GeminiChatService;
+import com.example.jobportal.service.ChatRateLimiterService;
+import com.example.jobportal.service.ChatPersistenceService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +26,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.http.HttpHeaders;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -34,6 +38,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.mockito.Mockito.doThrow;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 @WebMvcTest(controllers = ChatbotController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -44,10 +50,12 @@ class ChatbotControllerTest {
     @Autowired private ObjectMapper objectMapper;
 
     @MockitoBean private GeminiChatService geminiChatService;
+    @MockitoBean private ChatPersistenceService chatPersistenceService;
     @MockitoBean private UserRepository userRepository;
     @MockitoBean private JwtTokenProvider tokenProvider;
     @MockitoBean private JwtAuthenticationFilter jwtAuthenticationFilter;
     @MockitoBean private CustomUserDetailsService customUserDetailsService;
+    @MockitoBean private ChatRateLimiterService chatRateLimiterService;
 
     @BeforeEach
     void setUpSecurityContext() {
@@ -130,4 +138,37 @@ class ChatbotControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.messages[0].content").value("Sửa CV giúp tôi"));
     }
+
+    @Test
+    @DisplayName("POST /api/v1/chat/message - Trả về HTTP 429 Too Many Requests khi vượt Rate Limit")
+    void sendMessage_RateLimitExceeded_Returns429() throws Exception {
+        ChatbotController.ChatRequest request = new ChatbotController.ChatRequest("Tư vấn CV");
+        doThrow(new RateLimitExceededException("Bạn đã gửi quá nhiều tin nhắn. Vui lòng đợi 30 giây.", 30L))
+                .when(chatRateLimiterService).checkChatRateLimit(eq("candidate@hirify.vn"), anyString());
+
+        mockMvc.perform(post("/api/v1/chat/message")
+                        .header("X-Forwarded-For", "203.0.113.10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string(HttpHeaders.RETRY_AFTER, "30"))
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("Bạn đã gửi quá nhiều tin nhắn. Vui lòng đợi 30 giây."))
+                .andExpect(jsonPath("$.data.retryAfterSeconds").value(30));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/chat/messages/{messageId}/feedback - Ghi nhận đánh giá phản hồi AI thành công")
+    void recordFeedback_Success() throws Exception {
+        com.example.jobportal.dto.request.ChatMessageFeedbackRequest req =
+                new com.example.jobportal.dto.request.ChatMessageFeedbackRequest("GOOD", "Rất đầy đủ");
+
+        mockMvc.perform(post("/api/v1/chat/messages/10/feedback")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("Đã ghi nhận đánh giá của bạn. Cảm ơn bạn!"));
+    }
+
 }

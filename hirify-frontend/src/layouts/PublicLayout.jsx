@@ -1,8 +1,9 @@
-import { Bell, Menu, X } from 'lucide-react'
+import { Menu, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import Logo from '../components/Logo'
 import { useAuth } from '../context/AuthContext'
+import NotificationDropdown from '../components/NotificationDropdown'
 
 const navItems = [
   { to: '/', label: 'Trang chủ', end: true },
@@ -53,7 +54,7 @@ export default function PublicLayout() {
           <div className="hidden items-center gap-3 justify-self-end lg:flex">
             {user ? (
               <>
-                <button className="grid h-11 w-11 place-items-center rounded-lg text-muted transition-colors hover:bg-jade-50 hover:text-ink" aria-label="Thông báo"><Bell size={19} /></button>
+                <NotificationDropdown />
                 <Link viewTransition to={dashboardPath} className="group inline-flex items-center gap-3 rounded-xl border border-[#dfe3dc] bg-white px-3 py-2 transition-[border-color,box-shadow] duration-200 hover:border-[#c7d0bd] hover:shadow-sm">
                   <span className="grid h-9 w-9 place-items-center rounded-lg bg-jade-200 text-sm font-semibold text-jade-900">{user.avatar}</span>
                   <span className="min-w-0 leading-tight">

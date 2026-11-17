@@ -9,13 +9,12 @@ import {
   X,
   RefreshCw,
   AlertCircle,
-  ChevronLeft,
-  ChevronRight,
   Sparkles,
   Calendar
 } from 'lucide-react';
 import api from '../../services/api';
 import AIMarkdown from '../../components/AIMarkdown';
+import Pagination from '../../components/Pagination';
 
 export default function AdminChatLogs() {
   const [logs, setLogs] = useState([]);
@@ -48,10 +47,13 @@ export default function AdminChatLogs() {
       });
 
       if (response.data && response.data.success) {
-        const pageData = response.data.data;
+        const pageData = response.data.data?.content
+          ? response.data.data
+          : response.data.data?.data || response.data.data || {};
+        const total = Number(pageData.totalElements ?? pageData.page?.totalElements ?? pageData.content?.length ?? 0);
         setLogs(pageData.content || []);
-        setTotalPages(pageData.totalPages || 0);
-        setTotalElements(pageData.totalElements || 0);
+        setTotalPages(Number(pageData.totalPages ?? pageData.page?.totalPages ?? (total > 0 ? Math.ceil(total / pageSize) : 0)));
+        setTotalElements(total);
       } else {
         setError(response.data?.message || 'Không thể tải nhật ký trò chuyện.');
       }
@@ -276,32 +278,13 @@ export default function AdminChatLogs() {
         )}
 
         {/* Thanh Phân trang */}
-        {totalPages > 1 && (
-          <div className="p-4 bg-gray-50 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-gray-600">
-            <div>
-              Hiển thị <span className="font-semibold text-gray-900">{logs.length}</span> / <span className="font-semibold text-gray-900">{totalElements}</span> bản ghi
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setPage((prev) => Math.max(0, prev - 1))}
-                disabled={page === 0 || loading}
-                className="p-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="px-3 py-1 font-medium text-gray-700">
-                Trang {page + 1} / {totalPages}
-              </span>
-              <button
-                onClick={() => setPage((prev) => Math.min(totalPages - 1, prev + 1))}
-                disabled={page >= totalPages - 1 || loading}
-                className="p-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalElements={totalElements}
+          pageSize={pageSize}
+          onPageChange={setPage}
+        />
       </div>
 
       {/* Modal Xem chi tiết phiên trò chuyện */}

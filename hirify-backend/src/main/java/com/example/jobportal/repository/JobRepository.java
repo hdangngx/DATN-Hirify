@@ -44,6 +44,25 @@ public interface JobRepository extends JpaRepository<Job, Long> {
             SELECT DISTINCT j
             FROM Job j
             LEFT JOIN j.skills s
+            WHERE j.status IN :statuses
+            AND (
+                :keyword = ''
+                OR LOWER(j.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR LOWER(j.description) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR LOWER(j.company.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR LOWER(s.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+            )
+            """)
+    Page<Job> searchForAdmin(
+            @Param("statuses") List<JobStatus> statuses,
+            @Param("keyword") String keyword,
+            Pageable pageable
+    );
+
+    @Query("""
+            SELECT DISTINCT j
+            FROM Job j
+            LEFT JOIN j.skills s
             WHERE j.status = :status
             AND (
                 :keyword = ''

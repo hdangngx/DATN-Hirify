@@ -11,6 +11,7 @@ import Companies from './pages/public/Companies'
 import CompanyDetail from './pages/public/CompanyDetail'
 import Login from './pages/public/Login'
 import Register from './pages/public/Register'
+import VerifyRegistration from './pages/public/VerifyRegistration'
 import ForgotPassword from './pages/public/ForgotPassword'
 import NotFound from './pages/public/NotFound'
 import CandidateDashboard from './pages/candidate/Dashboard'
@@ -56,6 +57,7 @@ export default function App() {
         {/* Luồng Xác thực (Authentication) */}
         <Route path="login" element={<Login />} />
         <Route path="register" element={<Register />} />
+        <Route path="verify-registration" element={<VerifyRegistration />} />
         <Route path="forgot-password" element={<ForgotPassword />} />
 
         {/* Khu vực Ứng viên (Candidate) */}

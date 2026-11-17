@@ -8,6 +8,8 @@ import com.example.jobportal.exception.UnauthorizedException;
 import com.example.jobportal.repository.*;
 import com.example.jobportal.service.EmailService;
 import com.example.jobportal.service.InterviewService;
+import com.example.jobportal.service.NotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +27,8 @@ public class InterviewServiceImpl implements InterviewService {
     private final UserRepository userRepository;
     private final CompanyRecruiterRepository companyRecruiterRepository;
     private final EmailService emailService;
+    @Autowired(required = false)
+    private NotificationService notificationService;
 
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy");
 
@@ -67,6 +71,12 @@ public class InterviewServiceImpl implements InterviewService {
 
         // Gửi email thông báo tự động cho ứng viên
         User candidateUser = application.getCandidateInfo().getUser();
+        if (notificationService != null && candidateUser != null) {
+            notificationService.createNotification(candidateUser, "Mời phỏng vấn",
+                    "Bạn được mời phỏng vấn cho vị trí " + application.getJob().getTitle()
+                            + " vào " + saved.getInterviewTime().format(FORMATTER),
+                    NotificationType.INTERVIEW, saved.getId(), "/candidate/interviews");
+        }
         if (candidateUser != null && candidateUser.getEmail() != null) {
             String timeFormatted = saved.getInterviewTime().format(FORMATTER);
             emailService.sendInterviewEmail(

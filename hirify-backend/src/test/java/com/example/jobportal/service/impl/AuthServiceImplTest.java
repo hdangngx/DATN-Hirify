@@ -11,6 +11,8 @@ import com.example.jobportal.exception.BadRequestException;
 import com.example.jobportal.repository.RoleRepository;
 import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.security.JwtTokenProvider;
+import com.example.jobportal.service.EmailService;
+import com.example.jobportal.service.OtpStorageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,6 +44,12 @@ class AuthServiceImplTest {
 
     @Mock
     private JwtTokenProvider tokenProvider;
+
+    @Mock
+    private OtpStorageService otpStorageService;
+
+    @Mock
+    private EmailService emailService;
 
     @InjectMocks
     private AuthServiceImpl authService;
@@ -132,15 +140,21 @@ class AuthServiceImplTest {
         when(userRepository.existsByEmail("newuser@hirify.vn")).thenReturn(false);
         when(roleRepository.findByName(RoleName.ROLE_CANDIDATE)).thenReturn(Optional.of(candidateRole));
         when(passwordEncoder.encode("Password123!")).thenReturn("encoded_pass");
-        when(userRepository.save(any(User.class))).thenReturn(sampleUser);
-        when(tokenProvider.generateAccessToken(any())).thenReturn("new_access_token");
 
         AuthResponse response = authService.register(request);
 
         assertThat(response).isNotNull();
-        assertThat(response.getMessage()).contains("Đăng ký tài khoản thành công");
+        assertThat(response.getMessage()).contains("xác thực OTP");
 
-        verify(userRepository).save(any(User.class));
+        verify(userRepository, never()).save(any(User.class));
+        verify(otpStorageService).savePendingRegistration(
+                eq("newuser@hirify.vn"),
+                eq("encoded_pass"),
+                eq("Lê Văn B"),
+                eq("ROLE_CANDIDATE")
+        );
+        verify(otpStorageService).saveOtp(eq("newuser@hirify.vn"), anyString());
+        verify(emailService).sendRegistrationOtpEmail(eq("newuser@hirify.vn"), anyString());
     }
 
     @Test

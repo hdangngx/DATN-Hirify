@@ -5,6 +5,7 @@
 
 -- Xóa bảng theo thứ tự phụ thuộc khóa ngoại
 DROP TABLE IF EXISTS applications CASCADE;
+DROP TABLE IF EXISTS notifications CASCADE;
 DROP TABLE IF EXISTS resumes CASCADE;
 DROP TABLE IF EXISTS job_skills CASCADE;
 DROP TABLE IF EXISTS saved_jobs CASCADE;
@@ -16,6 +17,7 @@ DROP TABLE IF EXISTS skills CASCADE;
 -- Bảng cũ, giữ DROP để dọn schema legacy
 DROP TABLE IF EXISTS recruiter_profiles CASCADE;
 DROP TABLE IF EXISTS candidate_profiles CASCADE;
+DROP TABLE IF EXISTS chat_messages CASCADE;
 DROP TABLE IF EXISTS chat_sessions CASCADE;
 DROP TABLE IF EXISTS companies CASCADE;
 DROP TABLE IF EXISTS users CASCADE;
@@ -49,6 +51,19 @@ CREATE TABLE users (
         FOREIGN KEY (role_id)
         REFERENCES roles(id)
         ON DELETE RESTRICT
+);
+
+CREATE TABLE notifications (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title VARCHAR(255) NOT NULL,
+    content TEXT NOT NULL,
+    type VARCHAR(50) NOT NULL,
+    reference_id BIGINT,
+    reference_url VARCHAR(255),
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP
 );
 
 -- =============================================================================
@@ -253,6 +268,26 @@ CREATE TABLE chat_sessions (
         REFERENCES users(id)
         ON DELETE CASCADE
 );
+
+-- =============================================================================
+-- 12.1. CHAT MESSAGES (Chuẩn hóa lưu trữ từng tin nhắn)
+-- =============================================================================
+CREATE TABLE chat_messages (
+    id BIGSERIAL PRIMARY KEY,
+    session_id BIGINT NOT NULL,
+    sender VARCHAR(20) NOT NULL,
+    content TEXT NOT NULL,
+    feedback VARCHAR(20),
+    feedback_note TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_chat_messages_session
+        FOREIGN KEY (session_id)
+        REFERENCES chat_sessions(id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX idx_chat_messages_session ON chat_messages(session_id);
 
 -- =============================================================================
 -- 13. CV SECURITY CHECKS (Bổ sung lưu vết kiểm tra an toàn tệp)

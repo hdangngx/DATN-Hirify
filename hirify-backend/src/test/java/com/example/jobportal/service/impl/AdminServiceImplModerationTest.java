@@ -36,6 +36,7 @@ class AdminServiceImplModerationTest {
     @Mock private JobRepository jobRepository;
     @Mock private ApplicationRepository applicationRepository;
     @Mock private ChatSessionRepository chatSessionRepository;
+    @Mock private ChatMessageRepository chatMessageRepository;
     @Mock private SecurityTransformerScannerService securityScannerService;
 
     @InjectMocks

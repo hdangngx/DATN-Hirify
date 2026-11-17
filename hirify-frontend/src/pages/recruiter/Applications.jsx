@@ -18,6 +18,7 @@ import applicationApi from '../../services/applicationApi'
 import { openResumePdf } from '../../services/resumeFileService'
 import api from '../../services/api'
 import interviewApi from '../../services/interviewApi'
+import Pagination from '../../components/Pagination'
 
 const statuses = [
   { value: 'PENDING', label: 'Chờ xử lý' },
@@ -55,6 +56,10 @@ export default function RecruiterApplications() {
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedJob, setSelectedJob] = useState('ALL')
   const [selectedStatus, setSelectedStatus] = useState('ALL')
+  const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
+  const [totalElements, setTotalElements] = useState(0)
+  const pageSize = 10
 
   // State cho Modal AI Candidate Matching (giữ nguyên gốc)
   const [aiModalOpen, setAiModalOpen] = useState(false)
@@ -79,6 +84,7 @@ export default function RecruiterApplications() {
   useEffect(() => {
     let cancelled = false
     setApplications([])
+    setPage(0)
     setSelectedJob('ALL')
     setSelectedStatus('ALL')
     setError('')
@@ -94,8 +100,12 @@ export default function RecruiterApplications() {
     setLoading(true)
     async function loadApplications() {
       try {
-        const data = await applicationApi.getCompanyApplications(companyId)
+        const data = await applicationApi.getCompanyApplications(companyId, page, pageSize)
         if (!cancelled) setApplications(Array.isArray(data) ? data : data?.content || [])
+        if (!cancelled) {
+          setTotalPages(data?.totalPages || 1)
+          setTotalElements(data?.totalElements || data?.content?.length || (Array.isArray(data) ? data.length : 0))
+        }
       } catch (err) {
         if (!cancelled) setError(errorMessage(err, 'Không thể tải hồ sơ ứng viên.'))
       } finally {
@@ -107,7 +117,7 @@ export default function RecruiterApplications() {
     return () => {
       cancelled = true
     }
-  }, [companyId])
+  }, [companyId, page])
 
   const jobOptions = useMemo(
     () => [...new Set(applications.map((app) => app.jobTitle).filter(Boolean))],
@@ -304,7 +314,7 @@ export default function RecruiterApplications() {
               placeholder="Tên ứng viên, email, vị trí..."
               className="w-full rounded-lg border border-slate-200 py-2 pl-10 pr-4 text-sm outline-none focus:border-jade-500 focus:ring-1 focus:ring-jade-500"
               value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
+              onChange={(event) => { setSearchTerm(event.target.value); setPage(0) }}
             />
           </div>
           <div className="flex flex-wrap gap-3">
@@ -312,7 +322,7 @@ export default function RecruiterApplications() {
               aria-label="Lọc vị trí"
               className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
               value={selectedJob}
-              onChange={(event) => setSelectedJob(event.target.value)}
+              onChange={(event) => { setSelectedJob(event.target.value); setPage(0) }}
             >
               <option value="ALL">Tất cả vị trí</option>
               {jobOptions.map((job) => (
@@ -325,7 +335,7 @@ export default function RecruiterApplications() {
               aria-label="Lọc trạng thái"
               className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
               value={selectedStatus}
-              onChange={(event) => setSelectedStatus(event.target.value)}
+              onChange={(event) => { setSelectedStatus(event.target.value); setPage(0) }}
             >
               <option value="ALL">Tất cả trạng thái</option>
               {statuses.map((s) => (
@@ -447,6 +457,13 @@ export default function RecruiterApplications() {
             </table>
           </div>
         )}
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalElements={totalElements}
+          pageSize={pageSize}
+          onPageChange={setPage}
+        />
       </div>
 
       {/* Modal Đặt lịch phỏng vấn cho Recruiter */}

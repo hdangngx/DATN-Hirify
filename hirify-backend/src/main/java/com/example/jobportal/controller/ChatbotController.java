@@ -3,12 +3,17 @@ package com.example.jobportal.controller;
 import com.example.jobportal.dto.response.ApiResponse;
 import com.example.jobportal.dto.response.ChatSessionDetailResponse;
 import com.example.jobportal.dto.response.ChatSessionResponse;
+import com.example.jobportal.dto.request.ChatMessageFeedbackRequest;
 import com.example.jobportal.security.UserPrincipal;
+import com.example.jobportal.service.ChatRateLimiterService;
 import com.example.jobportal.service.GeminiChatService;
+import com.example.jobportal.service.ChatPersistenceService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -24,12 +29,17 @@ public class ChatbotController {
 
     private final GeminiChatService geminiChatService;
 
+    private final ChatPersistenceService chatPersistenceService;
+
+    @Autowired(required = false)
+    private ChatRateLimiterService chatRateLimiterService;
+
     public record ChatRequest(
             @NotBlank(message = "Tin nhắn không được để trống")
             @Size(max = 2000, message = "Tin nhắn tối đa 2000 ký tự")
             String message,
             Long sessionId // Bổ sung sessionId để phân biệt phiên cũ hay phiên mới
-    ){
+    ) {
         // Constructor 1 tham số giúp tương thích ngược 100% với ChatbotControllerTest và code cũ
         public ChatRequest(String message) {
             this(message, null);
@@ -39,7 +49,10 @@ public class ChatbotController {
     @PostMapping(value = "/message", produces = MediaType.APPLICATION_JSON_VALUE + ";charset=UTF-8")
     public ResponseEntity<ApiResponse<Map<String, Object>>> send(
             @Valid @RequestBody ChatRequest request,
-            @AuthenticationPrincipal UserPrincipal user) {
+            @AuthenticationPrincipal UserPrincipal user,
+            HttpServletRequest httpRequest) {
+
+        enforceRateLimit(user, httpRequest);
 
         boolean recruiter = user.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_RECRUITER"));
@@ -97,19 +110,46 @@ public class ChatbotController {
         return ResponseEntity.ok(ApiResponse.success("Xóa phiên trò chuyện thành công", null));
     }
 
-    @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public org.springframework.web.servlet.mvc.method.annotation.SseEmitter streamMessage(
-            @Valid @RequestBody ChatRequest request,
+    /**
+     * BỔ SUNG: POST /api/v1/chat/messages/{messageId}/feedback (Mục 6.1)
+     * Ghi nhận đánh giá Hữu ích (GOOD) hoặc Báo sai (BAD) cho từng tin nhắn của AI
+     */
+    @PostMapping("/messages/{messageId}/feedback")
+    public ResponseEntity<ApiResponse<Void>> recordFeedback(
+            @PathVariable Long messageId,
+            @Valid @RequestBody ChatMessageFeedbackRequest request,
             @AuthenticationPrincipal UserPrincipal user) {
 
-        boolean recruiter = user.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_RECRUITER"));
-
-        return geminiChatService.streamChat(
-                request.message().trim(),
-                recruiter,
+        chatPersistenceService.recordFeedback(
                 user.getUsername(),
-                request.sessionId()
+                messageId,
+                request.getFeedback(),
+                request.getNote()
         );
+        return ResponseEntity.ok(ApiResponse.success("Đã ghi nhận đánh giá của bạn. Cảm ơn bạn!", null));
+    }
+
+    private void enforceRateLimit(UserPrincipal user, HttpServletRequest httpRequest) {
+        if (chatRateLimiterService == null) {
+            return;
+        }
+        String userEmail = user != null ? user.getUsername() : null;
+        String clientIp = extractClientIp(httpRequest);
+        chatRateLimiterService.checkChatRateLimit(userEmail, clientIp);
+    }
+
+    private String extractClientIp(HttpServletRequest request) {
+        if (request == null) {
+            return null;
+        }
+        String forwardedFor = request.getHeader("X-Forwarded-For");
+        if (forwardedFor != null && !forwardedFor.isBlank()) {
+            return forwardedFor.split(",")[0].trim();
+        }
+        String realIp = request.getHeader("X-Real-IP");
+        if (realIp != null && !realIp.isBlank()) {
+            return realIp.trim();
+        }
+        return request.getRemoteAddr();
     }
 }
