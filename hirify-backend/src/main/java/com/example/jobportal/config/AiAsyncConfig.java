@@ -29,6 +29,24 @@ public class AiAsyncConfig {
         return executor;
     }
 
+    @Bean(name = "aiStreamExecutor")
+    public Executor aiStreamExecutor(
+            @Value("${app.ai.executor.stream.core-size:8}") int coreSize,
+            @Value("${app.ai.executor.stream.max-size:32}") int maxSize,
+            @Value("${app.ai.executor.stream.queue-capacity:100}") int queueCapacity
+    ) {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(coreSize);
+        executor.setMaxPoolSize(maxSize);
+        executor.setQueueCapacity(queueCapacity);
+        executor.setThreadNamePrefix("ai-stream-");
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(15);
+        executor.initialize();
+        return executor;
+    }
+
     @Bean(name = "cvParsingExecutor")
     public Executor cvParsingExecutor(
             @Value("${app.ai.executor.cv-parsing.core-size:2}") int coreSize,
