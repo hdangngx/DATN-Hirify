@@ -18,6 +18,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Service
@@ -342,6 +344,27 @@ public class CvParsingServiceImpl implements CvParsingService {
         if (parsed.getSummary() != null) parsed.setSummary(parsed.getSummary().trim());
         if (parsed.getEducation() != null) parsed.setEducation(parsed.getEducation().trim());
         if (parsed.getWorkExperience() != null) parsed.setWorkExperience(parsed.getWorkExperience().trim());
+
+        String workExperience = parsed.getWorkExperience();
+        if (workExperience == null || workExperience.isBlank()) {
+            parsed.setExperienceYears(0);
+        } else {
+            Matcher yearMatcher = Pattern.compile("\\b(19|20)\\d{2}\\b").matcher(workExperience);
+            int earliestYear = Integer.MAX_VALUE;
+            while (yearMatcher.find()) {
+                earliestYear = Math.min(earliestYear, Integer.parseInt(yearMatcher.group()));
+            }
+            if (earliestYear != Integer.MAX_VALUE) {
+                int yearsSinceStart = Math.max(0, java.time.Year.now().getValue() - earliestYear);
+                parsed.setExperienceYears(Math.min(parsed.getExperienceYears(), yearsSinceStart));
+            }
+        }
+
+        if (parsed.getHeadline() != null
+                && parsed.getDesiredPosition() != null
+                && parsed.getHeadline().equalsIgnoreCase(parsed.getDesiredPosition())) {
+            parsed.setDesiredPosition("");
+        }
 
         return parsed;
     }

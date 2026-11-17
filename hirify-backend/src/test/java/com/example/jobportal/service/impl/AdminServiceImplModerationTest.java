@@ -68,7 +68,7 @@ class AdminServiceImplModerationTest {
     @DisplayName("2.1a. getJobs (AdminJobs.jsx) - Tích hợp nhãn cảnh báo AI, điểm tin cậy trustScore và riskLevel cho tin tuyển dụng")
     void getJobs_CalculatesAiWarningAndTrustScoreForAdmin() {
         // Arrange
-        when(jobRepository.findAll(any(Pageable.class)))
+        when(jobRepository.searchForAdmin(any(), anyString(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(sampleJob)));
 
         // Mô phỏng AI Scanner phát hiện từ khóa nghi vấn (SUSPICIOUS score = 0.65 => trustScore = (1 - 0.65)*100 = 35%)
@@ -97,7 +97,7 @@ class AdminServiceImplModerationTest {
     @DisplayName("2.1b. getAllCompanies (AdminCompanies.jsx) - Tích hợp điểm tin cậy và cảnh báo AI cho danh sách Công ty Quản trị")
     void getAllCompanies_CalculatesTrustScoreAndRiskLevelForAdminCompanies() {
         // Arrange
-        when(companyRepository.findAll(any(Pageable.class)))
+        when(companyRepository.searchForAdmin(anyString(), anyString(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(sampleCompany)));
         when(jobRepository.countByCompanyIdAndStatus(1L, JobStatus.PUBLISHED)).thenReturn(0L);
 
