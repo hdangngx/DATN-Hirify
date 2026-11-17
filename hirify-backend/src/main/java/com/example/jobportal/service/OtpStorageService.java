@@ -3,7 +3,7 @@ package com.example.jobportal.service;
 public interface OtpStorageService {
 
     /**
-     * Lưu trữ mã OTP theo Email (TTL 10 phút)
+     * Lưu trữ mã OTP theo Email (TTL 3 phút), đồng thời áp dụng cooldown gửi lại.
      */
     void saveOtp(String email, String otp);
 
@@ -51,4 +51,15 @@ public interface OtpStorageService {
      * Xóa toàn bộ OTP và đếm số lần thử của Email
      */
     void clearOtp(String email);
+
+    void savePendingRegistration(
+            String email,
+            String encodedPassword,
+            String fullName,
+            String roleName
+    );
+
+    PendingRegistration getPendingRegistration(String email);
+
+    void clearPendingRegistration(String email);
 }

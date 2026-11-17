@@ -6,6 +6,7 @@ import StatusBadge from '../../components/StatusBadge'
 import applicationApi from '../../services/applicationApi'
 import { openResumePdf } from '../../services/resumeFileService'
 import interviewApi from '../../services/interviewApi'
+import Pagination from '../../components/Pagination'
 
 export default function CandidateApplications() {
   const [applications, setApplications] = useState([])
@@ -13,6 +14,10 @@ export default function CandidateApplications() {
   const [status, setStatus] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
+  const [totalElements, setTotalElements] = useState(0)
+  const pageSize = 10
 
   // State cho Modal xem chi tiết Lịch phỏng vấn
   const [interviewDetail, setInterviewDetail] = useState(null)
@@ -21,14 +26,16 @@ export default function CandidateApplications() {
 
   useEffect(() => {
     loadApplications()
-  }, [])
+  }, [page])
 
   async function loadApplications() {
     try {
       setLoading(true)
       setError('')
-      const data = await applicationApi.getMyApplications(0, 100)
+        const data = await applicationApi.getMyApplications(page, pageSize)
       setApplications(Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : [])
+        setTotalPages(data?.totalPages || 1)
+        setTotalElements(data?.totalElements || data?.content?.length || (Array.isArray(data) ? data.length : 0))
     } catch (err) {
       setApplications([])
       setError(err?.response?.data?.message || 'Không thể tải hồ sơ đã ứng tuyển.')
@@ -91,11 +98,11 @@ export default function CandidateApplications() {
             <input
               className="input pl-10"
               value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
+              onChange={(e) => { setKeyword(e.target.value); setPage(0) }}
               placeholder="Tìm theo vị trí hoặc công ty..."
             />
           </div>
-          <select className="input sm:w-52" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <select className="input sm:w-52" value={status} onChange={(e) => { setStatus(e.target.value); setPage(0) }}>
             <option value="">Tất cả trạng thái</option>
             <option value="PENDING">Chờ xử lý</option>
             <option value="REVIEWING">Đang xem xét</option>
@@ -159,6 +166,13 @@ export default function CandidateApplications() {
               Chưa có hồ sơ ứng tuyển phù hợp.
             </div>
           )}
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalElements={totalElements}
+            pageSize={pageSize}
+            onPageChange={setPage}
+          />
         </div>
       )}
 

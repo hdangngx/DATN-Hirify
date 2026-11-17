@@ -15,6 +15,11 @@ import com.example.jobportal.entity.JobStatus;
 import com.example.jobportal.entity.RoleName;
 import com.example.jobportal.entity.Skill;
 import com.example.jobportal.entity.User;
+import com.example.jobportal.entity.ChatMessage;
+import com.example.jobportal.entity.NotificationType;
+import com.example.jobportal.entity.CompanyRecruiter;
+import com.example.jobportal.entity.CompanyRecruiterStatus;
+import com.example.jobportal.repository.ChatMessageRepository;
 import com.example.jobportal.exception.BadRequestException;
 import com.example.jobportal.exception.ResourceNotFoundException;
 import com.example.jobportal.repository.ApplicationRepository;
@@ -25,6 +30,8 @@ import com.example.jobportal.repository.JobRepository;
 import com.example.jobportal.repository.SkillRepository;
 import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.service.AdminService;
+import com.example.jobportal.service.NotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.example.jobportal.service.SecurityTransformerScannerService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,6 +44,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -55,8 +63,23 @@ public class AdminServiceImpl implements AdminService {
     private final JobRepository jobRepository;
     private final ApplicationRepository applicationRepository;
     private final ChatSessionRepository chatSessionRepository;
+    private final ChatMessageRepository chatMessageRepository;
     private final SecurityTransformerScannerService securityScannerService;
     private final ObjectMapper objectMapper = new ObjectMapper();
+    @Autowired(required = false)
+    private NotificationService notificationService;
+
+    private void notifyCompanyRecruiters(Company company, String title, String content,
+                                         NotificationType type, Long referenceId, String referenceUrl) {
+        if (notificationService == null || company == null) {
+            return;
+        }
+        companyRecruiterRepository.findByCompany_IdAndStatus(company.getId(), CompanyRecruiterStatus.APPROVED)
+                .stream()
+                .map(CompanyRecruiter::getRecruiter)
+                .distinct()
+                .forEach(user -> notificationService.createNotification(user, title, content, type, referenceId, referenceUrl));
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -67,6 +90,7 @@ public class AdminServiceImpl implements AdminService {
         long totalCompanies = companyRepository.count();
         long totalJobs = jobRepository.count();
         long totalApplications = applicationRepository.count();
+        long totalChatSessions = chatSessionRepository.count();
 
         return AdminDashboardResponse.builder()
                 .totalUsers(totalUsers)
@@ -75,6 +99,7 @@ public class AdminServiceImpl implements AdminService {
                 .totalCompanies(totalCompanies)
                 .totalJobs(totalJobs)
                 .totalApplications(totalApplications)
+                .totalChatSessions(totalChatSessions)
                 .build();
     }
 
@@ -161,25 +186,10 @@ public class AdminServiceImpl implements AdminService {
     @Transactional(readOnly = true)
     public Page<JobResponse> getJobs(String status, String keyword, int page, int size) {
         Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), Sort.by("createdAt").descending());
-
-        if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status)) {
-            String cleanStatus = status.trim().toUpperCase();
-            if ("PENDING".equals(cleanStatus) || "PENDING_APPROVAL".equals(cleanStatus)) {
-                List<JobStatus> pendingStatuses = List.of(JobStatus.PENDING_APPROVAL, JobStatus.DRAFT);
-                return jobRepository.findByStatusIn(pendingStatuses, pageable).map(this::mapToJobResponse);
-            } else if ("REJECTED_CLOSED".equals(cleanStatus) || "CLOSED_REJECTED".equals(cleanStatus)) {
-                List<JobStatus> rejectedClosedStatuses = List.of(JobStatus.REJECTED, JobStatus.CLOSED);
-                return jobRepository.findByStatusIn(rejectedClosedStatuses, pageable).map(this::mapToJobResponse);
-            } else {
-                try {
-                    JobStatus jobStatus = JobStatus.valueOf(cleanStatus);
-                    return jobRepository.findByStatus(jobStatus, pageable).map(this::mapToJobResponse);
-                } catch (IllegalArgumentException ignored) {
-                }
-            }
-        }
-
-        return jobRepository.findAll(pageable).map(this::mapToJobResponse);
+        List<JobStatus> statuses = getAdminJobStatuses(status);
+        String normalizedKeyword = keyword == null ? "" : keyword.trim();
+        return jobRepository.searchForAdmin(statuses, normalizedKeyword, pageable)
+                .map(this::mapToJobResponse);
     }
 
     @Override
@@ -194,8 +204,30 @@ public class AdminServiceImpl implements AdminService {
     @Transactional(readOnly = true)
     public Page<CompanyPublicResponse> getAllCompanies(String keyword, String status, int page, int size) {
         Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), Sort.by("name").ascending());
-        Page<Company> companyPage = companyRepository.findAll(pageable);
+        String normalizedKeyword = keyword == null ? "" : keyword.trim();
+        String normalizedStatus = status == null || "ALL".equalsIgnoreCase(status) ? "" : status.trim();
+        Page<Company> companyPage = companyRepository.searchForAdmin(normalizedKeyword, normalizedStatus, pageable);
         return companyPage.map(this::mapToCompanyPublicResponse);
+    }
+
+    private List<JobStatus> getAdminJobStatuses(String status) {
+        if (status == null || status.isBlank() || "ALL".equalsIgnoreCase(status)) {
+            return List.of(JobStatus.values());
+        }
+
+        String cleanStatus = status.trim().toUpperCase();
+        if ("PENDING".equals(cleanStatus) || "PENDING_APPROVAL".equals(cleanStatus)) {
+            return List.of(JobStatus.PENDING_APPROVAL, JobStatus.DRAFT);
+        }
+        if ("REJECTED_CLOSED".equals(cleanStatus) || "CLOSED_REJECTED".equals(cleanStatus)) {
+            return List.of(JobStatus.REJECTED, JobStatus.CLOSED);
+        }
+
+        try {
+            return List.of(JobStatus.valueOf(cleanStatus));
+        } catch (IllegalArgumentException ignored) {
+            return List.of(JobStatus.values());
+        }
     }
 
     @Override
@@ -205,7 +237,11 @@ public class AdminServiceImpl implements AdminService {
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
 
         job.setStatus(JobStatus.PUBLISHED);
-        return mapToJobResponse(jobRepository.save(job));
+        Job saved = jobRepository.save(job);
+        notifyCompanyRecruiters(job.getCompany(), "Tin tuyển dụng đã được duyệt",
+                "Tin " + job.getTitle() + " đã được Admin duyệt.", NotificationType.JOB_STATUS,
+                job.getId(), "/recruiter/jobs");
+        return mapToJobResponse(saved);
     }
 
     @Override
@@ -215,7 +251,11 @@ public class AdminServiceImpl implements AdminService {
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
 
         job.setStatus(JobStatus.REJECTED);
-        return mapToJobResponse(jobRepository.save(job));
+        Job saved = jobRepository.save(job);
+        notifyCompanyRecruiters(job.getCompany(), "Tin tuyển dụng bị từ chối",
+                "Tin " + job.getTitle() + " đã bị Admin từ chối.", NotificationType.JOB_STATUS,
+                job.getId(), "/recruiter/jobs");
+        return mapToJobResponse(saved);
     }
 
     @Override
@@ -237,7 +277,11 @@ public class AdminServiceImpl implements AdminService {
                 .orElseThrow(() -> new ResourceNotFoundException("Company", "id", companyId));
 
         company.setStatus("APPROVED");
-        return mapToCompanyPublicResponse(companyRepository.save(company));
+        Company saved = companyRepository.save(company);
+        notifyCompanyRecruiters(company, "Công ty đã được duyệt",
+                "Công ty " + company.getName() + " đã được Admin phê duyệt.", NotificationType.COMPANY_STATUS,
+                company.getId(), "/recruiter/company");
+        return mapToCompanyPublicResponse(saved);
     }
 
     @Override
@@ -247,7 +291,11 @@ public class AdminServiceImpl implements AdminService {
                 .orElseThrow(() -> new ResourceNotFoundException("Company", "id", companyId));
 
         company.setStatus("REJECTED");
-        return mapToCompanyPublicResponse(companyRepository.save(company));
+        Company saved = companyRepository.save(company);
+        notifyCompanyRecruiters(company, "Công ty bị từ chối",
+                "Công ty " + company.getName() + " đã bị Admin từ chối.", NotificationType.COMPANY_STATUS,
+                company.getId(), "/recruiter/company");
+        return mapToCompanyPublicResponse(saved);
     }
 
     @Override
@@ -279,7 +327,18 @@ public class AdminServiceImpl implements AdminService {
     private AdminChatLogResponse mapToAdminChatLogResponse(ChatSession session) {
         User user = session.getUser();
         List<Map<String, String>> parsedMessages = new ArrayList<>();
-        if (session.getMessages() != null && !session.getMessages().isBlank()) {
+
+        // 1. Ưu tiên đọc từ bảng chuẩn hóa chat_messages
+        List<ChatMessage> dbMessages = chatMessageRepository.findBySessionIdOrderByIdAsc(session.getId());
+        if (dbMessages != null && !dbMessages.isEmpty()) {
+            for (ChatMessage m : dbMessages) {
+                Map<String, String> map = new HashMap<>();
+                map.put("sender", m.getSender());
+                map.put("content", m.getContent());
+                parsedMessages.add(map);
+            }
+        } else if (session.getMessages() != null && !session.getMessages().isBlank()) {
+            // 2. Fallback đọc dữ liệu JSON cũ
             try {
                 parsedMessages = objectMapper.readValue(
                         session.getMessages(),

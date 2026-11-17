@@ -2,9 +2,10 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   Search, Filter, CheckCircle, XCircle, Trash2, Eye,
   Building2, MapPin, Globe, Users, Briefcase, AlertCircle,
-  RefreshCw, ChevronLeft, ChevronRight, X, ExternalLink
+  RefreshCw, X, ExternalLink
 } from 'lucide-react';
 import api from '../../services/api';
+import Pagination from '../../components/Pagination';
 
 const Companies = () => {
   // State quản lý dữ liệu & phân trang
@@ -53,12 +54,15 @@ const Companies = () => {
       if (statusFilter !== 'ALL') params.status = statusFilter;
 
       const response = await api.get('/admin/companies', { params });
-      const responseData = response.data?.data || response.data;
+      const responseData = response.data?.data?.content
+        ? response.data.data
+        : response.data?.data?.data || response.data?.data || response.data;
 
       if (responseData && responseData.content) {
         setCompanies(responseData.content);
-        setTotalPages(responseData.totalPages || 1);
-        setTotalElements(responseData.totalElements || 0);
+        const total = Number(responseData.totalElements ?? responseData.page?.totalElements ?? responseData.content.length);
+        setTotalPages(Number(responseData.totalPages ?? responseData.page?.totalPages ?? (total > 0 ? Math.ceil(total / 10) : 0)));
+        setTotalElements(total);
       } else if (Array.isArray(responseData)) {
         setCompanies(responseData);
         setTotalPages(1);
@@ -402,30 +406,13 @@ const Companies = () => {
           </div>
         )}
 
-        {/* Phân trang */}
-        {totalPages > 1 && (
-          <div className="p-4 border-t border-slate-200 flex items-center justify-between bg-slate-50">
-            <span className="text-xs text-slate-500">
-              Trang <span className="font-semibold text-slate-900">{page + 1}</span> / {totalPages} (Tổng số {totalElements} kết quả)
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                disabled={page === 0 || loading}
-                className="p-2 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-                disabled={page >= totalPages - 1 || loading}
-                className="p-2 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalElements={totalElements}
+          pageSize={10}
+          onPageChange={setPage}
+        />
       </div>
 
       {/* Modal Chi tiết Doanh nghiệp */}

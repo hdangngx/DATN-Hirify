@@ -9,6 +9,7 @@ import Logo from '../components/Logo'
 import { useAuth } from '../context/AuthContext'
 import { useCompany } from '../context/CompanyContext'
 import authService from '../services/authService'
+import NotificationDropdown from '../components/NotificationDropdown'
 
 const menus = {
   candidate: [
@@ -131,7 +132,7 @@ function DashboardShell({ companyState = null }) {
       await authService.changePassword({ currentPassword, newPassword })
       setChangeSuccess('Đổi mật khẩu thành công!')
       setTimeout(() => {
-        setChangePasswordOpen(false)
+        logout().then(() => navigate('/login', { replace: true, viewTransition: true }))
       }, 1500)
     } catch (err) {
       setChangeError(err?.response?.data?.message || err?.message || 'Không thể đổi mật khẩu. Vui lòng kiểm tra lại.')
@@ -233,6 +234,7 @@ function DashboardShell({ companyState = null }) {
                 </div>
               )}
 
+              <NotificationDropdown />
               <div ref={accountRef} className="relative shrink-0">
                 <button
                   type="button"

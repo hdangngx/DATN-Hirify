@@ -5,6 +5,7 @@ import com.example.jobportal.dto.request.ForgotPasswordRequest;
 import com.example.jobportal.dto.request.LoginRequest;
 import com.example.jobportal.dto.request.RegisterRequest;
 import com.example.jobportal.dto.request.ResetPasswordRequest;
+import com.example.jobportal.dto.request.ResendOtpRequest;
 import com.example.jobportal.dto.request.VerifyOtpRequest;
 import com.example.jobportal.dto.response.AuthResponse;
 import com.example.jobportal.dto.response.UserResponse;
@@ -20,6 +21,7 @@ import com.example.jobportal.security.JwtTokenProvider;
 import com.example.jobportal.service.AuthService;
 import com.example.jobportal.service.EmailService;
 import com.example.jobportal.service.OtpStorageService;
+import com.example.jobportal.service.PendingRegistration;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -70,8 +72,9 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new RuntimeException("Email đã được sử dụng!");
+        String email = request.getEmail().trim().toLowerCase();
+        if (userRepository.existsByEmail(email)) {
+            throw new BadRequestException("Email đã được sử dụng!");
         }
 
         RoleName targetRoleName = RoleName.ROLE_CANDIDATE;
@@ -86,24 +89,25 @@ public class AuthServiceImpl implements AuthService {
             }
         }
 
-        Role userRole = roleRepository.findByName(targetRoleName)
+        roleRepository.findByName(targetRoleName)
                 .orElseThrow(() -> new RuntimeException("Lỗi: Không tìm thấy quyền trong hệ thống!"));
 
-        User user = User.builder()
-                .email(request.getEmail())
-                .password(passwordEncoder.encode(request.getPassword()))
-                .fullName(request.getFullName())
-                .role(userRole)
-                .isActive(true)
-                .build();
+        SecureRandom random = new SecureRandom();
+        String otp = String.format("%06d", random.nextInt(1000000));
+        String encodedPassword = passwordEncoder.encode(request.getPassword());
 
-        User savedUser = userRepository.save(user);
-        String accessToken = tokenProvider.generateAccessToken(savedUser.getEmail());
+        otpStorageService.saveOtp(email, otp);
+        otpStorageService.savePendingRegistration(
+                email,
+                encodedPassword,
+                request.getFullName().trim(),
+                targetRoleName.name()
+        );
+        emailService.sendRegistrationOtpEmail(email, otp);
 
         return AuthResponse.builder()
-                .message("Đăng ký tài khoản thành công!")
-                .accessToken(accessToken)
-                .email(savedUser.getEmail())
+                .message("Đăng ký thành công. Vui lòng xác thực OTP để hoàn tất đăng ký.")
+                .email(email)
                 .build();
     }
 
@@ -122,22 +126,48 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "email", request.getEmail()));
 
         if (Boolean.FALSE.equals(user.getIsActive())) {
-            throw new BadRequestException("Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên!");
+            throw new BadRequestException("Tài khoản chưa được kích hoạt.");
         }
 
         // Sinh OTP 6 số ngẫu nhiên
         SecureRandom random = new SecureRandom();
         String otp = String.format("%06d", random.nextInt(1000000));
 
-        // Lưu vào OtpStorageService (tự động dùng In-Memory nếu Redis chưa bật)
+        // OTP bắt buộc được lưu trong Redis trước khi gửi email.
         otpStorageService.saveOtp(request.getEmail().trim(), otp);
 
-        // Gọi EmailService gửi mail OTP (có try-catch an toàn tránh chết API)
-        try {
-            emailService.sendOtpEmail(request.getEmail().trim(), otp);
-        } catch (Exception e) {
-            System.err.println("[AuthService] Gặp lỗi khi gửi email qua SMTP: " + e.getMessage());
+        // Gọi EmailService gửi mail OTP.
+        emailService.sendOtpEmail(request.getEmail().trim(), otp);
+    }
+
+    @Override
+    @Transactional
+    public void resendPasswordOtp(ResendOtpRequest request) {
+        String email = request.getEmail().trim().toLowerCase();
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "email", request.getEmail()));
+
+        if (Boolean.FALSE.equals(user.getIsActive())) {
+            throw new BadRequestException("Tài khoản chưa được kích hoạt.");
         }
+
+        String otp = String.format("%06d", new SecureRandom().nextInt(1000000));
+        otpStorageService.saveOtp(email, otp);
+        emailService.sendOtpEmail(email, otp);
+    }
+
+    @Override
+    @Transactional
+    public void resendRegistrationOtp(ResendOtpRequest request) {
+        String email = request.getEmail().trim().toLowerCase();
+        PendingRegistration pending = otpStorageService.getPendingRegistration(email);
+        if (pending == null) {
+            throw new BadRequestException("Thông tin đăng ký đã hết hạn. Vui lòng đăng ký lại.");
+        }
+
+        String otp = String.format("%06d", new SecureRandom().nextInt(1000000));
+        otpStorageService.saveOtp(email, otp);
+        emailService.sendRegistrationOtpEmail(email, otp);
     }
 
     @Override
@@ -202,6 +232,40 @@ public class AuthServiceImpl implements AuthService {
 
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
+    }
+
+    @Override
+    @Transactional
+    public void verifyRegistrationOtp(VerifyOtpRequest request) {
+        String email = request.getEmail().trim().toLowerCase();
+        otpStorageService.verifyOtp(email, request.getOtp().trim());
+
+        PendingRegistration pending = otpStorageService.getPendingRegistration(email);
+        if (pending == null) {
+            throw new BadRequestException("Thông tin đăng ký đã hết hạn. Vui lòng đăng ký lại.");
+        }
+
+        RoleName roleName;
+        try {
+            roleName = RoleName.valueOf(pending.roleName());
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException("Quyền đăng ký không hợp lệ.");
+        }
+
+        Role userRole = roleRepository.findByName(roleName)
+                .orElseThrow(() -> new RuntimeException("Lỗi: Không tìm thấy quyền trong hệ thống!"));
+
+        User user = User.builder()
+                .email(pending.email())
+                .password(pending.encodedPassword())
+                .fullName(pending.fullName())
+                .role(userRole)
+                .isActive(true)
+                .build();
+
+        userRepository.save(user);
+        otpStorageService.clearPendingRegistration(email);
+        otpStorageService.clearOtp(email);
     }
 
     private UserResponse mapToUserResponse(User user) {

@@ -71,7 +71,12 @@ class CandidateControllerTest {
     @Test
     @DisplayName("POST /api/v1/candidate/resumes/upload - Tải CV lên thành công (HTTP 200)")
     void uploadResume_Success() throws Exception {
-        MockMultipartFile file = new MockMultipartFile("file", "cv.pdf", "application/pdf", "%PDF content".getBytes());
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "cv.pdf",
+                "application/pdf",
+                "%PDF-1.4 content".getBytes()
+        );
         ResumeResponse mockResponse = ResumeResponse.builder()
                 .id(10L)
                 .title("CV Java 2026")

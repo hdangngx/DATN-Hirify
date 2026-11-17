@@ -9,6 +9,8 @@ import com.example.jobportal.exception.ResourceNotFoundException;
 import com.example.jobportal.exception.UnauthorizedException;
 import com.example.jobportal.repository.*;
 import com.example.jobportal.service.ApplicationService;
+import com.example.jobportal.service.NotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -28,6 +30,8 @@ public class ApplicationServiceImpl implements ApplicationService {
     private final JobRepository jobRepository;
     private final ResumeRepository resumeRepository;
     private final ApplicationRepository applicationRepository;
+    @Autowired(required = false)
+    private NotificationService notificationService;
 
     private User getUserByEmail(String email) {
         return userRepository.findByEmail(email)
@@ -88,7 +92,17 @@ public class ApplicationServiceImpl implements ApplicationService {
                 .status(ApplicationStatus.PENDING)
                 .build();
 
-        return mapToResponse(applicationRepository.save(application));
+        Application saved = applicationRepository.save(application);
+        if (notificationService != null && job.getCompany() != null) {
+            companyRecruiterRepository.findByCompany_IdAndStatus(job.getCompany().getId(), CompanyRecruiterStatus.APPROVED)
+                    .stream()
+                    .map(CompanyRecruiter::getRecruiter)
+                    .distinct()
+                    .forEach(recruiter -> notificationService.createNotification(recruiter,
+                            "Có ứng viên mới", user.getFullName() + " đã nộp hồ sơ cho vị trí " + job.getTitle(),
+                            NotificationType.APPLICATION, saved.getId(), "/recruiter/applications"));
+        }
+        return mapToResponse(saved);
     }
 
     @Override
@@ -143,7 +157,15 @@ public class ApplicationServiceImpl implements ApplicationService {
         }
 
         application.setStatus(request.getStatus());
-        return mapToResponse(applicationRepository.save(application));
+        Application saved = applicationRepository.save(application);
+        if (notificationService != null && application.getCandidateInfo() != null
+                && application.getCandidateInfo().getUser() != null) {
+            notificationService.createNotification(application.getCandidateInfo().getUser(),
+                    "Cập nhật hồ sơ ứng tuyển", "Hồ sơ của bạn cho vị trí " + job.getTitle()
+                            + " đã chuyển sang trạng thái " + request.getStatus(),
+                    NotificationType.JOB_STATUS, application.getId(), "/candidate/applications");
+        }
+        return mapToResponse(saved);
     }
 
     private ApplicationHistoryResponse mapToResponse(Application application) {

@@ -16,4 +16,5 @@ public class AdminDashboardResponse {
     private long totalCompanies;
     private long totalJobs;
     private long totalApplications;
+    private long totalChatSessions;
 }

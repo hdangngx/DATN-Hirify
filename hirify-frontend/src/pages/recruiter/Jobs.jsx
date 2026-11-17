@@ -2,6 +2,7 @@ import { Briefcase, Plus, Power, PowerOff, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageHeader from '../../components/PageHeader'
+import Pagination from '../../components/Pagination'
 import recruiterApi from '../../services/recruiterApi'
 import { useCompany } from '../../context/CompanyContext'
 
@@ -13,10 +14,14 @@ export default function RecruiterJobs() {
   const [success, setSuccess] = useState('')
   const [actionId, setActionId] = useState(null)
   const [companyId, setCompanyId] = useState(null)
+  const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
+  const [totalElements, setTotalElements] = useState(0)
+  const pageSize = 10
 
   useEffect(() => {
     initCompanyAndJobs()
-  }, [selectedCompany?.companyId])
+  }, [selectedCompany?.companyId, page])
 
   async function initCompanyAndJobs() {
     try {
@@ -25,13 +30,18 @@ export default function RecruiterJobs() {
       if (!selectedCompany) {
         setJobs([])
         setCompanyId(null)
+        setTotalPages(0)
+        setTotalElements(0)
         setError('Hãy tạo hoặc chọn công ty trước.')
         return
       }
       const targetCompanyId = selectedCompany.companyId
       setCompanyId(targetCompanyId)
-      const jobsData = await recruiterApi.getCompanyJobs(targetCompanyId)
-      setJobs(jobsData?.content || (Array.isArray(jobsData) ? jobsData : []))
+      const jobsData = await recruiterApi.getCompanyJobs(targetCompanyId, page, pageSize)
+      const content = jobsData?.content || (Array.isArray(jobsData) ? jobsData : [])
+      setJobs(content)
+      setTotalPages(jobsData?.totalPages || 1)
+      setTotalElements(jobsData?.totalElements || content.length)
     } catch (err) {
       setError(err?.response?.data?.message || err.message || 'Không thể tải danh sách công việc. Vui lòng thử lại sau!')
     } finally {
@@ -210,6 +220,13 @@ export default function RecruiterJobs() {
               </table>
             </div>
           )}
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalElements={totalElements}
+            pageSize={pageSize}
+            onPageChange={setPage}
+          />
         </div>
       )}
     </div>

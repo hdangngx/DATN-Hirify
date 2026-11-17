@@ -67,7 +67,10 @@ api.interceptors.response.use(
       originalRequest?.url?.includes('/auth/refresh') ||
       originalRequest?.url?.includes('/auth/register') ||
       originalRequest?.url?.includes('/auth/forgot-password') ||
+      originalRequest?.url?.includes('/auth/resend-password-otp') ||
       originalRequest?.url?.includes('/auth/verify-otp') ||
+      originalRequest?.url?.includes('/auth/verify-registration-otp') ||
+      originalRequest?.url?.includes('/auth/resend-registration-otp') ||
       originalRequest?.url?.includes('/auth/reset-password');
 
     // Xử lý 403 Forbidden tập trung

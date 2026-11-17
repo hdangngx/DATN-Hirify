@@ -9,6 +9,8 @@ public interface EmailService {
      */
     void sendOtpEmail(String toEmail, String otp);
 
+    void sendRegistrationOtpEmail(String toEmail, String otp);
+
     void sendInterviewEmail(String toEmail, String candidateName, String jobTitle, String companyName, 
                         String interviewTime, String locationOrLink, String notes);
 }

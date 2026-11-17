@@ -1,12 +1,12 @@
 // src/pages/public/ForgotPassword.jsx
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ArrowLeft, CheckCircle2, KeyRound, Lock, Mail, RefreshCw, ShieldCheck } from 'lucide-react'
 import Logo from '../../components/Logo'
 import { useAuth } from '../../context/AuthContext'
 
 export default function ForgotPassword() {
-  const { forgotPassword, verifyOtp, resetPassword } = useAuth()
+  const { forgotPassword, resendPasswordOtp, verifyOtp, resetPassword } = useAuth()
   const navigate = useNavigate()
 
   // 3 bước: 1: Nhập email, 2: Nhập OTP, 3: Nhập mật khẩu mới, 4: Thành công
@@ -20,6 +20,27 @@ export default function ForgotPassword() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [successMsg, setSuccessMsg] = useState('')
+  const [resendSeconds, setResendSeconds] = useState(0)
+  const resendStorageKey = `hirify_otp_resend_password_${email.trim().toLowerCase()}`
+
+  useEffect(() => {
+    if (step !== 2 || !email) return undefined
+
+    const updateCountdown = () => {
+      const availableAt = Number(localStorage.getItem(resendStorageKey) || 0)
+      setResendSeconds(Math.max(0, Math.ceil((availableAt - Date.now()) / 1000)))
+    }
+
+    updateCountdown()
+    const timer = window.setInterval(updateCountdown, 1000)
+    return () => window.clearInterval(timer)
+  }, [step, email, resendStorageKey])
+
+  const startResendCooldown = () => {
+    const availableAt = Date.now() + 60000
+    localStorage.setItem(resendStorageKey, String(availableAt))
+    setResendSeconds(60)
+  }
 
   // Bước 1: Gửi yêu cầu nhận mã OTP
   const handleSendOtp = async (e) => {
@@ -30,8 +51,25 @@ export default function ForgotPassword() {
       await forgotPassword(email)
       setSuccessMsg(`Mã OTP đã được gửi tới email ${email}. Vui lòng kiểm tra hộp thư.`)
       setStep(2)
+      startResendCooldown()
     } catch (err) {
       setError(err?.response?.data?.message || 'Không thể gửi mã OTP. Vui lòng thử lại.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleResendOtp = async () => {
+    if (resendSeconds > 0) return
+    setError('')
+    setLoading(true)
+    try {
+      await resendPasswordOtp(email)
+      setOtp('')
+      setSuccessMsg(`Mã OTP mới đã được gửi tới email ${email}.`)
+      startResendCooldown()
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Không thể gửi lại mã OTP. Vui lòng thử lại.')
     } finally {
       setLoading(false)
     }
@@ -168,6 +206,20 @@ export default function ForgotPassword() {
                 {loading && <RefreshCw className="w-4 h-4 animate-spin" />}
                 {loading ? 'Đang kiểm tra...' : 'Xác nhận mã OTP'}
               </button>
+              {resendSeconds > 0 ? (
+                <p className="w-full text-center text-xs text-slate-500">
+                  Bạn có thể gửi lại OTP sau {resendSeconds} giây.
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleResendOtp}
+                  disabled={loading}
+                  className="w-full text-center text-xs text-slate-500 hover:text-slate-800"
+                >
+                  Gửi lại OTP
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setStep(1)}

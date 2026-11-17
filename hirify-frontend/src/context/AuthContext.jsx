@@ -113,12 +113,24 @@ export function AuthProvider({ children }) {
     return await authService.forgotPassword(email)
   }
 
+  const resendPasswordOtp = async (email) => {
+    return await authService.resendPasswordOtp(email)
+  }
+
   const verifyOtp = async (email, otp) => {
     return await authService.verifyOtp(email, otp)
   }
 
   const resetPassword = async (resetSessionToken, newPassword) => {
     return await authService.resetPassword(resetSessionToken, newPassword)
+  }
+
+  const verifyRegistrationOtp = async (email, otp) => {
+    return await authService.verifyRegistrationOtp(email, otp)
+  }
+
+  const resendRegistrationOtp = async (email) => {
+    return await authService.resendRegistrationOtp(email)
   }
 
   const value = useMemo(
@@ -128,8 +140,11 @@ export function AuthProvider({ children }) {
       register,
       logout,
       forgotPassword,
+      resendPasswordOtp,
       verifyOtp,
       resetPassword,
+      verifyRegistrationOtp,
+      resendRegistrationOtp,
       isAuthenticated: Boolean(user),
       isAuthLoading,
     }),

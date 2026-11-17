@@ -34,7 +34,8 @@ public class SecurityConfig {
     }
 
     @Bean
-    public AuthenticationManager authenticationManager(AuthenticationConfiguration authConfig) throws Exception {
+    public AuthenticationManager authenticationManager(
+            AuthenticationConfiguration authConfig) throws Exception {
         return authConfig.getAuthenticationManager();
     }
 
@@ -43,8 +44,8 @@ public class SecurityConfig {
         http
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .csrf(csrf -> csrf.disable())
-            .sessionManagement(session ->
-                session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+            .sessionManagement(session -> session
+                .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
             .exceptionHandling(exception -> exception
                 .authenticationEntryPoint((request, response, authException) -> {
@@ -63,36 +64,48 @@ public class SecurityConfig {
                 })
             )
             .authorizeHttpRequests(auth -> auth
-            .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-            // Public APIs
-            .requestMatchers(
-                "/api/v1/auth/**",
-                "/v3/api-docs/**",
-                "/swagger-ui/**",
-                "/swagger-ui.html"
-            ).permitAll()
-            .requestMatchers(
-                HttpMethod.GET,
-                "/api/v1/jobs/**",
-                "/api/v1/companies/**",
-                "/api/v1/skills/**",
-                "/api/v1/home/**"
-            ).permitAll()
-            // Chatbot AI: Candidate + Recruiter
-            .requestMatchers("/api/v1/chat/**")
-                .hasAnyAuthority("ROLE_CANDIDATE", "ROLE_RECRUITER")
-            // Saved jobs can only be accessed by candidates; ownership is always derived from JWT.
-            .requestMatchers("/api/v1/candidate/saved-jobs", "/api/v1/candidate/saved-jobs/**").hasAuthority("ROLE_CANDIDATE")
-            // Recruiter APIs
-            .requestMatchers("/api/v1/recruiter/**")
-                .hasAuthority("ROLE_RECRUITER")
-            // Admin APIs
-            .requestMatchers("/api/v1/admin/**")
-                .hasAnyAuthority("ROLE_ADMIN", "ADMIN")
-            // Các API còn lại yêu cầu đăng nhập
-            .anyRequest().authenticated()
-        )
-            .headers(headers -> headers.frameOptions(frame -> frame.disable()))
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
+                // Public APIs
+                .requestMatchers(
+                    "/api/v1/auth/**",
+                    "/v3/api-docs/**",
+                    "/swagger-ui/**",
+                    "/swagger-ui.html"
+                ).permitAll()
+
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/v1/jobs/**",
+                    "/api/v1/companies/**",
+                    "/api/v1/skills/**",
+                    "/api/v1/home/**"
+                ).permitAll()
+
+                // Chatbot AI
+                .requestMatchers("/api/v1/chat/**")
+                    .hasAnyAuthority("ROLE_CANDIDATE", "ROLE_RECRUITER")
+
+                // Candidate
+                .requestMatchers(
+                    "/api/v1/candidate/saved-jobs",
+                    "/api/v1/candidate/saved-jobs/**"
+                ).hasAuthority("ROLE_CANDIDATE")
+
+                // Recruiter
+                .requestMatchers("/api/v1/recruiter/**")
+                    .hasAuthority("ROLE_RECRUITER")
+
+                // Admin
+                .requestMatchers("/api/v1/admin/**")
+                    .hasAnyAuthority("ROLE_ADMIN", "ADMIN")
+
+                // Các API còn lại yêu cầu đăng nhập
+                .anyRequest().authenticated()
+            )
+            .headers(headers -> headers
+                .frameOptions(frame -> frame.disable())
+            )
             .addFilterBefore(
                 jwtAuthenticationFilter,
                 UsernamePasswordAuthenticationFilter.class
@@ -104,14 +117,29 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
+
         configuration.setAllowedOriginPatterns(List.of("*"));
-        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With"));
+        configuration.setAllowedMethods(List.of(
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+        ));
+        configuration.setAllowedHeaders(List.of(
+            "Authorization",
+            "Content-Type",
+            "X-Requested-With"
+        ));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        UrlBasedCorsConfigurationSource source =
+            new UrlBasedCorsConfigurationSource();
+
         source.registerCorsConfiguration("/**", configuration);
+
         return source;
     }
 }

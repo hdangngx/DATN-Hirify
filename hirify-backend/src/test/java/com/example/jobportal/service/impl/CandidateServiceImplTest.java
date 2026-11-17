@@ -20,6 +20,7 @@ import org.springframework.mock.web.MockMultipartFile;
 
 import java.util.HashSet;
 import java.util.Optional;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -119,4 +120,51 @@ class CandidateServiceImplTest {
 
         verify(resumeStorageService).delete("uuid-stored.pdf");
     }
+
+    @Test
+    @DisplayName("updateMyProfile cập nhật và trả về desiredPosition chính xác (Mục 5.2)")
+    void updateMyProfile_UpdatesDesiredPositionCorrectly() {
+        CandidateProfileRequest request = new CandidateProfileRequest();
+        request.setFullName("Trần Văn Ứng Mới");
+        request.setHeadline("Senior Java Engineer");
+        request.setDesiredPosition("Tech Lead Java");
+        request.setExperienceYears(4);
+        request.setLocation("Hà Nội");
+
+        when(userRepository.findByEmail("candidate@hirify.vn")).thenReturn(Optional.of(sampleUser));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(sampleProfile));
+        when(candidateProfileRepository.save(any(CandidateInfo.class))).thenAnswer(i -> i.getArgument(0));
+
+        CandidateProfileResponse response = candidateService.updateMyProfile("candidate@hirify.vn", request);
+
+        assertThat(response).isNotNull();
+        assertThat(response.getDesiredPosition()).isEqualTo("Tech Lead Java");
+        assertThat(sampleProfile.getDesiredPosition()).isEqualTo("Tech Lead Java");
+    }
+
+    @Test
+    @DisplayName("enrichProfileFromDefaultResumeIfEmpty tự động trích xuất kỹ năng có thật trong CV khi hồ sơ rỗng kỹ năng")
+    void enrichProfileFromDefaultResumeIfEmpty_FillsSkillsFromDefaultResume() {
+        sampleProfile.setSkills(new HashSet<>()); // Hồ sơ hoàn toàn trống kỹ năng
+        Resume defaultResume = Resume.builder()
+                .id(50L)
+                .isDefault(true)
+                .extractedText("Lập trình viên có kinh nghiệm với Java, Spring Boot và Docker.")
+                .build();
+
+        Skill skillJava = Skill.builder().id(1L).name("Java").build();
+        Skill skillSpring = Skill.builder().id(2L).name("Spring Boot").build();
+        Skill skillPython = Skill.builder().id(3L).name("Python").build();
+
+        when(resumeRepository.findByCandidateInfoIdAndIsDefaultTrue(100L)).thenReturn(List.of(defaultResume));
+        when(skillRepository.findAll()).thenReturn(List.of(skillJava, skillSpring, skillPython));
+        when(candidateProfileRepository.save(any(CandidateInfo.class))).thenAnswer(i -> i.getArgument(0));
+
+        candidateService.enrichProfileFromDefaultResumeIfEmpty(sampleProfile);
+
+        assertThat(sampleProfile.getSkills()).extracting(Skill::getName).containsExactlyInAnyOrder("Java", "Spring Boot");
+        assertThat(sampleProfile.getSkills()).extracting(Skill::getName).doesNotContain("Python");
+        verify(candidateProfileRepository, times(1)).save(sampleProfile);
+    }
+
 }

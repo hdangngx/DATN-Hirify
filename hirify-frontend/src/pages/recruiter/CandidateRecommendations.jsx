@@ -23,6 +23,8 @@ import {
   X
 } from 'lucide-react';
 import api from '../../services/api';
+import candidateService from '../../services/candidateService';
+import Pagination from '../../components/Pagination';
 
 /**
  * CandidateRecommendations Component
@@ -181,13 +183,19 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
   });
 
   // Xem CV trực tiếp
-  const handleViewCv = (resumeUrl) => {
+  const handleViewCv = async (resumeUrl) => {
     if (!resumeUrl) {
       alert('Ứng viên này chưa tải lên CV dạng tệp PDF.');
       return;
     }
-    setSelectedCvUrl(resumeUrl);
-    setShowCvModal(true);
+
+    try {
+      const blobUrl = await candidateService.viewResumePdf(resumeUrl);
+      setSelectedCvUrl(blobUrl);
+      setShowCvModal(true);
+    } catch (error) {
+      alert(error.response?.data?.message || 'Không thể tải CV.');
+    }
   };
 
   // Toggle xem chi tiết lý do AI
@@ -530,30 +538,13 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
         </div>
       )}
 
-      {/* Phân trang */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Trang {page + 1} / {totalPages} (Tổng cộng {totalElements} ứng viên)
-          </p>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setPage(Math.max(0, page - 1))}
-              disabled={page === 0}
-              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 disabled:opacity-50"
-            >
-              Trang trước
-            </button>
-            <button
-              onClick={() => setPage(Math.min(totalPages - 1, page + 1))}
-              disabled={page >= totalPages - 1}
-              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 disabled:opacity-50"
-            >
-              Trang sau
-            </button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        totalElements={totalElements}
+        pageSize={10}
+        onPageChange={setPage}
+      />
 
       {/* Modal xem CV PDF */}
       {showCvModal && (

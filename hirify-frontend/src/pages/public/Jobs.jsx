@@ -1,6 +1,4 @@
 import {
-  ChevronLeft,
-  ChevronRight,
   Filter,
   MapPin,
   Search,
@@ -10,6 +8,7 @@ import {
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import JobCard from '../../components/JobCard'
+import Pagination from '../../components/Pagination'
 import publicJobService from '../../services/publicJobService'
 
 const categoryOptions = [
@@ -435,47 +434,15 @@ export default function Jobs() {
                 ))}
               </div>
 
-              {pageInfo.totalPages > 1 && (
-                <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    disabled={pageInfo.first}
-                    onClick={() => changePage(pageInfo.number - 1)}
-                    className="btn-secondary px-4 py-3 disabled:opacity-40"
-                  >
-                    <ChevronLeft size={18} />
-                    Trước
-                  </button>
-
-                  {Array.from(
-                    { length: pageInfo.totalPages },
-                    (_, index) => index
-                  ).map((pageNumber) => (
-                    <button
-                      key={pageNumber}
-                      type="button"
-                      onClick={() => changePage(pageNumber)}
-                      className={`grid h-12 min-w-12 place-items-center rounded-lg border px-3 font-semibold ${
-                        pageInfo.number === pageNumber
-                          ? 'border-jade-700 bg-jade-700 text-white'
-                          : 'border-[#d8ddd4] bg-white text-[#50584d] hover:bg-jade-50'
-                      }`}
-                    >
-                      {pageNumber + 1}
-                    </button>
-                  ))}
-
-                  <button
-                    type="button"
-                    disabled={pageInfo.last}
-                    onClick={() => changePage(pageInfo.number + 1)}
-                    className="btn-secondary px-4 py-3 disabled:opacity-40"
-                  >
-                    Sau
-                    <ChevronRight size={18} />
-                  </button>
-                </div>
-              )}
+              <div className="mt-8">
+                <Pagination
+                  page={pageInfo.number}
+                  totalPages={pageInfo.totalPages}
+                  totalElements={pageInfo.totalElements}
+                  pageSize={10}
+                  onPageChange={changePage}
+                />
+              </div>
             </>
           )}
 

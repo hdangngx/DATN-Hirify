@@ -1,6 +1,7 @@
 import { Shield, UserCheck, UserX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
+import Pagination from '../../components/Pagination'
 import adminApi from '../../services/adminApi'
 import { useAuth } from '../../context/AuthContext'
 
@@ -8,22 +9,30 @@ export default function AdminUsers() {
   const { user: currentUser } = useAuth()
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
+  const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
+  const [totalElements, setTotalElements] = useState(0)
+  const pageSize = 10
   const [message, setMessage] = useState({ type: '', text: '' })
 
   useEffect(() => {
     fetchUsers()
-  }, [])
+  }, [page])
 
   async function fetchUsers() {
     try {
       setLoading(true)
-      const data = await adminApi.getUsers({ page: 0, size: 50 })
+      const data = await adminApi.getUsers({ page, size: pageSize })
+      const pageData = data?.content
+        ? data
+        : data?.data?.data || data?.data || data
       const content =
-        data?.content ||
-        data?.data?.data?.content ||
-        data?.data?.content ||
+        pageData?.content ||
         (Array.isArray(data) ? data : [])
+      const total = Number(pageData?.totalElements ?? pageData?.page?.totalElements ?? content.length)
       setUsers(content)
+      setTotalPages(Number(pageData?.totalPages ?? pageData?.page?.totalPages ?? (total > 0 ? Math.ceil(total / pageSize) : 0)))
+      setTotalElements(total)
     } catch (err) {
       setMessage({
         type: 'error',
@@ -148,6 +157,14 @@ export default function AdminUsers() {
           </div>
         )}
       </div>
+
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        totalElements={totalElements}
+        pageSize={pageSize}
+        onPageChange={setPage}
+      />
     </div>
   )
 }

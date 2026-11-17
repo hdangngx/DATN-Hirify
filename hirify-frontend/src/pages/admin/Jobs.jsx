@@ -2,10 +2,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   Briefcase, Search, CheckCircle, XCircle, Trash2, Eye,
   Building2, MapPin, DollarSign, AlertCircle, ShieldAlert,
-  ShieldCheck, RefreshCw, ChevronLeft, ChevronRight, X
+  ShieldCheck, RefreshCw, X
 } from 'lucide-react';
 import api from '../../services/api';
 import PageHeader from '../../components/PageHeader';
+import Pagination from '../../components/Pagination';
 
 export default function AdminJobs() {
   const [jobs, setJobs] = useState([]);
@@ -42,12 +43,15 @@ export default function AdminJobs() {
       if (keyword.trim()) params.keyword = keyword.trim();
 
       const response = await api.get('/admin/jobs', { params });
-      const data = response.data?.data || response.data;
+      const data = response.data?.data?.content
+        ? response.data.data
+        : response.data?.data?.data || response.data?.data || response.data;
 
       if (data && data.content) {
         setJobs(data.content);
-        setTotalPages(data.totalPages || 1);
-        setTotalElements(data.totalElements || 0);
+        const total = Number(data.totalElements ?? data.page?.totalElements ?? data.content.length);
+        setTotalPages(Number(data.totalPages ?? data.page?.totalPages ?? (total > 0 ? Math.ceil(total / 10) : 0)));
+        setTotalElements(total);
       } else if (Array.isArray(data)) {
         setJobs(data);
         setTotalPages(1);
@@ -296,29 +300,13 @@ export default function AdminJobs() {
           </div>
         )}
 
-        {totalPages > 1 && (
-          <div className="p-4 border-t border-slate-200 flex items-center justify-between bg-slate-50">
-            <span className="text-xs text-slate-500">
-              Trang <span className="font-semibold text-slate-900">{page + 1}</span> / {totalPages}
-            </span>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                disabled={page === 0 || loading}
-                className="p-2 rounded-lg border bg-white text-xs disabled:opacity-40"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <button
-                onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-                disabled={page >= totalPages - 1 || loading}
-                className="p-2 rounded-lg border bg-white text-xs disabled:opacity-40"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          </div>
-        )}
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalElements={totalElements}
+          pageSize={10}
+          onPageChange={setPage}
+        />
       </div>
 
       {/* Modal Xem chi tiết tin */}

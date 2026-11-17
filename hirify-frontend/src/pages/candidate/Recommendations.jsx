@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import PageHeader from '../../components/PageHeader';
 import { candidateService } from '../../services/candidateService';
+import Pagination from '../../components/Pagination';
 
 export default function CandidateRecommendations() {
   const [recommendations, setRecommendations] = useState([]);
@@ -279,29 +280,13 @@ export default function CandidateRecommendations() {
             ))}
           </div>
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between card px-5 py-3 text-sm">
-              <span className="text-muted text-xs">
-                Trang {page + 1} / {totalPages} (Tổng {totalElements} gợi ý)
-              </span>
-              <div className="flex gap-2">
-                <button
-                  disabled={page === 0}
-                  onClick={() => setPage((p) => Math.max(0, p - 1))}
-                  className="btn-secondary py-1.5 px-3 text-xs disabled:opacity-40"
-                >
-                  Trang trước
-                </button>
-                <button
-                  disabled={page >= totalPages - 1}
-                  onClick={() => setPage((p) => p + 1)}
-                  className="btn-secondary py-1.5 px-3 text-xs disabled:opacity-40"
-                >
-                  Trang sau
-                </button>
-              </div>
-            </div>
-          )}
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalElements={totalElements}
+            pageSize={10}
+            onPageChange={setPage}
+          />
         </>
       )}
 

@@ -13,6 +13,17 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import java.util.HashMap;
 import java.util.Map;
 
+// Bổ sung imports:
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -27,6 +38,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Object>> handleBadRequestException(BadRequestException ex) {
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponse.error(ex.getMessage()));
+    }
+
+    @ExceptionHandler(RedisUnavailableException.class)
+    public ResponseEntity<ApiResponse<Object>> handleRedisUnavailable(RedisUnavailableException ex) {
+        return ResponseEntity
+                .status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(ApiResponse.error(ex.getMessage()));
     }
 
@@ -75,5 +93,30 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.error("Đã xảy ra lỗi hệ thống: " + ex.getMessage()));
+    }
+
+    // Bổ sung trong class GlobalExceptionHandler:
+    @Autowired(required = false)
+    private ObjectMapper objectMapper;
+
+    @ExceptionHandler(RateLimitExceededException.class)
+    public void handleRateLimitExceeded(RateLimitExceededException ex, HttpServletResponse response) throws IOException {
+        response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE + "; charset=UTF-8");
+        response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()));
+
+        ApiResponse<Map<String, Object>> body = ApiResponse.error(
+                ex.getMessage(),
+                Map.of("retryAfterSeconds", ex.getRetryAfterSeconds())
+        );
+
+        ObjectMapper mapper = this.objectMapper;
+        if (mapper == null) {
+            mapper = new ObjectMapper()
+                    .registerModule(new JavaTimeModule())
+                    .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        }
+        response.getWriter().write(mapper.writeValueAsString(body));
     }
 }

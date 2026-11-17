@@ -6,17 +6,14 @@ import com.example.jobportal.dto.request.LoginRequest;
 import com.example.jobportal.dto.request.RefreshTokenRequest;
 import com.example.jobportal.dto.request.RegisterRequest;
 import com.example.jobportal.dto.request.ResetPasswordRequest;
+import com.example.jobportal.dto.request.ResendOtpRequest;
 import com.example.jobportal.dto.request.VerifyOtpRequest;
 import com.example.jobportal.dto.response.ApiResponse;
 import com.example.jobportal.dto.response.AuthResponse;
 import com.example.jobportal.dto.response.UserResponse;
 import com.example.jobportal.dto.response.VerifyOtpResponse;
-import com.example.jobportal.entity.Role;
-import com.example.jobportal.entity.RoleName;
 import com.example.jobportal.entity.User;
-import com.example.jobportal.exception.BadRequestException;
 import com.example.jobportal.exception.UnauthorizedException;
-import com.example.jobportal.repository.RoleRepository;
 import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.security.JwtTokenProvider;
 import com.example.jobportal.security.UserPrincipal;
@@ -27,6 +24,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.transaction.annotation.Transactional;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -34,47 +32,14 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final UserRepository userRepository;
-    private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider tokenProvider;
     private final AuthService authService;
 
     @PostMapping("/register")
+    @Transactional
     public ResponseEntity<AuthResponse> registerUser(@Valid @RequestBody RegisterRequest registerRequest) {
-        if (userRepository.existsByEmail(registerRequest.getEmail())) {
-            return ResponseEntity.badRequest().body(
-                AuthResponse.builder().message("Email đã tồn tại trong hệ thống!").build()
-            );
-        }
-
-        RoleName roleName = RoleName.ROLE_CANDIDATE;
-        if (registerRequest.getRole() != null && !registerRequest.getRole().isBlank()) {
-            String requestedRole = registerRequest.getRole().trim().toUpperCase();
-            if ("ROLE_RECRUITER".equals(requestedRole)) {
-                roleName = RoleName.ROLE_RECRUITER;
-            } else if (!"ROLE_CANDIDATE".equals(requestedRole)) {
-                throw new BadRequestException("Chỉ được đăng ký tài khoản Ứng viên hoặc Nhà tuyển dụng");
-            }
-        }
-
-        Role userRole = roleRepository.findByName(roleName)
-            .orElseThrow(() -> new RuntimeException("Lỗi: Không tìm thấy quyền trong hệ thống!"));
-
-        User user = new User();
-        user.setEmail(registerRequest.getEmail());
-        user.setPassword(passwordEncoder.encode(registerRequest.getPassword()));
-        user.setFullName(registerRequest.getFullName());
-        user.setRole(userRole);
-        user.setIsActive(true);
-
-        userRepository.save(user);
-
-        return ResponseEntity.ok(
-            AuthResponse.builder()
-                .message("Đăng ký tài khoản thành công với quyền " + userRole.getName().name())
-                .email(user.getEmail())
-                .build()
-        );
+        return ResponseEntity.ok(authService.register(registerRequest));
     }
 
     @PostMapping("/login")
@@ -188,6 +153,20 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success("Mã OTP xác thực đã được gửi về email của bạn.", null));
     }
 
+    @PostMapping("/resend-password-otp")
+    public ResponseEntity<ApiResponse<Void>> resendPasswordOtp(
+            @Valid @RequestBody ResendOtpRequest request) {
+        authService.resendPasswordOtp(request);
+        return ResponseEntity.ok(ApiResponse.success("Mã OTP xác thực đã được gửi về email của bạn.", null));
+    }
+
+    @PostMapping("/resend-registration-otp")
+    public ResponseEntity<ApiResponse<Void>> resendRegistrationOtp(
+            @Valid @RequestBody ResendOtpRequest request) {
+        authService.resendRegistrationOtp(request);
+        return ResponseEntity.ok(ApiResponse.success("Mã OTP đăng ký đã được gửi về email của bạn.", null));
+    }
+
     @PostMapping("/change-password")
     public ResponseEntity<ApiResponse<Void>> changePassword(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
@@ -209,5 +188,12 @@ public class AuthController {
     public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
         authService.resetPassword(request);
         return ResponseEntity.ok(ApiResponse.success("Đặt lại mật khẩu thành công!", null));
+    }
+
+    @PostMapping("/verify-registration-otp")
+    public ResponseEntity<ApiResponse<Void>> verifyRegistrationOtp(
+            @Valid @RequestBody VerifyOtpRequest request) {
+        authService.verifyRegistrationOtp(request);
+        return ResponseEntity.ok(ApiResponse.success("Xác thực đăng ký thành công!", null));
     }
 }

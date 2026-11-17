@@ -74,6 +74,11 @@ export const authService = {
     return unwrap(response);
   },
 
+  resendPasswordOtp: async (email) => {
+    const response = await api.post('/auth/resend-password-otp', { email: email.trim() });
+    return unwrap(response);
+  },
+
   verifyOtp: async (email, otp) => {
     const response = await api.post('/auth/verify-otp', {
       email: email.trim(),
@@ -98,6 +103,19 @@ export const authService = {
       currentPassword,
       newPassword,
     });
+    return unwrap(response);
+  },
+
+  verifyRegistrationOtp: async (email, otp) => {
+    const response = await api.post('/auth/verify-registration-otp', {
+      email: email.trim(),
+      otp: otp.trim(),
+    });
+    return unwrap(response);
+  },
+
+  resendRegistrationOtp: async (email) => {
+    const response = await api.post('/auth/resend-registration-otp', { email: email.trim() });
     return unwrap(response);
   },
 };

@@ -30,10 +30,18 @@ public class EmailServiceImpl implements EmailService {
     @Override
     @Async
     public void sendOtpEmail(String toEmail, String otp) {
-        // Luôn in mã OTP trực tiếp ra Terminal để phát triển / test local không bị phụ thuộc vào SMTP bên ngoài
-        System.out.println("==========================================================");
-        System.out.println("[HIRIFY OTP SERVICE] Mã OTP gửi tới " + toEmail + " là: " + otp);
-        System.out.println("==========================================================");
+        sendOtpMessage(toEmail, otp, "[Hirify] Mã xác thực OTP đặt lại mật khẩu",
+                "khôi phục / đặt lại mật khẩu");
+    }
+
+    @Override
+    @Async
+    public void sendRegistrationOtpEmail(String toEmail, String otp) {
+        sendOtpMessage(toEmail, otp, "[Hirify] Mã xác thực đăng ký tài khoản",
+                "hoàn tất đăng ký tài khoản");
+    }
+
+    private void sendOtpMessage(String toEmail, String otp, String subject, String purpose) {
 
         // Chuẩn hóa địa chỉ người gửi: nếu biến cấu hình bị rỗng thì bắt buộc dùng fallback hợp lệ
         String validFromEmail = (fromEmail != null && !fromEmail.isBlank()) 
@@ -42,7 +50,7 @@ public class EmailServiceImpl implements EmailService {
 
         // Nếu chưa cấu hình mật khẩu SMTP thì không cố gửi qua internet để tránh timeout / lỗi mạng
         if (mailPassword == null || mailPassword.isBlank()) {
-            log.warn("[Email Service] Chưa cấu hình mật khẩu SMTP. Đã in mã OTP ra Console phục vụ test.");
+            log.warn("[Email Service] Chưa cấu hình mật khẩu SMTP. Không thể gửi mã OTP tới email.");
             return;
         }
 
@@ -56,9 +64,9 @@ public class EmailServiceImpl implements EmailService {
 
             helper.setFrom(validFromEmail);
             helper.setTo(toEmail.trim());
-            helper.setSubject("[Hirify] Mã xác thực OTP đặt lại mật khẩu");
+            helper.setSubject(subject);
 
-            String htmlContent = buildOtpEmailTemplate(otp);
+            String htmlContent = buildOtpEmailTemplate(otp, purpose);
             helper.setText(htmlContent, true);
 
             mailSender.send(message);
@@ -119,7 +127,7 @@ public class EmailServiceImpl implements EmailService {
         }
     }
 
-    private String buildOtpEmailTemplate(String otp) {
+    private String buildOtpEmailTemplate(String otp, String purpose) {
         return """
             <!DOCTYPE html>
             <html lang="vi">
@@ -142,9 +150,9 @@ public class EmailServiceImpl implements EmailService {
                     </div>
                     <div class="content">
                         <p>Xin chào,</p>
-                        <p>Bạn đã yêu cầu mã xác thực OTP để thực hiện khôi phục / đặt lại mật khẩu cho tài khoản tại <strong>Hirify</strong>.</p>
+                        <p>Bạn đã yêu cầu mã xác thực OTP để %s tại <strong>Hirify</strong>.</p>
                         <div class="otp-box">%s</div>
-                        <p>Mã OTP này có hiệu lực trong vòng <strong>10 phút</strong>. Vui lòng không tiết lộ mã này cho bất kỳ ai để bảo vệ tài khoản.</p>
+                        <p>Mã OTP này có hiệu lực trong vòng <strong>3 phút</strong>. Vui lòng không tiết lộ mã này cho bất kỳ ai để bảo vệ tài khoản.</p>
                     </div>
                     <div class="footer">
                         <p>Trân trọng,<br>Đội ngũ phát triển Nền tảng Tuyển dụng Hirify</p>
@@ -152,6 +160,6 @@ public class EmailServiceImpl implements EmailService {
                 </div>
             </body>
             </html>
-            """.formatted(otp);
+            """.formatted(purpose, otp);
     }
 }
