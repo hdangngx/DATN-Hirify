@@ -63,7 +63,7 @@ export default function AIChat() {
   const [currentSessionId, setCurrentSessionId] = useState(null)
   const [loadingSessions, setLoadingSessions] = useState(true)
 
-  // State tiện ích Copy & Feedback (Mục 6.1)
+  // State tiện ích Copy
   const [copiedIndex, setCopiedIndex] = useState(null)
 
   const scrollRef = useRef(null)

@@ -1,6 +1,7 @@
 package com.example.jobportal.config;
 
 import com.example.jobportal.security.JwtAuthenticationFilter;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -64,6 +65,9 @@ public class SecurityConfig {
                 })
             )
             .authorizeHttpRequests(auth -> auth
+                // Cho phép các dispatch nội bộ ASYNC và ERROR (bắt buộc trong Spring Security 6 khi dùng SseEmitter/Async)
+                .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
+
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
                 // Public APIs

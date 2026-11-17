@@ -19,6 +19,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.Map;
 
@@ -108,6 +109,29 @@ public class ChatbotController {
             @AuthenticationPrincipal UserPrincipal user) {
         geminiChatService.deleteChatSession(user.getUsername(), id);
         return ResponseEntity.ok(ApiResponse.success("Xóa phiên trò chuyện thành công", null));
+    }
+
+    /**
+     * BỔ SUNG: POST /api/v1/chat/stream
+     * Truyền phát phản hồi thời gian thực qua SSE Stream
+     */
+    @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streamMessage(
+            @Valid @RequestBody ChatRequest request,
+            @AuthenticationPrincipal UserPrincipal user,
+            HttpServletRequest httpRequest) {
+
+        enforceRateLimit(user, httpRequest);
+
+        boolean recruiter = user.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_RECRUITER"));
+
+        return geminiChatService.streamChat(
+                request.message().trim(),
+                recruiter,
+                user.getUsername(),
+                request.sessionId()
+        );
     }
 
     /**
