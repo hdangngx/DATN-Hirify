@@ -108,6 +108,11 @@ public class CvParsingServiceImpl implements CvParsingService {
         }
 
         String cleanKey = resolveApiKey();
+        if (cleanKey.isEmpty()) {
+            log.warn("[Hirify AI CV Parser] Chưa cấu hình GEMINI_API_KEY. Trả về kết quả rỗng.");
+            return new CvParsedDataResponse();
+        }
+
         if (!cleanKey.isEmpty()) {
             String optimizedText = extractedText.trim();
             if (optimizedText.length() > MAX_CV_TEXT_LENGTH) {
