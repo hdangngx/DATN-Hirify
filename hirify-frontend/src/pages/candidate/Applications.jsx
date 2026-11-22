@@ -86,14 +86,14 @@ export default function CandidateApplications() {
   }
 
   return (
-    <div>
+    <div className="workspace-page">
       <PageHeader
         eyebrow="Theo dõi hồ sơ"
         title="Việc làm đã ứng tuyển"
-        description="Danh sách này được lấy trực tiếp từ dữ liệu ứng tuyển của tài khoản."
+        description="Tra cứu vị trí đã ứng tuyển, trạng thái hồ sơ và lịch phỏng vấn."
       />
 
-      <div className="card p-4">
+      <div className="workspace-filters card p-4">
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">
             <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -122,9 +122,9 @@ export default function CandidateApplications() {
       {!loading && !error && (
         <div className="mt-5 space-y-4">
           {rows.map((app) => (
-            <article key={app.id} className="card card-hover p-5">
-              <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-                <div className="grid h-12 w-12 place-items-center rounded-xl bg-jade-50 text-jade-700">
+            <article key={app.id} className="workspace-record card card-hover p-5">
+              <div className="workspace-record-row">
+                <div className="workspace-record-icon grid h-12 w-12 place-items-center rounded-xl bg-jade-50 text-jade-700">
                   <FileText size={21} />
                 </div>
                 <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -154,7 +154,7 @@ export default function CandidateApplications() {
                           interviewTrigger.current = event.currentTarget
                           handleCheckInterview(app.id)
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 border border-emerald-300 hover:bg-emerald-100 transition shadow-xs"
+                        className="workspace-action inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 border border-emerald-300 hover:bg-emerald-100 transition shadow-xs"
                       >
                         <Calendar size={13} className="text-emerald-600" />
                         {loadingInterviewId === app.id ? 'Đang mở...' : 'Lịch phỏng vấn đã xếp'}

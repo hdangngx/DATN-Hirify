@@ -124,7 +124,7 @@ export default function RecruiterStatistics() {
   }, [applications])
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-page space-y-6">
       <PageHeader
         eyebrow="Phân tích"
         title="Thống kê tuyển dụng"
@@ -138,7 +138,7 @@ export default function RecruiterStatistics() {
       )}
 
       {/* Grid 4 Thẻ Thống Kê Chỉ Số */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="workspace-metrics">
         <StatCard
           icon={Briefcase}
           label="Tin đang mở"
@@ -179,20 +179,16 @@ export default function RecruiterStatistics() {
               Đang tải dữ liệu biểu đồ...
             </div>
           ) : (
-            <div className="dashboard-scroll pt-8" tabIndex={0} role="region" aria-label="Biểu đồ xu hướng ứng tuyển">
-              <div className="flex h-56 min-w-[520px] items-end justify-between border-b border-slate-200 px-2 pb-2 gap-2">
+            <div className="dashboard-scroll workspace-scroll pt-6" tabIndex={0} role="region" aria-label="Biểu đồ xu hướng ứng tuyển">
+              <div className="workspace-chart flex h-56 min-w-[520px] items-end justify-between border-b border-slate-200 px-2 pb-2 gap-2">
                 {weeklyData.map((week, idx) => (
-                  <div key={idx} className="group relative flex flex-1 flex-col items-center h-full justify-end">
-                    {/* Tooltip khi hover vào cột */}
-                    <div className="absolute -top-8 hidden rounded bg-slate-800 px-2 py-1 text-[10px] text-white group-hover:block whitespace-nowrap z-10 shadow-md">
-                      {week.count} hồ sơ ({week.label})
-                    </div>
+                  <div key={idx} className="workspace-chart-column relative flex flex-1 flex-col items-center h-full justify-end">
                     {/* Cột biểu đồ động */}
-                    <div className="w-full max-w-[28px] bg-slate-100 rounded-t flex items-end justify-center h-full">
+                    <div className="workspace-chart-track w-full max-w-[26px] flex items-end justify-center h-full">
                       <div
                         style={{ height: `${week.heightPercent}%` }}
-                        className={`w-full rounded-t transition-all duration-300 ${
-                          week.count > 0 ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-slate-200'
+                        className={`workspace-chart-bar w-full rounded-t ${
+                          week.count > 0 ? 'bg-jade-700' : 'bg-transparent'
                         }`}
                       />
                     </div>
@@ -200,6 +196,7 @@ export default function RecruiterStatistics() {
                     <span className="mt-2 text-[11px] font-medium text-slate-500">
                       {week.label}
                     </span>
+                    <span className="workspace-chart-count" title={`${week.count} hồ sơ (${week.label})`}>{week.count}</span>
                   </div>
                 ))}
               </div>
@@ -208,7 +205,7 @@ export default function RecruiterStatistics() {
         </div>
 
         {/* Khối Phân bổ trạng thái hồ sơ (Chiếm 1/3) */}
-        <div className="card space-y-6 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+        <div className="workspace-insight card space-y-6 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
           <div>
             <h3 className="text-base font-bold text-ink">Trạng thái hồ sơ</h3>
             <p className="text-xs text-slate-500">Phân bổ hồ sơ hiện tại</p>

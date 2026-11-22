@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import DashboardDialog from '../components/DashboardDialog'
 import './dashboard.css'
+import './workspace.css'
 import Logo from '../components/Logo'
 import { useAuth } from '../context/AuthContext'
 import { useCompany } from '../context/CompanyContext'
@@ -164,18 +165,20 @@ function DashboardShell({ companyState = null }) {
   const currentLabel = currentItem?.label || 'Không gian làm việc'
   const currentCompanyStatus = companyState?.company?.companyStatus || companyState?.company?.status || 'PENDING'
 
+  const styledWorkspace = user?.role === 'candidate' || user?.role === 'recruiter'
+
   const sidebar = (
     <>
-      <div className="flex h-[82px] items-center border-b border-[#e3e7e0] px-5"><Logo /></div>
-      <div className="px-5 py-6">
-        <div className="mb-5 flex items-center gap-3 rounded-xl border border-jade-100 bg-jade-50 p-4">
+      <div className="workspace-brand flex h-[82px] items-center border-b border-[#e3e7e0] px-5"><Logo /></div>
+      <div className="workspace-nav-body px-5 py-6">
+        <div className="workspace-identity mb-5 flex items-center gap-3 rounded-xl border border-jade-100 bg-jade-50 p-4">
           <div className="grid h-12 w-12 place-items-center rounded-lg bg-jade-300 text-sm font-semibold text-jade-900">{user?.avatar}</div>
           <div className="min-w-0">
             <p className="truncate text-base font-semibold text-ink">{user?.name}</p>
             <p className="mt-0.5 text-[13px] font-semibold uppercase tracking-[0.04em] text-muted">{labels[user?.role]}</p>
           </div>
         </div>
-        <p className="mb-2 px-4 text-[12px] font-semibold uppercase tracking-[0.08em] text-[#8b9388]">Điều hướng</p>
+        <p className="workspace-nav-label mb-2 px-4 text-[12px] font-semibold uppercase tracking-[0.08em] text-[#8b9388]">Điều hướng</p>
         <nav aria-label="Điều hướng chính" className="grid gap-1.5">
           {menu.map(({ to, label, icon: Icon, end }) => (
             <NavLink
@@ -191,7 +194,7 @@ function DashboardShell({ companyState = null }) {
           ))}
         </nav>
       </div>
-      <div className="mt-auto border-t border-[#e3e7e0] p-4">
+      <div className="workspace-nav-footer mt-auto border-t border-[#e3e7e0] p-4">
         <Link viewTransition to="/" className="flex items-center gap-3.5 rounded-xl px-4 py-3 text-base font-semibold text-[#5f685c] transition-colors hover:bg-[#f4f6f2] hover:text-ink"><BriefcaseBusiness size={18} /> Trở về Hirify</Link>
         <button type="button" onClick={() => { setMobileOpen(false); setAccountOpen(true) }} className="mt-1 flex w-full items-center gap-3.5 rounded-xl px-4 py-3 text-base font-semibold text-[#5f685c] transition-colors hover:bg-[#f4f6f2] hover:text-ink"><UserRound size={18} /> Tài khoản</button>
         <button type="button" onClick={handleLogout} className="mt-1 flex w-full items-center gap-3.5 rounded-xl px-4 py-3 text-base font-semibold text-[#9a5548] transition-colors hover:bg-[#fbf3f0]"><LogOut size={18} /> Đăng xuất</button>
@@ -200,20 +203,20 @@ function DashboardShell({ companyState = null }) {
   )
 
   return (
-    <div className="dashboard-layout min-h-screen bg-[#f6f7f4]">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[288px] flex-col overflow-y-auto border-r border-[#e1e5de] bg-white lg:flex">{sidebar}</aside>
+    <div className={`dashboard-layout min-h-screen bg-[#f6f7f4] ${styledWorkspace ? "hirify-workspace" : ""}`}>
+      <aside className="workspace-rail fixed inset-y-0 left-0 z-30 hidden w-[288px] flex-col overflow-y-auto border-r border-[#e1e5de] bg-white lg:flex">{sidebar}</aside>
       {mobileOpen && (
         <DashboardDialog id="dashboard-navigation" labelledBy="dashboard-navigation-title" onClose={() => setMobileOpen(false)} drawer>
           <div className="flex min-h-full flex-col">
             <h2 id="dashboard-navigation-title" className="sr-only">Điều hướng không gian làm việc</h2>
-            <button type="button" data-initial-focus onClick={() => setMobileOpen(false)} aria-label="Đóng menu điều hướng" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-lg bg-[#f4f6f2]"><X size={19} /></button>
+            <button type="button" data-initial-focus onClick={() => setMobileOpen(false)} aria-label="Đóng menu điều hướng" className="workspace-drawer-close absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-lg bg-[#f4f6f2]"><X size={19} /></button>
             {sidebar}
           </div>
         </DashboardDialog>
       )}
-      <div className="lg:pl-[288px]">
-        <header className="sticky top-0 z-20 border-b border-[#e1e5de] bg-white/96 backdrop-blur-md">
-          <div className="flex min-h-[82px] flex-wrap items-center justify-between gap-x-5 gap-y-3 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="workspace-column lg:pl-[288px]">
+        <header className="workspace-toolbar sticky top-0 z-20 border-b border-[#e1e5de] bg-white/96 backdrop-blur-md">
+          <div className="workspace-toolbar-row flex min-h-[82px] flex-wrap items-center justify-between gap-x-5 gap-y-3 px-4 py-3 sm:px-6 lg:px-8">
             <div className="flex min-w-[120px] flex-1 items-center gap-3">
               <button type="button" onClick={() => setMobileOpen(true)} aria-label="Mở menu điều hướng" aria-haspopup="dialog" aria-expanded={mobileOpen} aria-controls={mobileOpen ? "dashboard-navigation" : undefined} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-[#dfe3dc] lg:hidden"><Menu size={20} /></button>
               <div className="min-w-0">
@@ -226,7 +229,7 @@ function DashboardShell({ companyState = null }) {
 
             <div className={`flex min-w-0 items-center gap-2 sm:shrink-0 sm:gap-3 ${companyState ? "w-full sm:w-auto" : "shrink-0"}`}>
               {companyState && (
-                <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-[#dce3d5] bg-white px-3 py-2 shadow-sm">
+                <div className="workspace-company-select flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-[#dce3d5] bg-white px-3 py-2 shadow-sm">
                   <Building2 size={17} className="shrink-0 text-jade-700" />
                   <select
                     aria-label="Công ty đang quản lý"
@@ -350,7 +353,7 @@ function DashboardShell({ companyState = null }) {
           </div>
         )}
 
-        <main className="min-w-0 p-4 sm:p-8 lg:p-10 xl:p-12">
+        <main className="workspace-main min-w-0 p-4 sm:p-8 lg:p-10 xl:p-12">
           <div key={location.pathname} className="route-content"><Outlet /></div>
         </main>
       </div>

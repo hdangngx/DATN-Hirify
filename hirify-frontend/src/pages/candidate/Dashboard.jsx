@@ -5,7 +5,6 @@ import PageHeader from '../../components/PageHeader'
 import StatCard from '../../components/StatCard'
 import StatusBadge from '../../components/StatusBadge'
 import JobCard from '../../components/JobCard'
-import { useAuth } from '../../context/AuthContext'
 import candidateApi from '../../services/candidateApi'
 import applicationApi from '../../services/applicationApi'
 import publicJobService from '../../services/publicJobService'
@@ -14,7 +13,6 @@ import { buildRecommendations, getProfileCompletion } from '../../utils/candidat
 import savedJobsApi from '../../services/savedJobsApi'
 
 export default function CandidateDashboard() {
-  const { user } = useAuth()
   const [profile, setProfile] = useState(null)
   const [applications, setApplications] = useState([])
   const [recommendations, setRecommendations] = useState([])
@@ -98,17 +96,17 @@ export default function CandidateDashboard() {
   ].filter(Boolean)
 
   return (
-    <div>
+    <div className="workspace-page workspace-overview">
       <PageHeader
         eyebrow="Ứng viên"
-        title={`Chào ${profile?.fullName || user?.name || 'bạn'}`}
-        description="Tổng quan này được tính từ hồ sơ, đơn ứng tuyển và việc làm thật trong hệ thống."
+        title="Tổng quan ứng viên"
+        description="Theo dõi hồ sơ, đơn ứng tuyển và việc làm phù hợp với bạn."
         action={<Link viewTransition to="/jobs" className="btn-primary">Tìm việc ngay</Link>}
       />
 
       {error && <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">{error}</div>}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="workspace-metrics">
         <StatCard
           icon={FileText}
           label="Độ hoàn thiện hồ sơ"
@@ -135,12 +133,12 @@ export default function CandidateDashboard() {
         />
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,.65fr)]">
+      <div className="workspace-split mt-6">
         <section className="card min-w-0 p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 id="candidate-recent-title" className="text-lg font-semibold text-ink">Ứng tuyển gần đây</h2>
-              <p className="mt-1 text-sm text-muted">Trạng thái mới nhất từ backend.</p>
+              <p className="mt-1 text-sm text-muted">Trạng thái các hồ sơ bạn đã nộp.</p>
             </div>
             <Link viewTransition to="/candidate/applications" className="text-base font-semibold text-jade-700">
               Xem tất cả
@@ -148,7 +146,7 @@ export default function CandidateDashboard() {
           </div>
 
           <div className="dashboard-scroll mt-5" tabIndex={0} role="region" aria-labelledby="candidate-recent-title">
-            <table className="w-full min-w-[620px] text-left text-base">
+            <table className="w-full min-w-[460px] text-left text-base">
               <thead>
                 <tr className="border-b border-[#e7eae4] text-sm text-muted">
                   <th scope="col" className="pb-3 font-medium">Vị trí</th>
@@ -175,14 +173,14 @@ export default function CandidateDashboard() {
           </div>
         </section>
 
-        <aside className="soft-surface p-5 sm:p-6">
+        <aside className="workspace-insight soft-surface p-5 sm:p-6">
           <div className="flex items-center gap-3">
             <span className="grid h-10 w-10 place-items-center rounded-lg bg-jade-200 text-jade-800">
               <Bot size={19} />
             </span>
             <div>
               <p className="text-sm font-medium text-jade-700">Hồ sơ nghề nghiệp</p>
-              <h2 className="text-lg font-semibold text-ink">Gợi ý từ dữ liệu hiện tại</h2>
+              <h2 className="text-lg font-semibold text-ink">Mức hoàn thiện hồ sơ</h2>
             </div>
           </div>
 
@@ -192,12 +190,12 @@ export default function CandidateDashboard() {
               : 'Các trường hồ sơ chính đã đầy đủ. Bạn có thể xem danh sách gợi ý để so sánh mức phù hợp.'}
           </p>
 
-          <div className="mt-5 rounded-lg bg-white p-4">
+          <div className="workspace-progress mt-5 rounded-lg bg-white p-4">
             <div className="flex items-center justify-between text-sm">
               <span className="text-muted">Mức hoàn thiện hồ sơ</span>
               <strong className="text-ink">{completion}/100</strong>
             </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#e9ede6]">
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#e9ede6]" role="progressbar" aria-label="Mức hoàn thiện hồ sơ" aria-valuenow={completion}>
               <div className="h-full rounded-full bg-jade-600" style={{ width: `${completion}%` }} />
             </div>
           </div>

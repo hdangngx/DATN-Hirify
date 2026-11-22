@@ -1,9 +1,10 @@
-import { Menu, X } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowUpRight, Menu, X } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import Logo from '../components/Logo'
 import { useAuth } from '../context/AuthContext'
 import NotificationDropdown from '../components/NotificationDropdown'
+import './public-market.css'
 
 const navItems = [
   { to: '/', label: 'Trang chủ', end: true },
@@ -21,6 +22,7 @@ const roleLabels = {
 
 export default function PublicLayout() {
   const [open, setOpen] = useState(false)
+  const menuButton = useRef(null)
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -33,77 +35,89 @@ export default function PublicLayout() {
 
   return (
     <div className="public-layout min-h-screen bg-canvas">
-      <header className="sticky top-0 z-40 border-b border-[#e1e5de] bg-white/96 backdrop-blur-md">
-        <div className="container-page grid h-[84px] grid-cols-[1fr_auto_1fr] items-center gap-6 xl:gap-10">
-          <div className="justify-self-start"><Logo /></div>
+      <a href="#public-content" className="market-skip">Đến nội dung chính</a>
+      <header
+        className="market-header"
+        onKeyDown={(event) => {
+          if (open && event.key === 'Escape') {
+            setOpen(false)
+            menuButton.current?.focus()
+          }
+        }}
+      >
+        <div className="container-page market-header-row">
+          <Logo />
 
-          <nav className="hidden items-center gap-1.5 lg:flex" aria-label="Điều hướng chính">
+          <nav className="market-desktop-nav" aria-label="Điều hướng chính">
             {navItems.map((item) => (
-              <NavLink
-                viewTransition
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) => `rounded-lg px-3.5 py-2.5 text-base font-semibold transition-[color,background-color] duration-200 ${isActive ? 'bg-jade-50 text-jade-900' : 'text-[#596257] hover:bg-[#f6f7f4] hover:text-ink'}`}
-              >
+              <NavLink viewTransition key={item.to} to={item.to} end={item.end} className="market-nav-link">
                 {item.label}
               </NavLink>
             ))}
           </nav>
 
-          <div className="hidden items-center gap-3 justify-self-end lg:flex">
+          <div className="market-header-actions">
             {user ? (
               <>
                 <NotificationDropdown />
-                <Link viewTransition to={dashboardPath} className="group inline-flex items-center gap-3 rounded-xl border border-[#dfe3dc] bg-white px-3 py-2 transition-[border-color,box-shadow] duration-200 hover:border-[#c7d0bd] hover:shadow-sm">
-                  <span className="grid h-9 w-9 place-items-center rounded-lg bg-jade-200 text-sm font-semibold text-jade-900">{user.avatar}</span>
-                  <span className="min-w-0 leading-tight">
-                    <span className="block max-w-36 truncate text-base font-semibold text-ink">{user.name}</span>
-                    <span className="mt-0.5 block text-[13px] font-medium text-muted">{roleLabels[user.role]}</span>
+                <Link viewTransition to={dashboardPath} className="market-account">
+                  <span className="market-avatar">{user.avatar}</span>
+                  <span className="min-w-0">
+                    <strong className="block truncate">{user.name}</strong>
+                    <small>{roleLabels[user.role]}</small>
                   </span>
                 </Link>
-                <button onClick={handleLogout} className="rounded-lg px-3 py-2 text-base font-medium text-muted transition-colors hover:bg-[#f6f7f4] hover:text-ink">Đăng xuất</button>
+                <button type="button" onClick={handleLogout} className="market-nav-link">Đăng xuất</button>
               </>
             ) : (
               <>
-                <Link viewTransition to="/login" className="rounded-lg px-3 py-2.5 text-base font-medium text-[#4e574c] hover:bg-[#f6f7f4] hover:text-ink">Đăng nhập</Link>
-                <Link viewTransition to="/register" className="btn-secondary py-2.5">Đăng ký</Link>
-                <Link viewTransition to="/login?role=recruiter" className="btn-primary py-2.5">Dành cho nhà tuyển dụng</Link>
+                <Link viewTransition to="/login" className="market-nav-link">Đăng nhập</Link>
+                <Link viewTransition to="/register" className="market-button market-button-secondary">Đăng ký</Link>
+                <Link viewTransition to="/login?role=recruiter" className="market-button market-button-primary">
+                  Dành cho nhà tuyển dụng <ArrowUpRight size={15} aria-hidden="true" />
+                </Link>
               </>
             )}
           </div>
 
-          <button onClick={() => setOpen(!open)} className="col-start-3 grid h-11 w-11 place-items-center justify-self-end rounded-lg border border-[#dfe3dc] bg-white lg:hidden" aria-label="Mở menu">
-            {open ? <X size={20} /> : <Menu size={20} />}
+          <button
+            ref={menuButton}
+            type="button"
+            onClick={() => setOpen(!open)}
+            className="market-menu-toggle market-button market-button-secondary"
+            aria-label={open ? 'Đóng menu' : 'Mở menu'}
+            aria-expanded={open}
+            aria-controls="public-mobile-nav"
+          >
+            {open ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
           </button>
         </div>
 
-        {open && (
-          <div className="border-t border-[#e7eae4] bg-white px-5 py-5 lg:hidden">
-            <div className="grid gap-1.5">
-              {navItems.map((item) => (
-                <NavLink
-                  viewTransition
-                  key={item.to}
-                  end={item.end}
-                  onClick={() => setOpen(false)}
-                  to={item.to}
-                  className={({ isActive }) => `rounded-lg px-4 py-3 text-base font-semibold ${isActive ? 'bg-jade-50 text-jade-900' : 'text-[#555f53] hover:bg-[#f6f7f4]'}`}
-                >
-                  {item.label}
-                </NavLink>
-              ))}
-              {user ? (
-                <Link viewTransition to={dashboardPath} onClick={() => setOpen(false)} className="btn-primary mt-3">Vào {roleLabels[user.role]?.toLowerCase()}</Link>
-              ) : (
-                <div className="mt-3 grid gap-2"><Link viewTransition to="/login" className="btn-secondary">Đăng nhập</Link><Link viewTransition to="/register" className="btn-primary">Đăng ký</Link></div>
-              )}
-            </div>
+        <nav id="public-mobile-nav" aria-label="Điều hướng chính" className="market-mobile-nav" hidden={!open}>
+          <div className="container-page">
+            {navItems.map((item) => (
+              <NavLink viewTransition key={item.to} end={item.end} onClick={() => setOpen(false)} to={item.to} className="market-nav-link">
+                {item.label}
+              </NavLink>
+            ))}
+            {user ? (
+              <Link viewTransition to={dashboardPath} onClick={() => setOpen(false)} className="market-button market-button-primary">
+                Vào {roleLabels[user.role]?.toLowerCase()}
+              </Link>
+            ) : (
+              <div className="market-mobile-actions">
+                <Link viewTransition to="/login" onClick={() => setOpen(false)} className="market-button market-button-secondary">Đăng nhập</Link>
+                <Link viewTransition to="/register" onClick={() => setOpen(false)} className="market-button market-button-primary">Đăng ký</Link>
+                <Link viewTransition to="/login?role=recruiter" onClick={() => setOpen(false)} className="market-nav-link">
+                  Dành cho nhà tuyển dụng <ArrowUpRight size={15} aria-hidden="true" />
+                </Link>
+              </div>
+            )}
           </div>
-        )}
+        </nav>
       </header>
 
-      <main>
+      <main id="public-content" tabIndex={-1}>
         <div key={location.pathname} className="route-content"><Outlet /></div>
       </main>
 

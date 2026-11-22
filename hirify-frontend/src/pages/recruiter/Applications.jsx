@@ -281,7 +281,7 @@ export default function RecruiterApplications() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-page space-y-6">
       <PageHeader
         eyebrow="Hồ sơ tuyển dụng"
         title="Ứng viên"
@@ -305,7 +305,7 @@ export default function RecruiterApplications() {
       )}
 
       <div className="card rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-        <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center">
+        <div className="workspace-table-filters mb-6 flex flex-col gap-3 md:flex-row md:items-center">
           <div className="relative flex-1">
             <Search
               size={17}
@@ -361,15 +361,16 @@ export default function RecruiterApplications() {
             Không tìm thấy hồ sơ ứng tuyển phù hợp.
           </div>
         ) : (
-          <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Danh sách hồ sơ ứng viên">
+          <div className="dashboard-scroll workspace-scroll" tabIndex={0} role="region" aria-label="Danh sách hồ sơ ứng viên">
             <table className="w-full min-w-[850px] text-left text-sm">
+              <caption className="workspace-scroll-hint text-left">Cuộn ngang để xem thêm cột và thao tác.</caption>
               <thead className="border-b border-slate-100 bg-slate-50 font-semibold text-slate-700">
                 <tr>
                   <th scope="col" className="p-4">Ứng viên</th>
                   <th scope="col" className="p-4">Vị trí</th>
                   <th scope="col" className="p-4">Kinh nghiệm</th>
                   <th scope="col" className="p-4">Trạng thái</th>
-                  <th scope="col" className="p-4 text-right">Thao tác</th>
+                  <th scope="col" className="workspace-table-actions p-4 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-600">
@@ -445,7 +446,7 @@ export default function RecruiterApplications() {
                         <p className="mt-1 text-xs text-muted">Đang lưu...</p>
                       )}
                     </td>
-                    <td className="p-4 text-right">
+                    <td className="workspace-table-actions p-4 text-right">
                       {app.resumeUrl ? (
                         <button
                           type="button"

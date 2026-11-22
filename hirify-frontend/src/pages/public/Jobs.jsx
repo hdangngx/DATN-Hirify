@@ -1,7 +1,6 @@
 import {
   ChevronDown,
   Filter,
-  MapPin,
   Search,
   SlidersHorizontal,
   X,
@@ -9,26 +8,12 @@ import {
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import JobCard from '../../components/JobCard'
+import JobSearchForm from '../../components/JobSearchForm'
 import Pagination from '../../components/Pagination'
 import publicJobService from '../../services/publicJobService'
+import { jobCategories, jobTypes } from './jobLabels'
 
-const categoryOptions = [
-  { value: '', label: 'Tất cả ngành nghề' },
-  { value: 'INFORMATION_TECHNOLOGY', label: 'Công nghệ thông tin' },
-  { value: 'BUSINESS', label: 'Kinh doanh' },
-  { value: 'MARKETING', label: 'Marketing' },
-  { value: 'FINANCE', label: 'Tài chính' },
-  { value: 'DESIGN', label: 'Thiết kế' },
-  { value: 'HUMAN_RESOURCES', label: 'Nhân sự' },
-  { value: 'OTHER', label: 'Khác' },
-]
-
-const jobTypeOptions = [
-  { value: 'FULL_TIME', label: 'Toàn thời gian' },
-  { value: 'PART_TIME', label: 'Bán thời gian' },
-  { value: 'INTERNSHIP', label: 'Thực tập' },
-  { value: 'REMOTE', label: 'Làm từ xa' },
-]
+const categoryOptions = [{ value: '', label: 'Tất cả ngành nghề' }, ...jobCategories]
 
 const salaryOptions = [
   { value: '', label: 'Tất cả mức lương', minSalary: '', maxSalary: '' },
@@ -256,61 +241,25 @@ export default function Jobs() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f6f7f4] pb-20">
-      <section className="border-b border-[#dde2d9] bg-[#eef1eb]">
-        <div className="container-page py-12 sm:py-16">
-          <div className="max-w-4xl">
-            <p className="text-base font-semibold text-jade-700">Cơ hội nghề nghiệp</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-[48px]">
-              Tìm việc làm phù hợp với bạn
-            </h1>
-            <p className="mt-3 max-w-3xl text-lg leading-8 text-muted">
-              Khám phá các cơ hội đang tuyển dụng và tìm vị trí phù hợp với mục tiêu nghề nghiệp của bạn.
-            </p>
-          </div>
-
-          <form
+    <div className="job-market market-jobs min-h-screen pb-20">
+      <section className="market-search-banner">
+        <div className="container-page" data-enter>
+          <h1>Tìm việc làm phù hợp</h1>
+          <p>Tìm theo vị trí, kỹ năng hoặc công ty. Thu hẹp kết quả theo nhu cầu của bạn.</p>
+          <JobSearchForm
+            keyword={keyword}
+            location={location}
+            onKeywordChange={setKeyword}
+            onLocationChange={setLocation}
             onSubmit={handleSearch}
-            className="mt-9 grid grid-cols-1 gap-3 rounded-2xl border border-[#dce2d8] bg-white p-3.5 shadow-sm md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_160px]"
-          >
-            <div className="flex min-h-16 min-w-0 items-center gap-3 rounded-xl bg-[#f8f9f7] px-4 py-2">
-              <Search size={20} className="shrink-0 text-jade-700" aria-hidden="true" />
-              <div className="min-w-0 flex-1">
-                <label htmlFor="jobs-keyword" className="block text-sm font-semibold text-ink">Từ khóa</label>
-                <input
-                  id="jobs-keyword"
-                  className="w-full min-w-0 rounded-sm bg-transparent text-base placeholder:text-muted"
-                  value={keyword}
-                  onChange={(event) => setKeyword(event.target.value)}
-                  placeholder="Vị trí, kỹ năng, công ty..."
-                />
-              </div>
-            </div>
-
-            <div className="flex min-h-16 min-w-0 items-center gap-3 rounded-xl bg-[#f8f9f7] px-4 py-2">
-              <MapPin size={20} className="shrink-0 text-jade-700" aria-hidden="true" />
-              <div className="min-w-0 flex-1">
-                <label htmlFor="jobs-location" className="block text-sm font-semibold text-ink">Địa điểm</label>
-                <input
-                  id="jobs-location"
-                  className="w-full min-w-0 rounded-sm bg-transparent text-base placeholder:text-muted"
-                  value={location}
-                  onChange={(event) => setLocation(event.target.value)}
-                  placeholder="Ví dụ: Hà Nội"
-                />
-              </div>
-            </div>
-
-            <button type="submit" className="btn-primary min-h-16">
-              Tìm kiếm
-            </button>
-          </form>
+            label="Tìm kiếm"
+          />
         </div>
       </section>
 
-      <div className="container-page grid grid-cols-1 items-start gap-5 py-10 lg:gap-8 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="container-page market-list-layout">
         {/* Bộ lọc Sidebar */}
-        <aside className="card h-fit lg:sticky lg:top-24">
+        <aside className="card market-filters h-fit lg:sticky lg:top-24">
           <button
             type="button"
             aria-expanded={filtersOpen}
@@ -358,7 +307,7 @@ export default function Jobs() {
             <div className="mt-6 border-t border-[#e9ece6] pt-5">
               <p id="job-type-label" className="label">Hình thức làm việc</p>
               <div role="group" aria-labelledby="job-type-label" className="grid gap-3">
-                {jobTypeOptions.map((type) => (
+                {jobTypes.map((type) => (
                   <label
                     key={type.value}
                     className="flex cursor-pointer items-center gap-3 text-base text-[#60695d]"
@@ -403,21 +352,18 @@ export default function Jobs() {
 
         {/* Danh sách bài đăng & Phân trang */}
         <section aria-label="Kết quả tìm việc" className="min-w-0">
-          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="market-results-heading">
             <div>
-              <h2 className="text-2xl font-semibold tracking-[-0.02em] text-ink">
+              <h2 className="market-results-count">
                 {loading
                   ? 'Đang tải việc làm...'
                   : `${pageInfo.totalElements || jobs.length} việc làm`}
               </h2>
-              <p className="mt-1 text-base text-muted">
-                Các vị trí đang được tuyển dụng trên Hirify.
-              </p>
             </div>
 
             <select
               aria-label="Sắp xếp việc làm"
-              className="input w-full sm:w-56"
+              className="input market-sort"
               value={sort}
               onChange={(event) => handleSort(event.target.value)}
             >
@@ -476,7 +422,7 @@ export default function Jobs() {
           )}
 
           {!loading && !error && jobs.length === 0 && (
-            <div className="card py-20 text-center">
+            <div className="card px-4 py-14 text-center">
               <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-jade-50 text-jade-600">
                 <Search size={29} />
               </div>

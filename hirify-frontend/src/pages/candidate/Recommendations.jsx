@@ -111,7 +111,7 @@ export default function CandidateRecommendations() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-page space-y-6">
       <PageHeader
         eyebrow="Gợi ý việc làm AI"
         title="Công việc phù hợp với hồ sơ của bạn"
@@ -207,9 +207,9 @@ export default function CandidateRecommendations() {
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
             {filteredJobs.map((item) => (
-              <div key={item.id} className="card card-hover p-5 flex flex-col justify-between group">
+              <div key={item.id} className="workspace-match card card-hover p-5 flex flex-col justify-between group">
                 <div>
-                  <div className="flex items-start justify-between gap-3 mb-3">
+                  <div className="workspace-match-head flex items-start justify-between gap-3 mb-3">
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 bg-slate-100 rounded-xl flex items-center justify-center font-bold text-slate-600 overflow-hidden shrink-0 border border-slate-200">
                         {item.companyLogo ? (
@@ -225,7 +225,7 @@ export default function CandidateRecommendations() {
                         <p className="text-xs text-muted font-medium">{item.companyName}</p>
                       </div>
                     </div>
-                    <div className={`px-2.5 py-1 rounded-full text-xs font-bold border shrink-0 flex items-center gap-1 ${getScoreColor(item.matchScore)}`}>
+                    <div className={`workspace-match-score px-2.5 py-1 rounded-full text-xs font-bold border shrink-0 flex items-center gap-1 ${getScoreColor(item.matchScore)}`}>
                       <Sparkles className="w-3 h-3" />
                       <span>Khớp {item.matchScore}%</span>
                     </div>
@@ -267,7 +267,7 @@ export default function CandidateRecommendations() {
                   )}
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between mt-auto">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 mt-auto">
                   <span className="text-[11px] text-muted">Cập nhật gần đây</span>
                   <button
                     onClick={() => setSelectedJob(item)}

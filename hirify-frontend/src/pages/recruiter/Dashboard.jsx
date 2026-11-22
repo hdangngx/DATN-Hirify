@@ -79,7 +79,7 @@ export default function RecruiterDashboard() {
   const acceptedPercent = totalApps > 0 ? Math.round((stats.acceptedCandidates / totalApps) * 100) : 0
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-page workspace-overview space-y-6">
       <PageHeader
         eyebrow="Nhà tuyển dụng"
         title="Tổng quan tuyển dụng"
@@ -101,7 +101,7 @@ export default function RecruiterDashboard() {
       )}
 
       {/* Grid 4 Thẻ Thống Kê */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="workspace-metrics">
         <StatCard
           icon={Briefcase}
           label="Tin đang mở"
@@ -152,7 +152,7 @@ export default function RecruiterDashboard() {
               Chưa có hồ sơ ứng tuyển.
             </div>
           ) : (
-            <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Ứng viên mới nhất">
+            <div className="dashboard-scroll workspace-scroll" tabIndex={0} role="region" aria-label="Ứng viên mới nhất">
               <table className="w-full min-w-[480px] text-left text-sm">
                 <thead className="border-b border-slate-100 text-xs font-semibold text-slate-500">
                   <tr>
@@ -186,7 +186,7 @@ export default function RecruiterDashboard() {
         </div>
 
         {/* Khối Hiệu quả tuyển dụng (Chiếm 1/3) */}
-        <div className="card space-y-6 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+        <div className="workspace-insight card space-y-6 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
           <div>
             <h3 className="text-base font-bold text-ink">Hiệu quả tuyển dụng</h3>
             <p className="text-xs text-slate-500">Tính trực tiếp từ hồ sơ hiện tại</p>

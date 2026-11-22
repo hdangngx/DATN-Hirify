@@ -213,26 +213,26 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-page space-y-6">
       {/* Header Màn hình */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="workspace-page-header flex flex-col md:flex-row md:items-end justify-between">
         <div>
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
-              <Sparkles className="w-6 h-6 animate-pulse" />
+              <Sparkles className="w-5 h-5" />
             </div>
             <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-              Gợi ý Ứng viên AI (AI Candidate Matching)
+              Gợi ý ứng viên
             </h1>
           </div>
-          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-            Hệ thống Hirify AI tự động đối soát kỹ năng, vị trí, địa điểm, mức lương và kinh nghiệm để gợi ý ứng viên phù hợp nhất.
+          <p className="workspace-description text-sm text-slate-600 dark:text-slate-400 mt-1">
+            So sánh ứng viên theo kỹ năng, vị trí, địa điểm, mức lương và kinh nghiệm.
           </p>
         </div>
         <button
           onClick={() => fetchRecommendedCandidates(selectedCompanyId, selectedJobId, page)}
           disabled={loading || !selectedJobId}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold transition-all shrink-0 self-start md:self-auto disabled:opacity-50"
+          className="btn-secondary flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold transition-all shrink-0 self-start md:self-auto disabled:opacity-50"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           <span>Cập nhật gợi ý</span>
@@ -240,10 +240,10 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
       </div>
 
       {/* Thanh lựa chọn Công ty & Tin tuyển dụng */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm workspace-filters">
         {/* Chọn công ty */}
         <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
             Công ty quản lý
           </label>
           <div className="relative">
@@ -264,7 +264,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
 
         {/* Chọn tin tuyển dụng */}
         <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
             Bài đăng tuyển dụng cần gợi ý
           </label>
           <div className="relative">
@@ -361,14 +361,14 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
             return (
               <div
                 key={candId}
-                className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 transition-all p-6 shadow-sm hover:shadow-md"
+                className="workspace-match card bg-white dark:bg-slate-900 p-4 sm:p-6"
               >
                 <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
                   {/* Cột thông tin ứng viên */}
                   <div className="flex-1 space-y-3">
                     <div className="flex items-start justify-between sm:justify-start gap-4">
                       {/* Avatar đại diện */}
-                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-bold text-xl flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20">
+                      <div className="workspace-match-avatar w-12 h-12 rounded-xl bg-jade-100 text-jade-900 font-semibold text-xl flex items-center justify-center shrink-0">
                         {candidate.fullName ? candidate.fullName.charAt(0).toUpperCase() : 'U'}
                       </div>
                       <div>
@@ -376,7 +376,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
                           <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                             {candidate.fullName || 'Ứng viên chưa đặt tên'}
                           </h3>
-                          <span className={`px-3 py-0.5 rounded-full text-xs font-bold ${getScoreColor(matchScore)}`}>
+                          <span className={`workspace-score-chip px-3 py-0.5 rounded-full text-xs font-bold ${getScoreColor(matchScore)}`}>
                             {matchScore}% Khớp AI
                           </span>
                         </div>
@@ -436,7 +436,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
                   <div className="w-full lg:w-72 shrink-0 space-y-3 bg-slate-50 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-100 dark:border-slate-800/80">
                     <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
-                      Phân rã điểm khớp AI (Mục 4.7):
+                      Chi tiết điểm phù hợp
                     </h4>
 
                     <div className="space-y-2 text-xs">
@@ -447,7 +447,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
                           <span className="font-bold text-slate-900 dark:text-white">{Math.round(item.skillMatchScore || 0)}%</span>
                         </div>
                         <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                          <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${item.skillMatchScore || 0}%` }}></div>
+                          <div className="h-full bg-jade-600 rounded-full" style={{ width: `${item.skillMatchScore || 0}%` }}></div>
                         </div>
                       </div>
 
@@ -469,7 +469,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
                           <span className="font-bold text-slate-900 dark:text-white">{Math.round(item.titleCategoryMatchScore || 0)}%</span>
                         </div>
                         <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                          <div className="h-full bg-teal-500 rounded-full" style={{ width: `${item.titleCategoryMatchScore || 0}%` }}></div>
+                          <div className="h-full bg-jade-600 rounded-full" style={{ width: `${item.titleCategoryMatchScore || 0}%` }}></div>
                         </div>
                       </div>
 
@@ -480,7 +480,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
                           <span className="font-bold text-slate-900 dark:text-white">{Math.round(item.salaryMatchScore || 100)}%</span>
                         </div>
                         <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                          <div className="h-full bg-amber-500 rounded-full" style={{ width: `${item.salaryMatchScore || 100}%` }}></div>
+                          <div className="h-full bg-jade-600 rounded-full" style={{ width: `${item.salaryMatchScore || 100}%` }}></div>
                         </div>
                       </div>
 
@@ -491,7 +491,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
                           <span className="font-bold text-slate-900 dark:text-white">{Math.round(item.experienceMatchScore || 0)}%</span>
                         </div>
                         <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                          <div className="h-full bg-purple-500 rounded-full" style={{ width: `${item.experienceMatchScore || 0}%` }}></div>
+                          <div className="h-full bg-jade-600 rounded-full" style={{ width: `${item.experienceMatchScore || 0}%` }}></div>
                         </div>
                       </div>
                     </div>
@@ -500,14 +500,15 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
                     <div className="pt-2 flex items-center gap-2">
                       <button
                         onClick={() => handleViewCv(candidate.resumeUrl)}
-                        className="flex-1 py-2 px-3 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition-all flex items-center justify-center gap-1.5 shadow-sm shadow-emerald-600/20"
+                        className="btn-primary flex-1 py-2 px-3 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition-all flex items-center justify-center gap-1.5 shadow-sm shadow-emerald-600/20"
                       >
                         <FileText className="w-3.5 h-3.5" />
                         <span>Xem CV</span>
                       </button>
                       <button
+                        aria-expanded={isExpanded}
                         onClick={() => toggleExpand(candId)}
-                        className="p-2 text-xs font-semibold rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 transition-all"
+                        className="btn-secondary p-2 text-xs font-semibold rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 transition-all"
                         title="Chi tiết lý do AI"
                       >
                         {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}

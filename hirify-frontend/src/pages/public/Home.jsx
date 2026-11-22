@@ -4,24 +4,31 @@ import {
   Building2,
   CheckCircle2,
   MapPin,
-  Search,
   Sparkles,
+  Code2,
+  Megaphone,
+  WalletCards,
+  PenTool,
+  UsersRound,
+  Layers3,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import JobCard from '../../components/JobCard'
+import JobSearchForm from '../../components/JobSearchForm'
 import publicJobService from '../../services/publicJobService'
 import publicService from '../../services/publicService'
+import { jobCategories } from './jobLabels'
 
-const categoryOptions = [
-  { value: 'INFORMATION_TECHNOLOGY', label: 'Công nghệ thông tin' },
-  { value: 'BUSINESS', label: 'Kinh doanh' },
-  { value: 'MARKETING', label: 'Marketing' },
-  { value: 'FINANCE', label: 'Tài chính' },
-  { value: 'DESIGN', label: 'Thiết kế' },
-  { value: 'HUMAN_RESOURCES', label: 'Nhân sự' },
-  { value: 'OTHER', label: 'Khác' },
-]
+const categoryIcons = {
+  INFORMATION_TECHNOLOGY: Code2,
+  BUSINESS: BriefcaseBusiness,
+  MARKETING: Megaphone,
+  FINANCE: WalletCards,
+  DESIGN: PenTool,
+  HUMAN_RESOURCES: UsersRound,
+  OTHER: Layers3,
+}
 
 const emptyStats = {
   openJobs: 0,
@@ -107,134 +114,60 @@ export default function Home() {
   }
 
   return (
-    <>
-      <section className="bg-[#eef1eb]">
-        <div className="container-page py-14 sm:py-18 lg:py-20">
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,.88fr)] lg:gap-14 xl:gap-20">
-            <div>
-              <p className="mb-4 text-base font-semibold text-jade-700">
-                Nền tảng tuyển dụng dành cho thị trường Việt Nam
-              </p>
-              <h1 className="max-w-3xl text-[42px] font-semibold leading-[1.1] tracking-[-0.045em] text-ink sm:text-[52px] lg:text-[60px]">
-                Tìm công việc phù hợp.
-                <br className="hidden sm:block" />{' '}
-                Xây sự nghiệp lâu dài.
-              </h1>
-              <p className="mt-6 max-w-2xl text-base leading-7 text-[#5b6558]">
-                Khám phá cơ hội từ những doanh nghiệp uy tín, quản lý hồ sơ tập trung và nhận gợi ý việc làm dựa
-                trên năng lực của bạn.
-              </p>
-              <form
-                onSubmit={submit}
-                className="mt-8 grid grid-cols-1 gap-3 rounded-xl border border-[#dce2d8] bg-white p-3 shadow-[0_12px_35px_rgba(40,50,38,0.07)] sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto]"
-              >
-                <div className="flex min-h-14 min-w-0 items-center gap-3 rounded-lg bg-[#f8f9f7] px-4 py-2">
-                  <Search size={18} className="shrink-0 text-jade-700" aria-hidden="true" />
-                  <div className="min-w-0 flex-1">
-                    <label htmlFor="home-keyword" className="block text-sm font-semibold text-ink">Từ khóa</label>
-                    <input
-                      id="home-keyword"
-                      value={keyword}
-                      onChange={(event) => setKeyword(event.target.value)}
-                      className="w-full min-w-0 rounded-sm bg-transparent text-base placeholder:text-muted"
-                      placeholder="Vị trí, kỹ năng hoặc công ty"
-                    />
-                  </div>
-                </div>
-                <div className="flex min-h-14 min-w-0 items-center gap-3 rounded-lg bg-[#f8f9f7] px-4 py-2">
-                  <MapPin size={18} className="shrink-0 text-jade-700" aria-hidden="true" />
-                  <div className="min-w-0 flex-1">
-                    <label htmlFor="home-location" className="block text-sm font-semibold text-ink">Địa điểm</label>
-                    <input
-                      id="home-location"
-                      value={location}
-                      onChange={(event) => setLocation(event.target.value)}
-                      className="w-full min-w-0 rounded-sm bg-transparent text-base placeholder:text-muted"
-                      placeholder="Ví dụ: Hà Nội"
-                    />
-                  </div>
-                </div>
-                <button className="btn-primary min-h-14 px-6 sm:col-span-2 lg:col-span-1">
-                  Tìm việc
-                  <ArrowRight size={16} />
-                </button>
-              </form>
-              <div className="mt-7 flex flex-wrap gap-x-8 gap-y-4 text-base text-[#596257]">
-                <span>
-                  <strong className="font-semibold text-ink">
-                    {formatNumber(stats.openJobs)}
-                  </strong>{' '}
-                  việc làm đang mở
-                </span>
-                <span>
-                  <strong className="font-semibold text-ink">
-                    {formatNumber(stats.companies)}
-                  </strong>{' '}
-                  doanh nghiệp
-                </span>
-                <span>
-                  <strong className="font-semibold text-ink">
-                    {formatNumber(stats.candidates)}
-                  </strong>{' '}
-                  hồ sơ ứng viên
-                </span>
-              </div>
-            </div>
+    <div className="job-market market-home">
+      <section className="market-hero">
+        <div className="container-page market-hero-grid">
+          <div className="market-hero-copy" data-enter>
+            <p className="market-kicker"><span /> Tuyển dụng tại Việt Nam</p>
+            <h1>Tìm việc làm <em>phù hợp với bạn</em></h1>
+            <p className="market-hero-lead">
+              Khám phá việc làm trên khắp Việt Nam, quản lý CV và nhận gợi ý dựa trên kỹ năng của bạn.
+            </p>
+            <JobSearchForm
+              keyword={keyword}
+              location={location}
+              onKeywordChange={setKeyword}
+              onLocationChange={setLocation}
+              onSubmit={submit}
+              label="Tìm việc"
+            />
+            <dl className="market-hero-stats">
+              <div><dt>Việc làm đang mở</dt><dd>{formatNumber(stats.openJobs)}</dd></div>
+              <div><dt>Doanh nghiệp</dt><dd>{formatNumber(stats.companies)}</dd></div>
+              <div><dt>Hồ sơ ứng viên</dt><dd>{formatNumber(stats.candidates)}</dd></div>
+            </dl>
+          </div>
 
-            <div className="surface p-6 sm:p-7">
-              <div className="flex items-center justify-between gap-4 border-b border-[#e8ebe5] pb-5">
-                <div>
-                  <p className="text-base font-medium text-jade-700">Cơ hội mới nhất</p>
-                  <h2 className="mt-1 text-xl font-semibold text-ink">Việc làm vừa đăng</h2>
-                </div>
-                <BriefcaseBusiness size={22} className="text-jade-700" />
+          <div className="market-board-frame">
+            <div className="market-board app-frame">
+              <div className="market-board-head">
+                <span className="market-board-mark"><BriefcaseBusiness size={23} aria-hidden="true" /></span>
+                <h2>Việc làm vừa đăng</h2>
               </div>
-              <div className="divide-y divide-[#edf0eb]">
+              <div className="market-board-list" aria-busy={loading}>
                 {jobs.slice(0, 3).map((job) => {
                   const company = job.company
                   return (
-                    <Link
-                      viewTransition
-                      key={job.id}
-                      to={`/jobs/${job.id}`}
-                      className="group flex items-center gap-4 py-5"
-                    >
+                    <Link viewTransition key={job.id} to={`/jobs/${job.id}`} className="market-board-row">
                       {company?.logoUrl ? (
-                        <img
-                          src={company.logoUrl}
-                          alt={company.name}
-                          className="h-12 w-12 shrink-0 rounded-lg border border-[#dde2d9] object-cover"
-                        />
+                        <img src={company.logoUrl} alt="" className="market-board-logo" />
                       ) : (
-                        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-jade-100 text-base font-semibold text-jade-800">
-                          {company?.name?.charAt(0).toUpperCase() || 'C'}
-                        </div>
+                        <span className="market-board-logo" aria-hidden="true">{company?.name?.charAt(0).toUpperCase() || 'C'}</span>
                       )}
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-base font-semibold text-ink group-hover:text-jade-700">
-                          {job.title}
-                        </p>
-                        <p className="mt-1 truncate text-base text-muted">
-                          {company?.name || 'Chưa cập nhật'}
-                          {' · '}
-                          {job.location || 'Chưa cập nhật'}
-                        </p>
-                      </div>
-                      <span className="text-base font-semibold text-jade-700">→</span>
+                      <span className="min-w-0">
+                        <strong>{job.title}</strong>
+                        <span className="market-board-company">{company?.name || 'Chưa cập nhật'}</span>
+                        <span className="market-board-location"><MapPin size={13} aria-hidden="true" />{job.location || 'Chưa cập nhật'}</span>
+                      </span>
+                      <ArrowRight size={18} className="market-board-arrow" aria-hidden="true" />
                     </Link>
                   )
                 })}
-                {!loading && jobs.length === 0 && (
-                  <p className="py-6 text-base text-muted">Hiện chưa có việc làm đang tuyển.</p>
-                )}
+                {loading && <p className="market-board-empty">Đang tải việc làm…</p>}
+                {!loading && jobs.length === 0 && <p className="market-board-empty">Hiện chưa có việc làm đang tuyển.</p>}
               </div>
-              <Link
-                viewTransition
-                to="/jobs"
-                className="mt-2 inline-flex items-center gap-2 text-base font-semibold text-jade-700 hover:text-jade-800"
-              >
-                Xem tất cả việc làm
-                <ArrowRight size={15} />
+              <Link viewTransition to="/jobs" className="market-board-all">
+                Xem tất cả việc làm <ArrowRight size={17} aria-hidden="true" />
               </Link>
             </div>
           </div>
@@ -242,46 +175,48 @@ export default function Home() {
       </section>
 
       {/* Ngành nghề nổi bật */}
-      <section className="bg-white py-18 sm:py-20">
+      <section className="market-section bg-white">
         <div className="container-page">
           <div className="max-w-2xl">
-            <p className="text-base font-semibold text-jade-700">Ngành nghề nổi bật</p>
-            <h2 className="section-title mt-2">Khám phá cơ hội theo lĩnh vực</h2>
+            <h2 className="section-title mt-2">Khám phá theo ngành nghề</h2>
             <p className="section-subtitle">
               Chọn lĩnh vực bạn quan tâm để xem các vị trí phù hợp đang được tuyển dụng.
             </p>
           </div>
-          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {categoryOptions.map((category) => (
-              <Link
-                viewTransition
-                key={category.value}
-                to={`/jobs?category=${category.value}`}
-                className="card card-hover flex items-center justify-between gap-4 p-6"
-              >
-                <div>
-                  <h3 className="text-base font-semibold text-ink">{category.label}</h3>
-                  <p className="mt-1 text-base text-muted">
-                    {stats.categoryCounts?.[category.value] ?? 0} vị trí đang tuyển
-                  </p>
-                </div>
-                <span className="text-lg text-jade-700">→</span>
-              </Link>
-            ))}
+          <div className="market-category-grid">
+            {jobCategories.map((category) => {
+              const Icon = categoryIcons[category.value]
+              return (
+                <Link
+                  viewTransition
+                  key={category.value}
+                  to={`/jobs?category=${category.value}`}
+                  className="market-category"
+                >
+                  <span className="market-category-icon"><Icon size={20} aria-hidden="true" /></span>
+                  <div className="min-w-0">
+                    <h3>{category.label}</h3>
+                    <p>
+                      {stats.categoryCounts?.[category.value] ?? 0} vị trí đang tuyển
+                    </p>
+                  </div>
+                  <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+              )
+            })}
           </div>
         </div>
       </section>
 
       {/* Việc làm mới */}
-      <section className="border-y border-[#e4e8e1] bg-[#f8f9f7] py-18 sm:py-20">
+      <section className="market-section market-band">
         <div className="container-page">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-base font-semibold text-jade-700">Việc làm mới</p>
-              <h2 className="section-title mt-2">Cơ hội đáng chú ý</h2>
+              <h2 className="section-title mt-2">Việc làm mới nhất</h2>
               <p className="section-subtitle">Các vị trí mới đang được tuyển dụng trên Hirify.</p>
             </div>
-            <Link viewTransition to="/jobs" className="text-base font-semibold text-jade-700 hover:text-jade-800">
+            <Link viewTransition to="/jobs" className="market-inline-link">
               Xem tất cả →
             </Link>
           </div>
@@ -297,11 +232,10 @@ export default function Home() {
       </section>
 
       {/* Doanh nghiệp nổi bật */}
-      <section className="bg-white py-18 sm:py-20">
+      <section className="market-section bg-white">
         <div className="container-page grid grid-cols-1 gap-12 lg:grid-cols-[minmax(320px,.62fr)_minmax(0,1.38fr)] lg:items-start xl:gap-16">
           <div>
-            <p className="text-base font-semibold text-jade-700">Doanh nghiệp nổi bật</p>
-            <h2 className="section-title mt-2">Những nơi đang tìm kiếm nhân tài</h2>
+            <h2 className="section-title mt-2">Doanh nghiệp nổi bật</h2>
             <p className="section-subtitle">Khám phá doanh nghiệp, môi trường làm việc và các vị trí đang mở.</p>
             <Link viewTransition to="/companies" className="btn-secondary mt-6">
               Xem danh sách công ty
@@ -314,7 +248,7 @@ export default function Home() {
                 viewTransition
                 key={company.id}
                 to={`/companies/${company.id}`}
-                className="card card-hover p-6"
+                className="card card-hover market-company p-6"
               >
                 <div className="flex items-start gap-4">
                   {company.logoUrl ? (
@@ -351,9 +285,9 @@ export default function Home() {
       </section>
 
       {/* AI Assistant Banner */}
-      <section className="bg-[#eef1eb] py-18 sm:py-20">
+      <section className="market-section market-ai-band">
         <div className="container-page">
-          <div className="soft-surface grid grid-cols-1 gap-8 p-5 sm:p-9 lg:grid-cols-[1.15fr_.85fr] lg:items-center lg:p-10">
+          <div className="market-ai-panel soft-surface grid grid-cols-1 gap-8 p-5 sm:p-9 lg:grid-cols-[1.15fr_.85fr] lg:items-center lg:p-10">
             <div>
               <div className="flex items-center gap-2 text-base font-semibold text-jade-700">
                 <Sparkles size={17} />
@@ -389,7 +323,7 @@ export default function Home() {
       </section>
 
       {/* Recruiter CTA banner */}
-      <section className="bg-[#293028] py-12 text-white">
+      <section className="market-recruiter-band py-12 text-white">
         <div className="container-page flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-base font-medium text-jade-300">Dành cho nhà tuyển dụng</p>
@@ -400,14 +334,14 @@ export default function Home() {
           <Link
             viewTransition
             to="/login?role=recruiter"
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-jade-400 px-5 py-3 text-base font-semibold text-[#20241f] hover:bg-jade-300"
+            className="market-button market-button-primary"
           >
             Bắt đầu tuyển dụng
             <ArrowRight size={16} />
           </Link>
         </div>
       </section>
-    </>
+    </div>
   )
 }
 

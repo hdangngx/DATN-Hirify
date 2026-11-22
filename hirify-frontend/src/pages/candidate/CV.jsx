@@ -244,7 +244,7 @@ export default function CandidateCV() {
   const parsedCount = resumes.filter((r) => r.parsingStatus === 'SUCCESS').length
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-page space-y-6">
       <PageHeader
         eyebrow="Không gian Ứng viên"
         title="Quản lý CV & Hồ sơ AI"
@@ -284,7 +284,7 @@ export default function CandidateCV() {
       )}
 
       {/* Thẻ thống kê */}
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+      <div className="workspace-cv-summary grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="card p-5">
           <div className="flex items-center justify-between">
             <div>
@@ -300,8 +300,8 @@ export default function CandidateCV() {
         <div className="card p-5">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-semibold text-muted">CV Mặc định</p>
-              <p className="mt-1 text-base font-semibold text-ink truncate max-w-[180px]">
+              <p className="text-sm font-semibold text-muted">CV mặc định</p>
+              <p className="mt-1 text-base font-semibold text-ink [overflow-wrap:anywhere]">
                 {defaultResume ? defaultResume.title : 'Chưa chọn'}
               </p>
             </div>
@@ -314,10 +314,10 @@ export default function CandidateCV() {
         <div className="card p-5">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-semibold text-muted">Đã bóc tách AI</p>
+              <p className="text-sm font-semibold text-muted">Đã phân tích</p>
               <p className="mt-1 text-2xl font-bold text-ink">{parsedCount}</p>
             </div>
-            <div className="grid h-10 w-10 place-items-center rounded-xl bg-purple-100 text-purple-700">
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-jade-100 text-jade-700">
               <Zap size={20} />
             </div>
           </div>
@@ -341,7 +341,7 @@ export default function CandidateCV() {
             {resumes.map((resume) => (
               <div
                 key={resume.id}
-                className="p-5 hover:bg-[#fafbf9] transition-colors space-y-4"
+                className="workspace-cv-row p-5 hover:bg-[#fafbf9] transition-colors space-y-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="flex items-start gap-3.5 min-w-0 flex-1">

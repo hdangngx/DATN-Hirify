@@ -113,7 +113,7 @@ export default function RecruiterCompany() {
   const isMain = company?.role === 'MAIN_HR'
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-page space-y-6">
       <PageHeader
         eyebrow="Nhà tuyển dụng"
         title="Công ty của tôi"
@@ -133,7 +133,7 @@ export default function RecruiterCompany() {
       )}
 
       {/* DANH SÁCH CÔNG TY ĐANG QUẢN LÝ */}
-      <section className="card space-y-4 p-6">
+      <section className="workspace-companies card space-y-4 p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Công ty đang quản lý</h2>
           <div className="flex flex-wrap gap-2">
@@ -154,7 +154,7 @@ export default function RecruiterCompany() {
         </div>
 
         {companies.length ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {companies.map((c) => (
               <button
                 type="button"
@@ -163,7 +163,8 @@ export default function RecruiterCompany() {
                   selectCompany(c.companyId)
                   setMode('detail')
                 }}
-                className={`rounded-xl border p-4 text-left transition ${
+                aria-pressed={companyId === c.companyId}
+                className={`workspace-company-card rounded-xl border p-4 text-left transition-colors ${
                   companyId === c.companyId
                     ? 'border-jade-600 bg-jade-50'
                     : 'border-slate-200 hover:border-jade-300'

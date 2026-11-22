@@ -106,7 +106,7 @@ export default function RecruiterJobs() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-page space-y-6">
       <PageHeader
         eyebrow="Nhà tuyển dụng"
         title="Quản lý tin tuyển dụng"
@@ -141,7 +141,7 @@ export default function RecruiterJobs() {
               Công ty của bạn chưa có tin tuyển dụng nào.
             </div>
           ) : (
-            <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Danh sách tin tuyển dụng">
+            <div className="dashboard-scroll workspace-scroll" tabIndex={0} role="region" aria-label="Danh sách tin tuyển dụng">
               <table className="w-full min-w-[550px] text-left text-sm">
                 <thead className="border-b bg-slate-50 font-semibold text-slate-700">
                   <tr>
@@ -160,7 +160,7 @@ export default function RecruiterJobs() {
                       <td className="p-4">{job.jobType || '—'}</td>
                       <td className="p-4">
                         <span
-                          className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${
+                          className={`workspace-table-status inline-flex rounded-md border px-2.5 py-1 text-xs font-semibold ${
                             job.status === 'PUBLISHED'
                               ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                               : job.status === 'CLOSED'
@@ -168,10 +168,10 @@ export default function RecruiterJobs() {
                               : 'border-amber-200 bg-amber-50 text-amber-700'
                           }`}
                         >
-                          {job.status}
+                          {({ PUBLISHED: 'Đang tuyển', CLOSED: 'Đã đóng', PENDING_APPROVAL: 'Chờ duyệt', DRAFT: 'Bản nháp', REJECTED: 'Từ chối' })[job.status] || job.status}
                         </span>
                       </td>
-                      <td className="p-4 text-right space-x-3">
+                      <td className="workspace-table-actions p-4 text-right">
                         <Link
                           to={`/recruiter/jobs/${job.id}/edit`}
                           className="inline-flex items-center text-xs font-semibold text-jade-700 hover:underline"
