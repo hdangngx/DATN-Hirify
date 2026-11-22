@@ -50,8 +50,8 @@ export default function NotificationDropdown({ dashboard = false }) {
     const close = (event) => {
       if (ref.current && !ref.current.contains(event.target)) setOpen(false)
     }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
   }, [])
 
   const openNotification = async (item) => {
@@ -62,6 +62,7 @@ export default function NotificationDropdown({ dashboard = false }) {
     }
     setOpen(false)
     if (item.referenceUrl) navigate(item.referenceUrl)
+    else trigger.current?.focus()
   }
 
   const markAll = async () => {
@@ -76,9 +77,8 @@ export default function NotificationDropdown({ dashboard = false }) {
   }
 
   const deleteNotification = async (event, item) => {
-    event.stopPropagation()
     // Keep focus inside the dropdown before disabling/removing the delete button.
-    if (dashboard && event.currentTarget === document.activeElement) trigger.current?.focus()
+    if (event.currentTarget === document.activeElement) trigger.current?.focus()
     try {
       setDeletingId(item.id)
       await notificationApi.remove(item.id)
@@ -93,21 +93,14 @@ export default function NotificationDropdown({ dashboard = false }) {
     }
   }
 
-  const handleNotificationKeyDown = (event, item) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      openNotification(item)
-    }
-  }
-
   return (
     <div
       ref={ref}
       className={dashboard ? 'sm:relative' : 'relative'}
-      onBlur={dashboard && open ? (event) => {
+      onBlur={open ? (event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
       } : undefined}
-      onKeyDown={dashboard && open ? (event) => {
+      onKeyDown={open ? (event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault()
           setOpen(false)
@@ -115,57 +108,48 @@ export default function NotificationDropdown({ dashboard = false }) {
         }
       } : undefined}
     >
-      <button ref={trigger} aria-expanded={dashboard ? open : undefined} aria-controls={dashboard && open ? panelId : undefined} type="button" onClick={() => setOpen((value) => !value)} aria-label="Thông báo" className="relative grid h-11 w-11 place-items-center rounded-lg text-muted hover:bg-jade-50 hover:text-ink">
-        <Bell size={19} />
-        {unread > 0 && <span className="absolute right-1 top-1 min-w-4 rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
+      <button ref={trigger} type="button" aria-label="Thông báo" aria-expanded={open}
+        aria-controls={open ? panelId : undefined} onClick={() => setOpen((value) => !value)}
+        className="relative grid h-11 w-11 place-items-center rounded-lg text-muted hover:bg-jade-50 hover:text-ink">
+        <Bell size={18} aria-hidden="true" />
+        {unread > 0 && <span className="notification-count">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
-        <div id={dashboard ? panelId : undefined} className={`absolute top-full z-50 mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl ${dashboard ? "right-4 w-[min(calc(100vw-2rem),380px)] sm:right-0" : "right-0 w-[min(92vw,380px)]"}`}>
-          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-            <div><h3 className="font-semibold text-ink">Thông báo</h3><p className="text-xs text-muted">{unread} chưa đọc</p></div>
-            <button type="button" onClick={markAll} className="text-xs font-medium text-jade-700 hover:underline">Đánh dấu tất cả đã đọc</button>
+        <section id={panelId} aria-label="Thông báo" className={`notification-panel ${dashboard ? 'notification-panel--dashboard' : ''}`}>
+          <div className="notification-heading">
+            <div>
+              <h2 className="font-semibold">Thông báo</h2>
+              <p className="text-muted">{unread} chưa đọc</p>
+            </div>
+            <button type="button" onClick={markAll} className="notification-mark-all">Đánh dấu tất cả đã đọc</button>
           </div>
-          {error && <p className="border-b border-rose-100 bg-rose-50 px-4 py-2 text-xs text-rose-700">{error}</p>}
-          <div className="max-h-[min(65vh,420px)] overflow-y-auto">
-            {items.length === 0 ? <p className="px-5 py-10 text-center text-sm text-muted">Bạn chưa có thông báo nào.</p> : items.map((item) => {
-              const Icon = icons[item.type] || Bell
-              const content = <>
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-jade-700 shadow-sm border border-slate-100">
-                  <Icon size={16} />
-                </span>
-                <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-ink">{item.title}</span><span className="mt-1 block text-xs leading-5 text-slate-600">{item.content}</span><span className="mt-1 block text-[11px] text-muted">{relativeTime(item.createdAt)}</span></span>
-                {!item.isRead && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-emerald-500" />}
-              </>
-              return <div
-                key={item.id}
-                role={dashboard ? undefined : "button"}
-                tabIndex={dashboard ? undefined : 0}
-                onClick={dashboard ? undefined : () => openNotification(item)}
-                onKeyDown={dashboard ? undefined : (event) => handleNotificationKeyDown(event, item)}
-                className={`flex items-start w-full gap-3 border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50 ${item.isRead ? 'bg-white' : 'bg-emerald-50'}`}
-              >
-                {dashboard ? (
-                  <button type="button" onClick={() => openNotification(item)} className="flex min-w-0 flex-1 items-start gap-3 rounded-lg text-left">
-                    {content}
-                  </button>
-                ) : content}
-                <button
-                  type="button"
-                  aria-label={`Xóa thông báo: ${item.title}`}
-                  title="Xóa thông báo"
-                  disabled={deletingId === item.id}
-                  onClick={(event) => deleteNotification(event, item)}
-                  onKeyDown={(event) => {
-                    if (!dashboard || event.key !== "Escape") event.stopPropagation()
-                  }}
-                  className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:cursor-wait disabled:opacity-50"
-                >
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            })}
-          </div>
-        </div>
+          {error && <p className="notification-error" role="alert">{error}</p>}
+          {items.length === 0 ? <p className="p-6 text-center text-muted">Bạn chưa có thông báo nào.</p> : (
+            <ul className="notification-list">
+              {items.map((item) => {
+                const Icon = icons[item.type] || Bell
+                return (
+                  <li key={item.id} className="notification-row" data-unread={!item.isRead}>
+                    <button type="button" onClick={() => openNotification(item)} className="notification-open">
+                      <span className="notification-icon"><Icon size={16} aria-hidden="true" /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold">{item.title}</span>
+                        <span className="block text-muted">{item.content}</span>
+                        <span className="block text-muted">{relativeTime(item.createdAt)}</span>
+                        {!item.isRead && <span className="sr-only">Chưa đọc</span>}
+                      </span>
+                    </button>
+                    <button type="button" aria-label={`Xóa thông báo: ${item.title}`} title="Xóa thông báo"
+                      className="notification-delete" disabled={deletingId === item.id}
+                      onClick={(event) => deleteNotification(event, item)}>
+                      <Trash2 size={16} aria-hidden="true" />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
       )}
     </div>
   )

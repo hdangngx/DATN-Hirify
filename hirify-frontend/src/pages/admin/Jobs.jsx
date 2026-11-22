@@ -1,11 +1,12 @@
 import DashboardDialog from '../../components/DashboardDialog'
+import DeleteDialog from './DeleteDialog'
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Briefcase, Search, CheckCircle, XCircle, Trash2, Eye,
-  Building2, MapPin, DollarSign, AlertCircle, ShieldAlert,
-  ShieldCheck, RefreshCw, X
+  Search, CheckCircle, XCircle, Trash2, Eye,
+  AlertCircle, RefreshCw, X
 } from 'lucide-react';
 import api from '../../services/api';
+import StatusBadge from '../../components/StatusBadge';
 import PageHeader from '../../components/PageHeader';
 import Pagination from '../../components/Pagination';
 
@@ -20,6 +21,7 @@ export default function AdminJobs() {
   const [totalPages, setTotalPages] = useState(1);
   const [totalElements, setTotalElements] = useState(0);
 
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [selectedJob, setSelectedJob] = useState(null);
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectTargetId, setRejectTargetId] = useState(null);
@@ -116,7 +118,7 @@ export default function AdminJobs() {
   };
 
   const handleDelete = async (jobId) => {
-    if (!window.confirm('Bạn có chắc chắn muốn xóa vĩnh viễn tin đăng này không?')) return;
+    setDeleteTarget(null);
     setActionLoading(true);
     try {
       await api.delete(`/admin/jobs/${jobId}`);
@@ -140,39 +142,31 @@ export default function AdminJobs() {
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="admin-page workspace-page">
       {toast && (
-        <div
-          className={`fixed top-4 right-4 z-50 p-4 rounded-xl shadow-lg border text-sm font-medium ${
-            toast.type === 'error'
-              ? 'bg-rose-50 border-rose-200 text-rose-800'
-              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-          }`}
-        >
+        <div className="admin-feedback admin-toast" role={toast.type === 'error' ? 'alert' : 'status'}>
           {toast.message}
         </div>
       )}
 
       <PageHeader
         eyebrow="Quản trị hệ thống"
-        title="Kiểm duyệt & Quản lý Tin tuyển dụng"
-        description="Kiểm tra an toàn nội dung, AI Scam/Prompt Injection Scanner và phê duyệt bài đăng từ doanh nghiệp."
+        title="Kiểm duyệt tin tuyển dụng"
+        description="Xem cảnh báo an toàn nội dung, phê duyệt hoặc từ chối bài đăng của doanh nghiệp."
       />
 
       {/* Bộ lọc và Tìm kiếm */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-4 md:space-y-0 md:flex md:items-center md:justify-between md:gap-4">
-        <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Tìm theo tiêu đề tin, công ty..."
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          />
-        </div>
+      <div className="card admin-filterbar">
+          <label className="admin-search">
+            <span className="admin-field-label">Tìm tin tuyển dụng</span>
+            <span className="relative block">
+              <Search size={16} className="admin-search-icon" aria-hidden="true" />
+              <input className="input" placeholder="Tiêu đề hoặc công ty" value={keyword}
+                onChange={(e) => setKeyword(e.target.value)} />
+            </span>
+          </label>
 
-        <div className="flex flex-wrap items-center gap-2 pb-2 md:pb-0">
+        <div className="admin-filters" role="group" aria-label="Trạng thái">
           {[
             { id: 'PENDING_APPROVAL', label: 'Cần kiểm duyệt' },
             { id: 'PUBLISHED', label: 'Đang hiển thị' },
@@ -185,11 +179,8 @@ export default function AdminJobs() {
                 setStatusFilter(tab.id);
                 setPage(0);
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-                statusFilter === tab.id
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+              className="admin-filter"
+              aria-pressed={statusFilter === tab.id}
             >
               {tab.label}
             </button>
@@ -198,107 +189,115 @@ export default function AdminJobs() {
       </div>
 
       {/* Bảng Tin tuyển dụng */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="card admin-table-frame overflow-hidden">
         {loading ? (
-          <div className="p-12 text-center text-slate-500">
-            <RefreshCw className="w-8 h-8 text-emerald-600 animate-spin mx-auto mb-3" />
+          <div className="admin-state" role="status">
+            <RefreshCw className="w-5 h-5 text-jade-700 animate-spin mx-auto mb-3" />
             <p className="text-sm font-medium">Đang tải danh sách bài đăng...</p>
           </div>
         ) : error ? (
-          <div className="p-8 text-center text-rose-600">{error}</div>
+          <div className="admin-state" role="alert">{error}</div>
         ) : jobs.length === 0 ? (
-          <div className="p-12 text-center text-slate-400">Không có tin tuyển dụng nào theo bộ lọc này.</div>
+          <div className="admin-state">Không có tin tuyển dụng nào theo bộ lọc này.</div>
         ) : (
-          <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Danh sách tin tuyển dụng">
-            <table className="w-full min-w-[740px] text-left border-collapse text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500 uppercase">
-                <tr>
-                  <th scope="col" className="py-4 px-6">Tin tuyển dụng</th>
-                  <th scope="col" className="py-4 px-6">Công ty</th>
-                  <th scope="col" className="py-4 px-6">Mức lương & Nơi làm</th>
-                  <th scope="col" className="py-4 px-6">AI Kiểm duyệt</th>
-                  <th scope="col" className="py-4 px-6">Trạng thái</th>
-                  <th scope="col" className="py-4 px-6 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {jobs.map((j) => (
-                  <tr key={j.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-4 px-6">
-                      <div className="font-semibold text-slate-900 line-clamp-1">{j.title}</div>
-                      <div className="text-xs text-slate-400 mt-0.5">{j.category || 'Khác'} · {j.jobType}</div>
-                    </td>
-                    <td className="py-4 px-6 font-medium text-slate-700">
-                      {j.company?.name || 'Doanh nghiệp'}
-                    </td>
-                    <td className="py-4 px-6">
-                      <div className="font-medium text-emerald-700">{formatSalary(j.minSalary, j.maxSalary)}</div>
-                      <div className="text-xs text-slate-400">{j.location}</div>
-                    </td>
-                    <td className="py-4 px-6">
-                      {j.riskLevel === 'MALICIOUS' ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
-                          <ShieldAlert size={12} /> Độc hại
-                        </span>
-                      ) : j.riskLevel === 'SUSPICIOUS' ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                          <AlertCircle size={12} /> Nghi vấn ({j.trustScore}%)
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                          <ShieldCheck size={12} /> An toàn ({j.trustScore || 100}%)
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-4 px-6">
-                      <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">
-                        {j.status}
-                      </span>
-                    </td>
-                    <td className="py-4 px-6 text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          onClick={() => setSelectedJob(j)}
-                          title="Xem chi tiết"
-                          className="p-2 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50"
-                        >
-                          <Eye size={16} />
-                        </button>
-                        {j.status !== 'PUBLISHED' && (
-                          <button
-                            onClick={() => handleApprove(j.id)}
-                            disabled={actionLoading}
-                            title="Phê duyệt bài đăng"
-                            className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50"
-                          >
-                            <CheckCircle size={16} />
-                          </button>
-                        )}
-                        {j.status !== 'REJECTED' && (
-                          <button
-                            onClick={() => openRejectModal(j.id)}
-                            disabled={actionLoading}
-                            title="Từ chối duyệt"
-                            className="p-2 rounded-lg text-amber-600 hover:bg-amber-50"
-                          >
-                            <XCircle size={16} />
-                          </button>
-                        )}
-                        <button
-                          onClick={() => handleDelete(j.id)}
-                          disabled={actionLoading}
-                          title="Xóa tin đăng"
-                          className="p-2 rounded-lg text-rose-500 hover:bg-rose-50"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </td>
+          <>
+            <p className="admin-table-hint">Cuộn ngang để xem thêm cột và thao tác.</p>
+            <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Danh sách tin tuyển dụng">
+              <table role="table" className="admin-table w-full min-w-[740px] text-left">
+                <thead role="rowgroup" className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500 uppercase">
+                  <tr role="row">
+                    <th role="columnheader" scope="col" className="py-4 px-6">Tin tuyển dụng</th>
+                    <th role="columnheader" scope="col" className="py-4 px-6">Công ty</th>
+                    <th role="columnheader" scope="col" className="py-4 px-6">Mức lương & Nơi làm</th>
+                    <th role="columnheader" scope="col" className="py-4 px-6">Sàng lọc AI</th>
+                    <th role="columnheader" scope="col" className="py-4 px-6">Trạng thái</th>
+                    <th role="columnheader" scope="col" className="py-4 px-6 text-right">Thao tác</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody role="rowgroup" className="divide-y divide-slate-200">
+                  {jobs.map((j) => (
+                    <tr role="row" key={j.id} className="hover:bg-slate-50/80 transition-colors">
+                      <th role="rowheader" scope="row" data-primary className="py-4 px-6">
+                        <div className="font-semibold text-slate-900">{j.title}</div>
+                        <div className="text-xs text-slate-400 mt-0.5">{j.category || 'Khác'}{j.jobType && ` · ${j.jobType}`}</div>
+                      </th>
+                      <td role="cell" className="py-4 px-6 font-medium text-slate-700">
+                        <span className="admin-cell-label" aria-hidden="true">Công ty</span>
+                        <div>{j.company?.name || 'Doanh nghiệp'}</div>
+                      </td>
+                      <td role="cell" className="py-4 px-6">
+                        <span className="admin-cell-label" aria-hidden="true">Lương và địa điểm</span>
+                        <div><div className="font-medium text-emerald-700">{formatSalary(j.minSalary, j.maxSalary)}</div>
+                        <div className="text-xs text-slate-400">{j.location}</div></div>
+                      </td>
+                      <td role="cell" className="py-4 px-6">
+                        <span className="admin-cell-label" aria-hidden="true">Sàng lọc AI</span>
+                        <div>{j.riskLevel === 'MALICIOUS' ? (
+                          <StatusBadge tone="danger" label="Độc hại" />
+                        ) : j.riskLevel === 'SUSPICIOUS' ? (
+                          <StatusBadge tone="warning" label={`Nghi vấn (${j.trustScore}%)`} />
+                        ) : (
+                          <StatusBadge tone="positive" label={`An toàn (${j.trustScore || 100}%)`} />
+                        )}</div>
+                      </td>
+                      <td role="cell" className="py-4 px-6">
+                        <span className="admin-cell-label" aria-hidden="true">Trạng thái</span>
+                        <div><StatusBadge status={j.status} /></div>
+                      </td>
+                      <td role="cell" className="py-4 px-6 text-right whitespace-nowrap">
+                        <span className="admin-cell-label" aria-hidden="true">Thao tác</span>
+                        <div><div className="admin-row-actions flex items-center justify-end gap-1">
+                          <button
+                            onClick={() => setSelectedJob(j)}
+                            title="Xem chi tiết"
+                            aria-label="Xem chi tiết"
+                            className="admin-icon-action"
+                          >
+                            <Eye size={16} />
+                            <span className="admin-action-label" aria-hidden="true">Chi tiết</span>
+                          </button>
+                          {j.status !== 'PUBLISHED' && (
+                            <button
+                              onClick={() => handleApprove(j.id)}
+                              disabled={actionLoading}
+                              title="Phê duyệt bài đăng"
+                              aria-label="Phê duyệt bài đăng"
+                              className="admin-icon-action" data-action="approve"
+                            >
+                              <CheckCircle size={16} />
+                              <span className="admin-action-label" aria-hidden="true">Phê duyệt</span>
+                            </button>
+                          )}
+                          {j.status !== 'REJECTED' && (
+                            <button
+                              onClick={() => openRejectModal(j.id)}
+                              disabled={actionLoading}
+                              title="Từ chối duyệt"
+                              aria-label="Từ chối duyệt"
+                              className="admin-icon-action" data-action="reject"
+                            >
+                              <XCircle size={16} />
+                              <span className="admin-action-label" aria-hidden="true">Từ chối</span>
+                            </button>
+                          )}
+                          <button
+                            onClick={() => setDeleteTarget(j)}
+                            disabled={actionLoading}
+                            title="Xóa tin đăng"
+                            aria-label="Xóa tin đăng"
+                            className="admin-icon-action" data-action="delete"
+                          >
+                            <Trash2 size={16} />
+                            <span className="admin-action-label" aria-hidden="true">Xóa</span>
+                          </button>
+                        </div></div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
         <Pagination
@@ -310,16 +309,23 @@ export default function AdminJobs() {
         />
       </div>
 
+      {deleteTarget && (
+        <DeleteDialog title="Xóa tin tuyển dụng" onClose={() => setDeleteTarget(null)}
+          onConfirm={() => handleDelete(deleteTarget.id)}>
+          Tin “{deleteTarget.title}” sẽ bị xóa vĩnh viễn.
+        </DeleteDialog>
+      )}
+
       {/* Modal Xem chi tiết tin */}
       {selectedJob && (
         <DashboardDialog labelledBy="admin-job-title" onClose={() => setSelectedJob(null)}>
-          <div className="bg-white rounded-2xl max-w-2xl w-full border border-slate-200 shadow-2xl p-6 space-y-4">
+          <div className="w-2xl max-w-full p-4 sm:p-6 space-y-4">
             <div className="flex justify-between items-start border-b pb-3">
               <div>
                 <h3 id="admin-job-title" className="text-xl font-bold text-slate-900">{selectedJob.title}</h3>
                 <p className="text-xs text-slate-500 mt-1">{selectedJob.company?.name} • {selectedJob.location}</p>
               </div>
-              <button onClick={() => setSelectedJob(null)} className="text-slate-400 hover:text-slate-600">
+              <button type="button" aria-label="Đóng" onClick={() => setSelectedJob(null)} className="admin-icon-action">
                 <X size={20} />
               </button>
             </div>
@@ -345,13 +351,14 @@ export default function AdminJobs() {
             </div>
 
             <div className="flex flex-wrap justify-end gap-3 pt-3 border-t">
-              <button onClick={() => setSelectedJob(null)} className="btn-secondary py-2 px-4 text-xs">
+              <button onClick={() => setSelectedJob(null)} className="btn-secondary">
                 Đóng
               </button>
               {selectedJob.status !== 'PUBLISHED' && (
                 <button
                   onClick={() => handleApprove(selectedJob.id)}
-                  className="btn-primary py-2 px-4 text-xs"
+                  disabled={actionLoading}
+                  className="btn-primary"
                 >
                   Phê duyệt bài đăng
                 </button>
@@ -364,21 +371,23 @@ export default function AdminJobs() {
       {/* Modal Từ chối */}
       {rejectModalOpen && (
         <DashboardDialog labelledBy="admin-job-reject-title" onClose={() => setRejectModalOpen(false)}>
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+          <div className="w-md max-w-full p-4 sm:p-6 space-y-4">
             <h3 id="admin-job-reject-title" className="text-lg font-bold text-slate-900">Từ chối bài đăng tuyển dụng</h3>
+            <label className="admin-field-label block" htmlFor="admin-reject-reason">Lý do từ chối</label>
             <textarea
               rows={4}
               placeholder="Nhập lý do từ chối (VD: Nội dung vi phạm chính sách, sai lệch thông tin...)"
-              aria-label="Lý do từ chối"
+              id="admin-reject-reason"
+              data-initial-focus
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
-              className="w-full p-3 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              className="input resize-y"
             />
             <div className="flex flex-wrap justify-end gap-3">
-              <button onClick={() => setRejectModalOpen(false)} className="btn-secondary py-2 px-4 text-xs">
+              <button onClick={() => setRejectModalOpen(false)} className="btn-secondary">
                 Hủy bỏ
               </button>
-              <button onClick={handleConfirmReject} className="btn-primary bg-amber-600 hover:bg-amber-700 py-2 px-4 text-xs">
+              <button onClick={handleConfirmReject} disabled={actionLoading} className="btn-primary">
                 Xác nhận từ chối
               </button>
             </div>

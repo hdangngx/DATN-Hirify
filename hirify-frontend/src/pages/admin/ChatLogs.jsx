@@ -9,10 +9,11 @@ import {
   Bot,
   X,
   RefreshCw,
-  AlertCircle,
-  Sparkles,
   Calendar
 } from 'lucide-react';
+import PageHeader from '../../components/PageHeader';
+import StatusBadge from '../../components/StatusBadge';
+import { roleLabel } from '../../utils/status';
 import api from '../../services/api';
 import AIMarkdown from '../../components/AIMarkdown';
 import Pagination from '../../components/Pagination';
@@ -111,171 +112,131 @@ export default function AdminChatLogs() {
     }
   };
 
-  const renderRoleBadge = (role) => {
-    const normalizedRole = role ? role.toUpperCase() : 'ROLE_CANDIDATE';
-    if (normalizedRole.includes('RECRUITER')) {
-      return (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 border border-blue-200">
-          Nhà tuyển dụng
-        </span>
-      );
-    }
-    if (normalizedRole.includes('ADMIN')) {
-      return (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800 border border-purple-200">
-          Quản trị viên
-        </span>
-      );
-    }
-    return (
-      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 border border-emerald-200">
-        Ứng viên
-      </span>
-    );
-  };
+
 
   return (
-    <div className="space-y-6 p-6 max-w-7xl mx-auto">
-      {/* Header trang */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-2xl border border-emerald-100 shadow-sm">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <MessageSquare className="w-7 h-7 text-emerald-600" />
-            Nhật ký Trợ lý AI (Chat Logs)
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Quản lý và giám sát toàn bộ các phiên hội thoại giữa Người dùng và Trợ lý Hirify AI
-          </p>
-        </div>
-        <button
-          onClick={fetchChatLogs}
-          disabled={loading}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl font-medium text-sm transition-colors border border-emerald-200/60 disabled:opacity-50"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          Làm mới
-        </button>
-      </div>
+    <div className="admin-page workspace-page">
+      <PageHeader
+        eyebrow="Quản trị hệ thống"
+        title="Nhật ký trợ lý AI"
+        description="Tra cứu các phiên trò chuyện giữa người dùng và trợ lý Hirify."
+        action={<button type="button" onClick={fetchChatLogs} disabled={loading} className="btn-secondary">
+          <RefreshCw size={16} aria-hidden="true" /> Làm mới
+        </button>}
+      />
 
-      {/* Thanh tìm kiếm */}
-      <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm">
-        <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Tìm kiếm theo tiêu đề phiên, tên hoặc email người dùng..."
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="w-full pl-10 pr-10 py-2.5 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
-            />
-            {searchInput && (
-              <button
-                type="button"
-                onClick={handleResetSearch}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
+      <form onSubmit={handleSearchSubmit} role="search" className="card admin-filterbar">
+          <div className="admin-search">
+            <label className="admin-field-label" htmlFor="chat-log-search">Tìm phiên trò chuyện</label>
+            <span className="relative block">
+              <Search size={16} className="admin-search-icon" aria-hidden="true" />
+              <input id="chat-log-search" className="input" placeholder="Tiêu đề, tên hoặc email" value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)} />
+              {searchInput && (
+                <button type="button" onClick={handleResetSearch} aria-label="Xóa từ khóa" className="admin-icon-action admin-search-clear">
+                  <X size={16} />
+                </button>
+              )}
+            </span>
           </div>
-          <button
-            type="submit"
-            className="px-5 py-2.5 bg-emerald-600 text-white rounded-xl font-medium text-sm hover:bg-emerald-700 transition-colors shadow-sm flex items-center justify-center gap-2"
-          >
-            <Search className="w-4 h-4" />
-            Tìm kiếm
-          </button>
-        </form>
-      </div>
+        <button type="submit" className="btn-primary">Tìm kiếm</button>
+      </form>
 
       {error && (
-        <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-red-700 text-sm flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 flex-shrink-0 text-red-500" />
+        <div className="admin-feedback" role="alert">
           <span>{error}</span>
         </div>
       )}
 
       {/* Bảng Nhật ký Chat */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+      <div className="card admin-table-frame overflow-hidden">
         {loading ? (
-          <div className="p-12 text-center text-gray-500 flex flex-col items-center justify-center gap-3">
-            <RefreshCw className="w-8 h-8 text-emerald-600 animate-spin" />
+          <div className="admin-state" role="status">
+            <RefreshCw className="w-5 h-5 text-jade-700 animate-spin mx-auto mb-3" />
             <p className="text-sm font-medium">Đang tải nhật ký trò chuyện...</p>
           </div>
         ) : logs.length === 0 ? (
-          <div className="p-12 text-center text-gray-500 flex flex-col items-center justify-center gap-2">
-            <MessageSquare className="w-12 h-12 text-gray-300" />
+          <div className="admin-state">
+            <MessageSquare className="w-6 h-6 text-muted mx-auto" />
             <p className="text-base font-semibold text-gray-700 mt-2">Chưa có nhật ký trò chuyện nào</p>
             <p className="text-sm text-gray-500">
               {keyword ? 'Không tìm thấy kết quả khớp với từ khóa của bạn.' : 'Chưa có phiên hội thoại AI nào được lưu trữ.'}
             </p>
           </div>
         ) : (
-          <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Lịch sử trò chuyện">
-            <table className="w-full min-w-[650px] text-left border-collapse">
-              <thead>
-                <tr className="bg-gray-50/80 border-b border-gray-200 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                  <th scope="col" className="py-3.5 px-4 text-center w-16">ID</th>
-                  <th scope="col" className="py-3.5 px-4">Người dùng</th>
-                  <th scope="col" className="py-3.5 px-4">Vai trò</th>
-                  <th scope="col" className="py-3.5 px-4">Tiêu đề phiên hội thoại</th>
-                  <th scope="col" className="py-3.5 px-4 text-center">Số tin nhắn</th>
-                  <th scope="col" className="py-3.5 px-4">Cập nhật lần cuối</th>
-                  <th scope="col" className="py-3.5 px-4 text-center">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200 text-sm text-gray-700">
-                {logs.map((item) => {
-                  const msgCount = Array.isArray(item.messages) ? item.messages.length : 0;
-                  return (
-                    <tr key={item.id} className="hover:bg-gray-50/80 transition-colors">
-                      <td className="py-3.5 px-4 text-center font-mono text-xs text-gray-500">
-                        #{item.id}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 font-semibold flex items-center justify-center text-xs flex-shrink-0">
-                            {item.userFullName ? item.userFullName.charAt(0).toUpperCase() : 'U'}
-                          </div>
-                          <div>
-                            <div className="font-semibold text-gray-900">{item.userFullName || 'Không xác định'}</div>
-                            <div className="text-xs text-gray-500">{item.userEmail || 'N/A'}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        {renderRoleBadge(item.userRole)}
-                      </td>
-                      <td className="py-3.5 px-4 font-medium text-gray-900 max-w-xs truncate">
-                        {item.title || 'Phiên trò chuyện mới'}
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700">
-                          {msgCount} tin nhắn
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-gray-500">
-                        <div className="flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 text-gray-400" />
-                          {formatDate(item.updatedAt || item.createdAt)}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <button
-                          onClick={() => handleOpenDetail(item)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg font-medium text-xs transition-colors border border-emerald-200/60"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          Xem chi tiết
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <p className="admin-table-hint">Cuộn ngang để xem thêm cột và thao tác.</p>
+            <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Lịch sử trò chuyện">
+              <table role="table" className="admin-table w-full min-w-[650px] text-left">
+                <thead role="rowgroup">
+                  <tr role="row" className="bg-gray-50/80 border-b border-gray-200 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                    <th role="columnheader" scope="col" className="py-3.5 px-4 text-center w-16">ID</th>
+                    <th role="columnheader" scope="col" className="py-3.5 px-4">Người dùng</th>
+                    <th role="columnheader" scope="col" className="py-3.5 px-4">Vai trò</th>
+                    <th role="columnheader" scope="col" className="py-3.5 px-4">Tiêu đề phiên hội thoại</th>
+                    <th role="columnheader" scope="col" className="py-3.5 px-4 text-center">Số tin nhắn</th>
+                    <th role="columnheader" scope="col" className="py-3.5 px-4">Cập nhật lần cuối</th>
+                    <th role="columnheader" scope="col" className="py-3.5 px-4 text-center">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody role="rowgroup" className="divide-y divide-gray-200 text-sm text-gray-700">
+                  {logs.map((item) => {
+                    const msgCount = Array.isArray(item.messages) ? item.messages.length : 0;
+                    return (
+                      <tr role="row" key={item.id} className="hover:bg-gray-50/80 transition-colors">
+                        <td role="cell" className="py-3.5 px-4 text-center font-mono text-xs text-gray-500">
+                          <span className="admin-cell-label" aria-hidden="true">ID</span>
+                          <div>#{item.id}</div>
+                        </td>
+                        <td role="cell" className="py-3.5 px-4">
+                          <span className="admin-cell-label" aria-hidden="true">Người dùng</span>
+                          <div><div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-full bg-jade-100 text-jade-800 font-semibold flex items-center justify-center text-xs flex-shrink-0">
+                              {item.userFullName ? item.userFullName.charAt(0).toUpperCase() : 'U'}
+                            </div>
+                            <div>
+                              <div className="font-semibold text-gray-900">{item.userFullName || 'Không xác định'}</div>
+                              <div className="text-xs text-gray-500">{item.userEmail || 'N/A'}</div>
+                            </div>
+                          </div></div>
+                        </td>
+                        <td role="cell" className="py-3.5 px-4">
+                          <span className="admin-cell-label" aria-hidden="true">Vai trò</span>
+                          <div><StatusBadge label={roleLabel(item.userRole || 'ROLE_CANDIDATE')} /></div>
+                        </td>
+                        <th role="rowheader" scope="row" data-primary className="py-3.5 px-4 font-medium text-gray-900 max-w-xs">
+                          {item.title || 'Phiên trò chuyện mới'}
+                        </th>
+                        <td role="cell" className="py-3.5 px-4 text-center">
+                          <span className="admin-cell-label" aria-hidden="true">Tin nhắn</span>
+                          <div><span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700">
+                            {msgCount} tin nhắn
+                          </span></div>
+                        </td>
+                        <td role="cell" className="py-3.5 px-4 text-xs text-gray-500">
+                          <span className="admin-cell-label" aria-hidden="true">Cập nhật</span>
+                          <div><div className="flex items-center gap-1.5">
+                            <Clock className="w-3.5 h-3.5 text-gray-400" />
+                            {formatDate(item.updatedAt || item.createdAt)}
+                          </div></div>
+                        </td>
+                        <td role="cell" className="py-3.5 px-4 text-center">
+                          <span className="admin-cell-label" aria-hidden="true">Thao tác</span>
+                          <div><button
+                            onClick={() => handleOpenDetail(item)}
+                            className="btn-secondary whitespace-nowrap"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            Xem chi tiết
+                          </button></div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
         {/* Thanh Phân trang */}
@@ -291,12 +252,12 @@ export default function AdminChatLogs() {
       {/* Modal Xem chi tiết phiên trò chuyện */}
       {isModalOpen && selectedSession && (
         <DashboardDialog labelledBy="admin-chat-title" onClose={() => handleCloseDetail()}>
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden border border-gray-200">
+          <div className="flex max-h-[85dvh] w-3xl max-w-full flex-col">
             {/* Modal Header */}
             <div className="p-5 border-b border-gray-200 flex items-center justify-between bg-gray-50/80">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
-                  <Sparkles className="w-5 h-5 text-emerald-600" />
+                <div className="w-10 h-10 rounded-xl bg-jade-100 text-jade-800 flex items-center justify-center font-bold">
+                  <MessageSquare size={18} aria-hidden="true" />
                 </div>
                 <div>
                   <h3 id="admin-chat-title" className="font-bold text-gray-900 text-base line-clamp-1">
@@ -316,7 +277,7 @@ export default function AdminChatLogs() {
               </div>
               <button
                 onClick={handleCloseDetail}
-                className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-200/60 rounded-xl transition-colors"
+                className="admin-icon-action"
                aria-label="Đóng">
                 <X className="w-5 h-5" />
               </button>
@@ -342,7 +303,7 @@ export default function AdminChatLogs() {
                         className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold ${
                           isUser
                             ? 'bg-emerald-600 text-white'
-                            : 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+                            : 'bg-jade-100 text-jade-800 border border-emerald-200'
                         }`}
                       >
                         {isUser ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
@@ -373,7 +334,7 @@ export default function AdminChatLogs() {
             <div className="p-4 border-t border-gray-200 bg-white flex justify-end">
               <button
                 onClick={handleCloseDetail}
-                className="px-5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium text-sm rounded-xl transition-colors"
+                className="btn-secondary"
               >
                 Đóng
               </button>

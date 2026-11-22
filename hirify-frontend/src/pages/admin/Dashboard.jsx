@@ -1,7 +1,9 @@
-import { BriefcaseBusiness, Building2, MessageSquareText, MessagesSquare, UsersRound } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
-import StatCard from '../../components/StatCard'
+import { Link } from 'react-router'
+import StatusBadge from '../../components/StatusBadge'
+import { roleLabel } from '../../utils/status'
 import adminApi from '../../services/adminApi'
 
 export default function AdminDashboard() {
@@ -46,96 +48,79 @@ export default function AdminDashboard() {
     }
   }
 
+  const formatCount = (value) => value == null ? '—' : value.toLocaleString('vi-VN')
+
   return (
-    <div>
+    <div className="admin-page workspace-page">
       <PageHeader
         eyebrow="Quản trị hệ thống"
-        title="Tổng quan hệ thống"
-        description="Theo dõi người dùng, doanh nghiệp, tin tuyển dụng và hoạt động trên nền tảng từ CSDL."
+        title="Tổng quan tuyển dụng"
+        description="Theo dõi tài khoản, doanh nghiệp và hoạt động tuyển dụng trên Hirify."
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <StatCard
-          icon={UsersRound}
-          label="Người dùng"
-          value={loading ? '...' : (stats?.totalUsers ?? 0)}
-          hint={`Ứng viên: ${stats?.totalCandidates ?? 0} | HR: ${stats?.totalRecruiters ?? 0}`}
-        />
-        <StatCard
-          icon={Building2}
-          label="Doanh nghiệp"
-          value={loading ? '...' : (stats?.totalCompanies ?? 0)}
-          hint="Doanh nghiệp trong CSDL"
-        />
-        <StatCard
-          icon={BriefcaseBusiness}
-          label="Tin tuyển dụng"
-          value={loading ? '...' : (stats?.totalJobs ?? 0)}
-          hint="Tổng số tin đăng"
-        />
-        <StatCard
-          icon={MessageSquareText}
-          label="Hồ sơ ứng tuyển"
-          value={loading ? '...' : (stats?.totalApplications ?? 0)}
-          hint="Đơn ứng tuyển"
-        />
-        <StatCard
-          icon={MessagesSquare}
-          label="Lịch sử trò chuyện"
-          value={loading ? '...' : (stats?.totalChatSessions ?? 0)}
-          hint="Phiên trò chuyện AI"
-        />
-      </div>
-
-      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <section className="card min-w-0 p-4 sm:p-6">
-          <h2 className="text-lg font-semibold text-ink">Người dùng mới (từ CSDL)</h2>
-          <p className="mt-1 text-sm text-muted">Tài khoản vừa đăng ký trên hệ thống.</p>
-          <div className="mt-4 divide-y divide-[#edf0eb]">
-            {users.length === 0 ? (
-              <p className="py-4 text-sm text-muted">Chưa có dữ liệu người dùng.</p>
-            ) : (
-              users.map((user) => (
-                <div key={user.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 py-3.5 sm:flex">
-                  <div className="grid h-9 w-9 place-items-center rounded-lg bg-[#f1f3ef] text-sm font-semibold text-[#657063]">
-                    {user.fullName ? user.fullName.slice(0, 2).toUpperCase() : 'US'}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-base font-medium text-ink">{user.fullName || 'Chưa đặt tên'}</p>
-                    <p className="truncate text-sm text-muted">{user.email}</p>
-                  </div>
-                  <span className="col-start-2 justify-self-start rounded-md bg-[#f3f5f1] px-2.5 py-1 text-xs font-medium text-[#667064]">
-                    {user.role || 'ROLE_CANDIDATE'}
-                  </span>
-                </div>
-              ))
-            )}
+      <dl className="admin-metrics" aria-busy={loading} aria-label="Số liệu hệ thống">
+        <div className="card admin-metric admin-metric--lead">
+          <dt>Người dùng</dt>
+          <dd>{formatCount(stats?.totalUsers)}</dd>
+          <dd className="admin-metric-breakdown">
+            <span>Ứng viên: {formatCount(stats?.totalCandidates)}</span>
+            <span>Nhà tuyển dụng: {formatCount(stats?.totalRecruiters)}</span>
+          </dd>
+        </div>
+        {[
+          ['Doanh nghiệp', stats?.totalCompanies],
+          ['Tin tuyển dụng', stats?.totalJobs],
+          ['Hồ sơ ứng tuyển', stats?.totalApplications],
+          ['Phiên trợ lý AI', stats?.totalChatSessions],
+        ].map(([label, value]) => (
+          <div className="card admin-metric" key={label}>
+            <dt>{label}</dt>
+            <dd>{formatCount(value)}</dd>
           </div>
-        </section>
+        ))}
+      </dl>
+      {!loading && !stats && <p className="admin-feedback" role="alert">Không thể tải số liệu tổng quan.</p>}
 
-        <section className="card min-w-0 p-4 sm:p-6">
-          <h2 className="text-lg font-semibold text-ink">Tin tuyển dụng mới nhất</h2>
-          <p className="mt-1 text-sm text-muted">Bài đăng thực tế từ Nhà tuyển dụng.</p>
-          <div className="mt-4 divide-y divide-[#edf0eb]">
-            {jobs.length === 0 ? (
-              <p className="py-4 text-sm text-muted">Chưa có bài đăng tuyển dụng nào.</p>
-            ) : (
-              jobs.map((job) => (
-                <div key={job.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 py-3.5 sm:flex">
-                  <div className="grid h-9 w-9 place-items-center rounded-lg bg-jade-50 text-sm font-semibold text-jade-700">
-                    {job.company?.name ? job.company.name.slice(0, 1).toUpperCase() : 'J'}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-base font-medium text-ink">{job.title}</p>
-                    <p className="truncate text-sm text-muted">{job.company?.name || 'Chưa gắn công ty'}</p>
-                  </div>
-                  <span className="col-start-2 text-xs text-muted">{job.status}</span>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
+      <div className="admin-activity">
+        <ActivityPanel title="Người dùng mới" to="/admin/users" linkText="Quản lý người dùng"
+          loading={loading} empty={users.length === 0} emptyText="Chưa có người dùng mới">
+          {users.map((user) => (
+            <li key={user.id} className="admin-activity-row">
+              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                <p className="font-semibold">{user.fullName || 'Chưa đặt tên'}</p>
+                <p className="text-muted">{user.email}</p>
+              </div>
+              <StatusBadge label={roleLabel(user.role || 'ROLE_CANDIDATE')} />
+            </li>
+          ))}
+        </ActivityPanel>
+        <ActivityPanel title="Tin tuyển dụng mới" to="/admin/jobs" linkText="Kiểm duyệt tin"
+          loading={loading} empty={jobs.length === 0} emptyText="Chưa có tin tuyển dụng mới">
+          {jobs.map((job) => (
+            <li key={job.id} className="admin-activity-row">
+              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                <p className="font-semibold">{job.title}</p>
+                <p className="text-muted">{job.company?.name || 'Chưa gắn công ty'}</p>
+              </div>
+              <StatusBadge status={job.status} />
+            </li>
+          ))}
+        </ActivityPanel>
       </div>
     </div>
+  )
+}
+
+function ActivityPanel({ title, to, linkText, loading, empty, emptyText, children }) {
+  return (
+    <section className="card admin-activity-panel">
+      <div className="admin-activity-title">
+        <h2>{title}</h2>
+        <Link to={to} viewTransition>{linkText} <ArrowUpRight size={14} aria-hidden="true" /></Link>
+      </div>
+      {loading ? <p className="admin-state" role="status">Đang tải…</p>
+        : empty ? <p className="admin-state">{emptyText}</p>
+        : <ul>{children}</ul>}
+    </section>
   )
 }

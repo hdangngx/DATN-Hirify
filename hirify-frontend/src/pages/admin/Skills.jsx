@@ -1,4 +1,5 @@
 import DashboardDialog from '../../components/DashboardDialog'
+import DeleteDialog from './DeleteDialog'
 import { Code2, Edit2, Plus, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
@@ -9,6 +10,7 @@ export default function AdminSkills() {
   const [skills, setSkills] = useState([])
   const [loading, setLoading] = useState(true)
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState(null)
   const [editingSkill, setEditingSkill] = useState(null)
   const [name, setName] = useState('')
   const [saving, setSaving] = useState(false)
@@ -52,10 +54,10 @@ export default function AdminSkills() {
 
       if (editingSkill) {
         await adminApi.updateSkill(editingSkill.id, { name })
-        setMessage({ type: 'success', text: 'Đã cập nhật kỹ năng!' })
+        setMessage({ type: 'success', text: 'Đã cập nhật kỹ năng.' })
       } else {
         await adminApi.createSkill({ name })
-        setMessage({ type: 'success', text: 'Đã tạo kỹ năng mới thành công!' })
+        setMessage({ type: 'success', text: 'Đã thêm kỹ năng.' })
       }
 
       setIsModalOpen(false)
@@ -71,7 +73,7 @@ export default function AdminSkills() {
   }
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Bạn có chắc chắn muốn xóa kỹ năng này?')) return
+    setDeleteTarget(null)
     try {
       await adminApi.deleteSkill(id)
       setMessage({ type: 'success', text: 'Đã xóa kỹ năng.' })
@@ -81,120 +83,91 @@ export default function AdminSkills() {
     }
   }
 
-  if (loading) {
-    return <div className="card p-8 text-center text-slate-500">Đang tải danh sách kỹ năng...</div>
-  }
+  const filtered = skills.filter((skill) => skill.name?.toLowerCase().includes(keyword.toLowerCase()))
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE)
+  const currentPage = Math.min(page, Math.max(0, totalPages - 1))
+  const paginated = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE)
 
   return (
-    <div className="space-y-6">
+    <div className="admin-page workspace-page">
       <PageHeader
         eyebrow="Quản trị hệ thống"
-        title="Quản lý Kỹ năng (Skills)"
-        description="Quản lý danh sách kỹ năng hệ thống dành cho Ứng viên chọn vào Profile và Nhà tuyển dụng gắn vào Tin tuyển dụng."
+        title="Quản lý kỹ năng"
+        description="Danh mục kỹ năng dùng trong hồ sơ ứng viên và tin tuyển dụng."
         action={
-          <button className="btn-primary flex items-center gap-2" onClick={() => handleOpenModal()}>
-            <Plus size={18} /> Thêm kỹ năng
+          <button type="button" className="btn-primary" onClick={() => handleOpenModal()} disabled={loading}>
+            <Plus size={16} aria-hidden="true" /> Thêm kỹ năng
           </button>
         }
       />
 
-      {message.text && (
-        <div
-          className={`rounded-xl border p-4 text-base font-medium ${
-            message.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-rose-200 bg-rose-50 text-rose-800'
-          }`}
-        >
-          {message.text}
-        </div>
+      {message.text && !isModalOpen && (
+        <p className="admin-feedback" role={message.type === 'error' ? 'alert' : 'status'}>{message.text}</p>
       )}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm max-w-md w-full">
-          <Search size={18} className="text-slate-400 shrink-0" />
-          <input
-            className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
-            value={keyword}
-            onChange={(e) => {
-              setKeyword(e.target.value)
-              setPage(0)
-            }}
-            aria-label="Tìm kiếm kỹ năng"
-            placeholder="Tìm kiếm kỹ năng..."
-          />
+      <div className="card admin-filterbar">
+        <label className="admin-search max-w-md">
+          <span className="admin-field-label">Tìm kiếm kỹ năng</span>
+          <span className="relative block">
+            <Search size={16} className="admin-search-icon" aria-hidden="true" />
+            <input className="input" value={keyword} placeholder="Tên kỹ năng"
+              onChange={(event) => { setKeyword(event.target.value); setPage(0) }} />
+          </span>
         </label>
-        <span className="text-sm font-medium text-slate-500">
-          Tổng số: {skills.filter((s) => s.name?.toLowerCase().includes(keyword.toLowerCase())).length} kỹ năng
-        </span>
+        {!loading && <p className="admin-result-count">{filtered.length.toLocaleString('vi-VN')} kỹ năng</p>}
       </div>
 
-      {(() => {
-        const filtered = skills.filter((s) => s.name?.toLowerCase().includes(keyword.toLowerCase()))
-        const paginated = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
-        return (
-          <div className="space-y-6">
-            <div className="card p-6">
-              {paginated.length > 0 ? (
-                <div className="flex flex-wrap gap-3">
-                  {paginated.map((skill) => (
-                    <div
-                      key={skill.id}
-                      className="inline-flex max-w-full items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-700"
-                    >
-                      <Code2 size={16} className="shrink-0 text-jade-700" />
-                      <span className="min-w-0 [overflow-wrap:anywhere]">{skill.name}</span>
-                      <button
-                        onClick={() => handleOpenModal(skill)}
-                        className="grid min-h-7 min-w-7 shrink-0 place-items-center text-slate-400 hover:text-jade-700 ml-1"
-                        title="Sửa"
-                      >
-                        <Edit2 size={14} />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(skill.id)}
-                        className="grid min-h-7 min-w-7 shrink-0 place-items-center text-slate-400 hover:text-rose-600"
-                        title="Xóa"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-8 text-slate-500">
-                  Không tìm thấy kỹ năng phù hợp với từ khóa "{keyword}".
-                </div>
-              )}
-            </div>
+      <div className="card overflow-hidden" aria-busy={loading}>
+        {loading ? (
+          <p className="admin-state" role="status">Đang tải danh sách kỹ năng…</p>
+        ) : paginated.length > 0 ? (
+          <ul className="admin-skill-grid">
+            {paginated.map((skill) => (
+              <li key={skill.id}>
+                <Code2 size={16} className="shrink-0 text-muted" aria-hidden="true" />
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{skill.name}</span>
+                <button type="button" aria-label={`Sửa kỹ năng: ${skill.name}`}
+                  onClick={() => handleOpenModal(skill)} className="admin-icon-action" title="Sửa">
+                  <Edit2 size={16} aria-hidden="true" />
+                </button>
+                <button type="button" aria-label={`Xóa kỹ năng: ${skill.name}`}
+                  onClick={() => setDeleteTarget(skill)} className="admin-icon-action" data-action="delete" title="Xóa">
+                  <Trash2 size={16} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="admin-state">{keyword ? `Không tìm thấy kỹ năng “${keyword}”.` : 'Chưa có kỹ năng.'}</p>
+        )}
+        {totalPages > 1 && !loading && (
+          <Pagination page={currentPage} totalPages={totalPages} totalElements={filtered.length}
+            pageSize={PAGE_SIZE} onPageChange={setPage} />
+        )}
+      </div>
 
-            {filtered.length > PAGE_SIZE && (
-              <div className="overflow-hidden rounded-xl border border-slate-200">
-                <Pagination
-                  page={page}
-                  totalPages={Math.ceil(filtered.length / PAGE_SIZE)}
-                  totalElements={filtered.length}
-                  pageSize={PAGE_SIZE}
-                  onPageChange={setPage}
-                />
-              </div>
-            )}
-          </div>
-        )
-      })()}
+      {deleteTarget && (
+        <DeleteDialog title="Xóa kỹ năng" onClose={() => setDeleteTarget(null)}
+          onConfirm={() => handleDelete(deleteTarget.id)}>
+          Kỹ năng “{deleteTarget.name}” sẽ bị xóa khỏi danh mục.
+        </DeleteDialog>
+      )}
 
       {isModalOpen && (
         <DashboardDialog labelledBy="admin-skill-title" onClose={() => setIsModalOpen(false)}>
-          <div className="card w-full max-w-sm p-6 bg-white space-y-4">
+          <div className="w-sm max-w-full space-y-4 p-4 sm:p-6">
             <div className="flex items-center justify-between border-b pb-3">
               <h2 id="admin-skill-title" className="text-xl font-bold text-ink">
                 {editingSkill ? 'Sửa kỹ năng' : 'Thêm kỹ năng mới'}
               </h2>
-              <button type="button" aria-label="Đóng" onClick={() => setIsModalOpen(false)}>
+              <button type="button" aria-label="Đóng" className="admin-icon-action" onClick={() => setIsModalOpen(false)}>
                 <X size={20} className="text-slate-400" />
               </button>
             </div>
 
+            {message.type === 'error' && message.text && (
+              <p className="admin-feedback" role="alert">{message.text}</p>
+            )}
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label htmlFor="admin-skill-name" className="label">Tên kỹ năng *</label>

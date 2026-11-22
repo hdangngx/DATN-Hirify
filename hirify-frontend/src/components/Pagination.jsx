@@ -29,7 +29,7 @@ export default function Pagination({
   if (safeTotalPages === 0) return null
 
   const buttonClass =
-    'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-jade-200'
+    'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-jade-200'
 
   return (
     <div className="flex flex-col gap-4 border-t border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -53,6 +53,7 @@ export default function Pagination({
         </button>
         <button
           type="button"
+          aria-label="Trang trước"
           onClick={() => changePage(safePage - 1)}
           disabled={safePage === 0}
           className={`${buttonClass} border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white`}
@@ -79,6 +80,7 @@ export default function Pagination({
 
         <button
           type="button"
+          aria-label="Trang sau"
           onClick={() => changePage(safePage + 1)}
           disabled={safePage >= safeTotalPages - 1}
           className={`${buttonClass} border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white`}

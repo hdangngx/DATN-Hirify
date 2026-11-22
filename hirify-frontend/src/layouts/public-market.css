@@ -1,15 +1,15 @@
 /* Public recruitment pages. Dashboard components do not inherit these tokens. */
 .public-layout {
-  --market-forest: #222e26;
+  --market-forest: var(--hirify-forest);
   --market-action: var(--color-jade-800);
   --market-sage: #d1dcc6;
   --market-tint: #e8eee2;
   --market-ground: #f3f5ef;
   --market-line: #dbe1d7;
-  --market-control: 10px;
+  --market-control: var(--hirify-radius-control);
   --market-card: 18px;
   --market-wrap: 1280px;
-  --market-ease: cubic-bezier(.2, .65, .3, 1);
+  --market-ease: var(--hirify-ease);
 }
 
 .market-header .container-page,

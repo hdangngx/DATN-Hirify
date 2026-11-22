@@ -1,5 +1,5 @@
 import {
-  BarChart3, Bot, BriefcaseBusiness, Building2, ChevronDown, FileText, FolderKanban,
+  BarChart3, Bot, BriefcaseBusiness, Building2, ChevronDown, Code2, FileText, FolderKanban,
   LayoutDashboard, LogOut, Menu, MessageSquareText, Search, Tags, UserRound,
   UsersRound, X, Bookmark, Sparkles, AlertCircle, KeyRound, Lock, Eye, EyeOff, CheckCircle2
 } from 'lucide-react'
@@ -8,6 +8,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import DashboardDialog from '../components/DashboardDialog'
 import './dashboard.css'
 import './workspace.css'
+import './admin.css'
 import Logo from '../components/Logo'
 import { useAuth } from '../context/AuthContext'
 import { useCompany } from '../context/CompanyContext'
@@ -40,7 +41,7 @@ const menus = {
     { to: '/admin/companies', label: 'Công ty', icon: Building2 },
     { to: '/admin/jobs', label: 'Tin tuyển dụng', icon: BriefcaseBusiness },
     { to: '/admin/categories', label: 'Ngành nghề', icon: Tags },
-    { to: '/admin/skills', label: 'Kỹ năng', icon: Tags },
+    { to: '/admin/skills', label: 'Kỹ năng', icon: Code2 },
     { to: '/admin/chat-logs', label: 'Lịch sử trò chuyện', icon: MessageSquareText },
   ],
 }
@@ -165,7 +166,7 @@ function DashboardShell({ companyState = null }) {
   const currentLabel = currentItem?.label || 'Không gian làm việc'
   const currentCompanyStatus = companyState?.company?.companyStatus || companyState?.company?.status || 'PENDING'
 
-  const styledWorkspace = user?.role === 'candidate' || user?.role === 'recruiter'
+  const isAdmin = user?.role === 'admin'
 
   const sidebar = (
     <>
@@ -203,7 +204,8 @@ function DashboardShell({ companyState = null }) {
   )
 
   return (
-    <div className={`dashboard-layout min-h-screen bg-[#f6f7f4] ${styledWorkspace ? "hirify-workspace" : ""}`}>
+    <div className={`dashboard-layout hirify-workspace min-h-screen ${isAdmin ? "hirify-admin" : ""}`}>
+      <a href="#workspace-content" className="dashboard-skip">Đến nội dung chính</a>
       <aside className="workspace-rail fixed inset-y-0 left-0 z-30 hidden w-[288px] flex-col overflow-y-auto border-r border-[#e1e5de] bg-white lg:flex">{sidebar}</aside>
       {mobileOpen && (
         <DashboardDialog id="dashboard-navigation" labelledBy="dashboard-navigation-title" onClose={() => setMobileOpen(false)} drawer>
@@ -220,10 +222,10 @@ function DashboardShell({ companyState = null }) {
             <div className="flex min-w-[120px] flex-1 items-center gap-3">
               <button type="button" onClick={() => setMobileOpen(true)} aria-label="Mở menu điều hướng" aria-haspopup="dialog" aria-expanded={mobileOpen} aria-controls={mobileOpen ? "dashboard-navigation" : undefined} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-[#dfe3dc] lg:hidden"><Menu size={20} /></button>
               <div className="min-w-0">
-                <div className="flex items-center gap-2 truncate whitespace-nowrap text-[12px] font-medium text-muted">
-                  <span>Hirify</span><span className="text-[#b2b8af]">/</span><span>{labels[user?.role]}</span>
+                <div className="workspace-breadcrumb flex items-center gap-2 truncate whitespace-nowrap text-[12px] font-medium text-muted">
+                  <span>Hirify</span><span aria-hidden="true">/</span><span>{labels[user?.role]}</span>
                 </div>
-                <h1 className="mt-0.5 truncate whitespace-nowrap text-[20px] font-semibold tracking-[-0.02em] text-ink sm:text-[22px]">{currentLabel}</h1>
+                <p className="workspace-current mt-0.5 truncate whitespace-nowrap font-semibold text-ink">{currentLabel}</p>
               </div>
             </div>
 
@@ -267,7 +269,7 @@ function DashboardShell({ companyState = null }) {
                   aria-expanded={accountOpen}
                   aria-controls="hirify-account-menu"
                   onClick={() => setAccountOpen((open) => !open)}
-                  className="flex h-11 items-center gap-2 rounded-xl border border-[#e1e5de] bg-white px-2.5 transition-colors hover:border-jade-300 hover:bg-jade-50"
+                  className="workspace-account-toggle flex h-11 items-center gap-2 rounded-xl border border-[#e1e5de] bg-white px-2.5 transition-colors hover:border-jade-300 hover:bg-jade-50"
                 >
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-jade-200 text-sm font-semibold text-jade-900">{user?.avatar}</span>
                   <ChevronDown size={15} className={'text-muted transition-transform ' + (accountOpen ? 'rotate-180' : '')} />
@@ -353,7 +355,7 @@ function DashboardShell({ companyState = null }) {
           </div>
         )}
 
-        <main className="workspace-main min-w-0 p-4 sm:p-8 lg:p-10 xl:p-12">
+        <main id="workspace-content" tabIndex={-1} className="workspace-main min-w-0 p-4 sm:p-8 lg:p-10 xl:p-12">
           <div key={location.pathname} className="route-content"><Outlet /></div>
         </main>
       </div>

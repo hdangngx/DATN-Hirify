@@ -1,10 +1,13 @@
 import DashboardDialog from '../../components/DashboardDialog'
+import DeleteDialog from './DeleteDialog'
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Search, Filter, CheckCircle, XCircle, Trash2, Eye,
+  Search, CheckCircle, XCircle, Trash2, Eye,
   Building2, MapPin, Globe, Users, Briefcase, AlertCircle,
   RefreshCw, X, ExternalLink
 } from 'lucide-react';
+import PageHeader from '../../components/PageHeader';
+import StatusBadge from '../../components/StatusBadge';
 import api from '../../services/api';
 import Pagination from '../../components/Pagination';
 
@@ -162,92 +165,42 @@ const Companies = () => {
     }
   };
 
-  const renderStatusBadge = (status) => {
-    switch (status) {
-      case 'APPROVED':
-        return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 border border-emerald-200">
-            <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-emerald-500"></span>
-            Đã xác minh
-          </span>
-        );
-      case 'PENDING':
-        return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-200">
-            <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-            Chờ duyệt
-          </span>
-        );
-      case 'REJECTED':
-        return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-100 text-rose-800 border border-rose-200">
-            <span className="w-1.5 h-1.5 mr-1.5 rounded-full bg-rose-500"></span>
-            Từ chối
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-            {status || 'PENDING'}
-          </span>
-        );
-    }
-  };
+  const renderStatusBadge = (status) => (
+    <StatusBadge status={status || 'PENDING'} label={status === 'APPROVED' ? 'Đã xác minh' : status === 'PENDING' ? 'Chờ duyệt' : undefined} />
+  );
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="admin-page workspace-page">
       {/* Toast Notification */}
       {notification && (
-        <div
-          className={`fixed top-4 right-4 z-50 p-4 rounded-xl shadow-lg border text-sm font-medium transition-all transform duration-300 ${
-            notification.type === 'error'
-              ? 'bg-rose-50 border-rose-200 text-rose-800'
-              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-          }`}
-        >
+        <div className="admin-feedback admin-toast" role={notification.type === 'error' ? 'alert' : 'status'}>
           {notification.message}
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <Building2 className="w-7 h-7 text-emerald-600" />
-            Quản lý doanh nghiệp
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Xác minh hồ sơ công ty và quản lý đối tác tuyển dụng trên hệ thống (Tổng: {totalElements} doanh nghiệp)
-          </p>
-        </div>
-        <button
-          onClick={fetchCompanies}
-          disabled={loading}
-          className="inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors shadow-sm disabled:opacity-50"
-        >
-          <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin text-emerald-600' : ''}`} />
-          Làm mới
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Quản trị hệ thống"
+        title="Quản lý doanh nghiệp"
+        description={`Xác minh hồ sơ đối tác tuyển dụng · ${totalElements.toLocaleString('vi-VN')} doanh nghiệp`}
+        action={<button type="button" onClick={fetchCompanies} disabled={loading} className="btn-secondary">
+          <RefreshCw size={16} aria-hidden="true" /> Làm mới
+        </button>}
+      />
 
       {/* Tìm kiếm & Bộ lọc */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-4 md:space-y-0 md:flex md:items-center md:justify-between md:gap-4">
-        <form onSubmit={handleSearchSubmit} className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Tìm theo tên công ty, địa chỉ..."
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-900 placeholder-slate-400"
-          />
+      <div className="card admin-filterbar">
+        <form onSubmit={handleSearchSubmit} role="search" className="admin-search">
+          <label className="admin-search">
+            <span className="admin-field-label">Tìm doanh nghiệp</span>
+            <span className="relative block">
+              <Search size={16} className="admin-search-icon" aria-hidden="true" />
+              <input className="input" placeholder="Tên công ty hoặc địa chỉ" value={keyword}
+                onChange={(e) => setKeyword(e.target.value)} />
+            </span>
+          </label>
         </form>
 
-        <div className="flex flex-wrap items-center gap-2 pb-2 md:pb-0">
-          <Filter className="w-4 h-4 text-slate-400 shrink-0 ml-1" />
-          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider shrink-0 mr-1">
-            Trạng thái:
-          </span>
+        <div className="admin-filters" role="group" aria-label="Trạng thái">
           {[
             { id: 'ALL', label: 'Tất cả' },
             { id: 'PENDING', label: 'Chờ duyệt' },
@@ -260,11 +213,8 @@ const Companies = () => {
                 setStatusFilter(tab.id);
                 setPage(0);
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
-                statusFilter === tab.id
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+              className="admin-filter"
+              aria-pressed={statusFilter === tab.id}
             >
               {tab.label}
             </button>
@@ -273,139 +223,154 @@ const Companies = () => {
       </div>
 
       {/* Bảng Doanh nghiệp */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="card admin-table-frame overflow-hidden">
         {loading ? (
-          <div className="p-12 text-center">
-            <RefreshCw className="w-8 h-8 text-emerald-600 animate-spin mx-auto mb-3" />
+          <div className="admin-state" role="status">
+            <RefreshCw className="w-5 h-5 text-jade-700 animate-spin mx-auto mb-3" />
             <p className="text-sm text-slate-500">Đang tải danh sách doanh nghiệp...</p>
           </div>
         ) : error ? (
-          <div className="p-12 text-center">
+          <div className="admin-state">
             <AlertCircle className="w-10 h-10 text-rose-500 mx-auto mb-3" />
-            <p className="text-sm text-rose-600 font-medium mb-3">{error}</p>
+            <p role="alert" className="mb-3 font-medium text-rose-700">{error}</p>
             <button
               onClick={fetchCompanies}
-              className="px-4 py-2 text-xs font-medium text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 transition-colors"
+              className="btn-primary"
             >
               Thử lại
             </button>
           </div>
         ) : companies.length === 0 ? (
-          <div className="p-12 text-center">
+          <div className="admin-state">
             <Building2 className="w-12 h-12 text-slate-300 mx-auto mb-3" />
             <h3 className="text-base font-semibold text-slate-900">Không tìm thấy doanh nghiệp nào</h3>
             <p className="text-sm text-slate-500 mt-1">Thử điều chỉnh từ khóa hoặc bộ lọc trạng thái.</p>
           </div>
         ) : (
-          <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Danh sách doanh nghiệp">
-            <table className="w-full min-w-[700px] text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  <th scope="col" className="py-4 px-6">Doanh nghiệp</th>
-                  <th scope="col" className="py-4 px-6">Quy mô & Địa chỉ</th>
-                  <th scope="col" className="py-4 px-6">Tin đang mở</th>
-                  <th scope="col" className="py-4 px-6">Trạng thái</th>
-                  <th scope="col" className="py-4 px-6 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 text-sm">
-                {companies.map((company) => (
-                  <tr key={company.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-3">
-                        {company.logoUrl ? (
-                          <img src={company.logoUrl} alt={company.name} className="w-10 h-10 rounded-xl object-cover border border-slate-200" />
-                        ) : (
-                          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 font-bold text-sm">
-                            <Building2 className="w-5 h-5" />
-                          </div>
-                        )}
-                        <div>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedCompany(company)}
-                            className="text-left font-semibold text-slate-900 hover:text-emerald-600 transition-colors"
-                          >
-                            {company.name}
-                          </button>
-                          {company.website && (
-                            <a
-                              href={company.website.startsWith('http') ? company.website : `https://${company.website}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-xs text-slate-400 hover:text-emerald-500 flex items-center gap-1 mt-0.5"
-                            >
-                              <Globe className="w-3 h-3" />
-                              {company.website}
-                              <ExternalLink className="w-2.5 h-2.5" />
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-1 text-slate-700 font-medium">
-                        <Users className="w-3.5 h-3.5 text-slate-400 mr-1" />
-                        {company.companySize || 'Chưa cập nhật'}
-                      </div>
-                      <div className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
-                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                        {company.address || 'N/A'}
-                      </div>
-                    </td>
-                    <td className="py-4 px-6 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">
-                        <Briefcase className="w-3.5 h-3.5 text-emerald-600" />
-                        {company.openJobs || 0} tin đăng
-                      </span>
-                    </td>
-                    <td className="py-4 px-6 whitespace-nowrap">
-                      {renderStatusBadge(company.status)}
-                    </td>
-                    <td className="py-4 px-6 text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          onClick={() => setSelectedCompany(company)}
-                          title="Xem chi tiết"
-                          className="p-2 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        {company.status !== 'APPROVED' && (
-                          <button
-                            onClick={() => handleApprove(company.id)}
-                            disabled={actionLoading}
-                            title="Xác minh công ty"
-                            className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors disabled:opacity-50"
-                          >
-                            <CheckCircle className="w-4 h-4" />
-                          </button>
-                        )}
-                        {company.status !== 'REJECTED' && (
-                          <button
-                            onClick={() => openRejectModal(company.id)}
-                            disabled={actionLoading}
-                            title="Từ chối xác minh"
-                            className="p-2 rounded-lg text-amber-600 hover:bg-amber-50 transition-colors disabled:opacity-50"
-                          >
-                            <XCircle className="w-4 h-4" />
-                          </button>
-                        )}
-                        <button
-                          onClick={() => openDeleteModal(company.id)}
-                          disabled={actionLoading}
-                          title="Xóa công ty"
-                          className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 transition-colors disabled:opacity-50"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
+          <>
+            <p className="admin-table-hint">Cuộn ngang để xem thêm cột và thao tác.</p>
+            <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Danh sách doanh nghiệp">
+              <table role="table" className="admin-table w-full min-w-[700px] text-left">
+                <thead role="rowgroup">
+                  <tr role="row" className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    <th role="columnheader" scope="col" className="py-4 px-6">Doanh nghiệp</th>
+                    <th role="columnheader" scope="col" className="py-4 px-6">Quy mô & Địa chỉ</th>
+                    <th role="columnheader" scope="col" className="py-4 px-6">Tin đang mở</th>
+                    <th role="columnheader" scope="col" className="py-4 px-6">Trạng thái</th>
+                    <th role="columnheader" scope="col" className="py-4 px-6 text-right">Thao tác</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody role="rowgroup" className="divide-y divide-slate-200 text-sm">
+                  {companies.map((company) => (
+                    <tr role="row" key={company.id} className="hover:bg-slate-50/80 transition-colors">
+                      <th role="rowheader" scope="row" data-primary className="py-4 px-6">
+                        <div className="flex items-center gap-3">
+                          {company.logoUrl ? (
+                            <img src={company.logoUrl} alt={company.name} className="w-10 h-10 rounded-xl object-cover border border-slate-200" />
+                          ) : (
+                            <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 font-bold text-sm">
+                              <Building2 className="w-5 h-5" />
+                            </div>
+                          )}
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedCompany(company)}
+                              className="text-left font-semibold text-slate-900 hover:text-emerald-600 transition-colors"
+                            >
+                              {company.name}
+                            </button>
+                            {company.website && (
+                              <a
+                                href={company.website.startsWith('http') ? company.website : `https://${company.website}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-xs text-slate-400 hover:text-emerald-500 flex items-center gap-1 mt-0.5"
+                              >
+                                <Globe className="w-3 h-3" />
+                                {company.website}
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      </th>
+                      <td role="cell" className="py-4 px-6">
+                        <span className="admin-cell-label" aria-hidden="true">Quy mô và địa chỉ</span>
+                        <div><div className="flex items-center gap-1 text-slate-700 font-medium">
+                          <Users className="w-3.5 h-3.5 text-slate-400 mr-1" />
+                          {company.companySize || 'Chưa cập nhật'}
+                        </div>
+                        <div className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
+                          <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                          {company.address || 'N/A'}
+                        </div></div>
+                      </td>
+                      <td role="cell" className="py-4 px-6 whitespace-nowrap">
+                        <span className="admin-cell-label" aria-hidden="true">Tin đang mở</span>
+                        <div><span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">
+                          <Briefcase className="w-3.5 h-3.5 text-emerald-600" />
+                          {company.openJobs || 0} tin đăng
+                        </span></div>
+                      </td>
+                      <td role="cell" className="py-4 px-6 whitespace-nowrap">
+                        <span className="admin-cell-label" aria-hidden="true">Trạng thái</span>
+                        <div>{renderStatusBadge(company.status)}</div>
+                      </td>
+                      <td role="cell" className="py-4 px-6 text-right whitespace-nowrap">
+                        <span className="admin-cell-label" aria-hidden="true">Thao tác</span>
+                        <div><div className="admin-row-actions flex items-center justify-end gap-1">
+                          <button
+                            onClick={() => setSelectedCompany(company)}
+                            title="Xem chi tiết"
+                            aria-label="Xem chi tiết"
+                            className="admin-icon-action"
+                          >
+                            <Eye className="w-4 h-4" />
+                            <span className="admin-action-label" aria-hidden="true">Chi tiết</span>
+                          </button>
+                          {company.status !== 'APPROVED' && (
+                            <button
+                              onClick={() => handleApprove(company.id)}
+                              disabled={actionLoading}
+                              title="Xác minh công ty"
+                              aria-label="Xác minh công ty"
+                              className="admin-icon-action" data-action="approve"
+                            >
+                              <CheckCircle className="w-4 h-4" />
+                              <span className="admin-action-label" aria-hidden="true">Xác minh</span>
+                            </button>
+                          )}
+                          {company.status !== 'REJECTED' && (
+                            <button
+                              onClick={() => openRejectModal(company.id)}
+                              disabled={actionLoading}
+                              title="Từ chối xác minh"
+                              aria-label="Từ chối xác minh"
+                              className="admin-icon-action" data-action="reject"
+                            >
+                              <XCircle className="w-4 h-4" />
+                              <span className="admin-action-label" aria-hidden="true">Từ chối</span>
+                            </button>
+                          )}
+                          <button
+                            onClick={() => openDeleteModal(company.id)}
+                            disabled={actionLoading}
+                            title="Xóa công ty"
+                            aria-label="Xóa công ty"
+                            className="admin-icon-action" data-action="delete"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                            <span className="admin-action-label" aria-hidden="true">Xóa</span>
+                          </button>
+                        </div></div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
         <Pagination
@@ -420,7 +385,7 @@ const Companies = () => {
       {/* Modal Chi tiết Doanh nghiệp */}
       {selectedCompany && (
         <DashboardDialog labelledBy="admin-company-title" onClose={() => setSelectedCompany(null)}>
-          <div className="bg-white rounded-2xl max-w-xl w-full border border-slate-200 shadow-2xl overflow-hidden">
+          <div className="w-xl max-w-full">
             <div className="p-6 border-b border-slate-200 flex items-start justify-between">
               <div className="flex items-center gap-4">
                 {selectedCompany.logoUrl ? (
@@ -437,7 +402,8 @@ const Companies = () => {
               </div>
               <button
                 onClick={() => setSelectedCompany(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                aria-label="Đóng"
+                className="admin-icon-action"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -459,7 +425,7 @@ const Companies = () => {
                     <span className="text-slate-400">N/A</span>
                   )}
                 </div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <span className="text-xs text-slate-400 block">Địa điểm trụ sở</span>
                   <span className="font-medium text-slate-800">{selectedCompany.address || 'Chưa thông báo'}</span>
                 </div>
@@ -476,7 +442,7 @@ const Companies = () => {
             <div className="p-4 border-t border-slate-200 flex flex-wrap items-center justify-end gap-3 bg-slate-50">
               <button
                 onClick={() => setSelectedCompany(null)}
-                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100"
+                className="btn-secondary"
               >
                 Đóng
               </button>
@@ -484,7 +450,7 @@ const Companies = () => {
                 <button
                   onClick={() => handleApprove(selectedCompany.id)}
                   disabled={actionLoading}
-                  className="px-4 py-2 text-xs font-medium rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm"
+                  className="btn-primary"
                 >
                   Phê duyệt công ty
                 </button>
@@ -497,30 +463,32 @@ const Companies = () => {
       {/* Modal Nhập lý do từ chối */}
       {rejectModalOpen && (
         <DashboardDialog labelledBy="admin-company-reject-title" onClose={() => setRejectModalOpen(false)}>
-          <div className="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl p-6">
+          <div className="w-md max-w-full p-4 sm:p-6 space-y-4">
             <h3 id="admin-company-reject-title" className="text-lg font-bold text-slate-900 mb-2">Từ chối xác minh doanh nghiệp</h3>
             <p className="text-xs text-slate-500 mb-4">
               Vui lòng nhập lý do từ chối hồ sơ doanh nghiệp này.
             </p>
+            <label className="admin-field-label block" htmlFor="admin-reject-reason">Lý do từ chối</label>
             <textarea
               rows={4}
               placeholder="VD: Không đủ thông tin xác minh tính hợp pháp của doanh nghiệp..."
-              aria-label="Lý do từ chối"
+              id="admin-reject-reason"
+              data-initial-focus
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
-              className="w-full p-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-900 placeholder-slate-400 mb-4"
+              className="input resize-y"
             />
             <div className="flex flex-wrap justify-end gap-3">
               <button
                 onClick={() => setRejectModalOpen(false)}
-                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100"
+                className="btn-secondary"
               >
                 Hủy bỏ
               </button>
               <button
                 onClick={handleConfirmReject}
                 disabled={actionLoading}
-                className="px-4 py-2 text-xs font-medium rounded-xl bg-amber-600 text-white hover:bg-amber-700 shadow-sm disabled:opacity-50"
+                className="btn-primary"
               >
                 {actionLoading ? 'Đang xử lý...' : 'Xác nhận từ chối'}
               </button>
@@ -531,33 +499,11 @@ const Companies = () => {
 
       {/* Modal Xác nhận xóa */}
       {deleteModalOpen && (
-        <DashboardDialog labelledBy="admin-company-delete-title" onClose={() => setDeleteModalOpen(false)}>
-          <div className="bg-white rounded-2xl max-w-sm w-full border border-slate-200 shadow-2xl p-6 text-center">
-            <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4">
-              <AlertCircle className="w-6 h-6" />
-            </div>
-            <h3 id="admin-company-delete-title" className="text-base font-bold text-slate-900 mb-1">Xác nhận xóa doanh nghiệp?</h3>
-            <p className="text-xs text-slate-500 mb-6">
-              Lưu ý: Thao tác này sẽ đồng thời xóa toàn bộ các tin tuyển dụng và hồ sơ ứng tuyển liên quan tới công ty này.
-            </p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <button
-                data-initial-focus
-                onClick={() => setDeleteModalOpen(false)}
-                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100"
-              >
-                Hủy
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                disabled={actionLoading}
-                className="px-4 py-2 text-xs font-medium rounded-xl bg-rose-600 text-white hover:bg-rose-700 shadow-sm disabled:opacity-50"
-              >
-                {actionLoading ? 'Đang xóa...' : 'Xóa vĩnh viễn'}
-              </button>
-            </div>
-          </div>
-        </DashboardDialog>
+        <DeleteDialog title="Xóa doanh nghiệp"
+          onClose={() => setDeleteModalOpen(false)} onConfirm={handleConfirmDelete} busy={actionLoading}
+          error={notification?.type === 'error' ? notification.message : undefined}>
+          Thao tác này sẽ xóa doanh nghiệp, các tin tuyển dụng và hồ sơ ứng tuyển liên quan.
+        </DeleteDialog>
       )}
     </div>
   );

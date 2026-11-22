@@ -1,7 +1,24 @@
 export const statusMap = {
-  PENDING: { label: 'Chờ xử lý', className: 'bg-amber-50 text-amber-700 border-amber-200' },
-  REVIEWING: { label: 'Đang xem xét', className: 'bg-jade-50 text-jade-800 border-jade-200' },
-  INTERVIEW: { label: 'Phỏng vấn', className: 'bg-violet-50 text-violet-700 border-violet-200' },
-  ACCEPTED: { label: 'Đã nhận', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  REJECTED: { label: 'Từ chối', className: 'bg-rose-50 text-rose-700 border-rose-200' },
+  PENDING: { label: 'Chờ xử lý', tone: 'warning' },
+  REVIEWING: { label: 'Đang xem xét', tone: 'neutral' },
+  INTERVIEW: { label: 'Phỏng vấn', tone: 'info' },
+  ACCEPTED: { label: 'Đã nhận', tone: 'positive' },
+  REJECTED: { label: 'Từ chối', tone: 'danger' },
+  APPROVED: { label: 'Đã duyệt', tone: 'positive' },
+  ACTIVE: { label: 'Hoạt động', tone: 'positive' },
+  LOCKED: { label: 'Bị khóa', tone: 'danger' },
+  PENDING_APPROVAL: { label: 'Chờ duyệt', tone: 'warning' },
+  PUBLISHED: { label: 'Đang tuyển', tone: 'positive' },
+  DRAFT: { label: 'Bản nháp', tone: 'neutral' },
+  CLOSED: { label: 'Đã đóng', tone: 'neutral' },
+}
+
+const roleLabels = {
+  ADMIN: 'Quản trị viên',
+  CANDIDATE: 'Ứng viên',
+  RECRUITER: 'Nhà tuyển dụng',
+}
+
+export function roleLabel(role) {
+  return roleLabels[role?.replace(/^ROLE_/i, '').toUpperCase()] || role || '—'
 }
