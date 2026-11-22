@@ -82,17 +82,17 @@ export default function AdminUsers() {
         {loading ? (
           <div className="p-8 text-center text-slate-500">Đang tải danh sách người dùng từ CSDL...</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Danh sách người dùng">
+            <table className="w-full min-w-[610px] text-left text-sm">
               <thead className="bg-slate-50 border-b text-slate-700 font-semibold">
                 <tr>
-                  <th className="p-4">ID</th>
-                  <th className="p-4">Họ và tên</th>
-                  <th className="p-4">Email</th>
-                  <th className="p-4">Số điện thoại</th>
-                  <th className="p-4">Vai trò (Role)</th>
-                  <th className="p-4">Trạng thái</th>
-                  <th className="p-4 text-right">Hành động</th>
+                  <th scope="col" className="p-4">ID</th>
+                  <th scope="col" className="p-4">Họ và tên</th>
+                  <th scope="col" className="p-4">Email</th>
+                  <th scope="col" className="p-4">Số điện thoại</th>
+                  <th scope="col" className="p-4">Vai trò (Role)</th>
+                  <th scope="col" className="p-4">Trạng thái</th>
+                  <th scope="col" className="p-4 text-right">Hành động</th>
                 </tr>
               </thead>
               <tbody className="divide-y text-slate-600">

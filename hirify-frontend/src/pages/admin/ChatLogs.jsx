@@ -1,3 +1,4 @@
+import DashboardDialog from '../../components/DashboardDialog'
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   MessageSquare,
@@ -211,17 +212,17 @@ export default function AdminChatLogs() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Lịch sử trò chuyện">
+            <table className="w-full min-w-[650px] text-left border-collapse">
               <thead>
                 <tr className="bg-gray-50/80 border-b border-gray-200 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                  <th className="py-3.5 px-4 text-center w-16">ID</th>
-                  <th className="py-3.5 px-4">Người dùng</th>
-                  <th className="py-3.5 px-4">Vai trò</th>
-                  <th className="py-3.5 px-4">Tiêu đề phiên hội thoại</th>
-                  <th className="py-3.5 px-4 text-center">Số tin nhắn</th>
-                  <th className="py-3.5 px-4">Cập nhật lần cuối</th>
-                  <th className="py-3.5 px-4 text-center">Thao tác</th>
+                  <th scope="col" className="py-3.5 px-4 text-center w-16">ID</th>
+                  <th scope="col" className="py-3.5 px-4">Người dùng</th>
+                  <th scope="col" className="py-3.5 px-4">Vai trò</th>
+                  <th scope="col" className="py-3.5 px-4">Tiêu đề phiên hội thoại</th>
+                  <th scope="col" className="py-3.5 px-4 text-center">Số tin nhắn</th>
+                  <th scope="col" className="py-3.5 px-4">Cập nhật lần cuối</th>
+                  <th scope="col" className="py-3.5 px-4 text-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 text-sm text-gray-700">
@@ -289,7 +290,7 @@ export default function AdminChatLogs() {
 
       {/* Modal Xem chi tiết phiên trò chuyện */}
       {isModalOpen && selectedSession && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <DashboardDialog labelledBy="admin-chat-title" onClose={() => handleCloseDetail()}>
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden border border-gray-200">
             {/* Modal Header */}
             <div className="p-5 border-b border-gray-200 flex items-center justify-between bg-gray-50/80">
@@ -298,10 +299,10 @@ export default function AdminChatLogs() {
                   <Sparkles className="w-5 h-5 text-emerald-600" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-gray-900 text-base line-clamp-1">
+                  <h3 id="admin-chat-title" className="font-bold text-gray-900 text-base line-clamp-1">
                     {selectedSession.title || 'Chi tiết phiên hội thoại'}
                   </h3>
-                  <div className="flex items-center gap-3 text-xs text-gray-500 mt-0.5">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
                     <span className="flex items-center gap-1">
                       <User className="w-3.5 h-3.5" />
                       {selectedSession.userFullName} ({selectedSession.userEmail})
@@ -316,7 +317,7 @@ export default function AdminChatLogs() {
               <button
                 onClick={handleCloseDetail}
                 className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-200/60 rounded-xl transition-colors"
-              >
+               aria-label="Đóng">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -378,7 +379,7 @@ export default function AdminChatLogs() {
               </button>
             </div>
           </div>
-        </div>
+        </DashboardDialog>
       )}
     </div>
   );

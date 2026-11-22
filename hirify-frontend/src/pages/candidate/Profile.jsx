@@ -137,11 +137,11 @@ export default function CandidateProfile() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-page space-y-6">
       <PageHeader
         eyebrow="Hồ sơ ứng viên"
         title="Thông tin cá nhân"
-        description="Quản lý thông tin profile, giới thiệu bản thân và kỹ năng hiển thị với Nhà tuyển dụng."
+        description="Cập nhật thông tin liên hệ, kinh nghiệm và kỹ năng hiển thị với nhà tuyển dụng."
         action={
           !isEditing ? (
             <button
@@ -174,10 +174,10 @@ export default function CandidateProfile() {
         </div>
       )}
 
-      <form onSubmit={handleSave} className="grid gap-6 lg:grid-cols-3">
+      <form onSubmit={handleSave} className="workspace-profile-grid grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Cột trái: Thông tin tổng quan */}
         <div className="space-y-6 lg:col-span-1">
-          <div className="card p-6 space-y-4">
+          <div className="workspace-profile-card card p-6 space-y-4">
             <div className="flex flex-col items-center text-center">
               <div className="grid h-24 w-24 place-items-center rounded-full bg-jade-100 text-3xl font-bold text-jade-800">
                 {fullName ? fullName.charAt(0).toUpperCase() : <User size={40} />}

@@ -54,7 +54,7 @@ export default function AdminDashboard() {
         description="Theo dõi người dùng, doanh nghiệp, tin tuyển dụng và hoạt động trên nền tảng từ CSDL."
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard
           icon={UsersRound}
           label="Người dùng"
@@ -87,8 +87,8 @@ export default function AdminDashboard() {
         />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <section className="card p-5 sm:p-6">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <section className="card min-w-0 p-4 sm:p-6">
           <h2 className="text-lg font-semibold text-ink">Người dùng mới (từ CSDL)</h2>
           <p className="mt-1 text-sm text-muted">Tài khoản vừa đăng ký trên hệ thống.</p>
           <div className="mt-4 divide-y divide-[#edf0eb]">
@@ -96,7 +96,7 @@ export default function AdminDashboard() {
               <p className="py-4 text-sm text-muted">Chưa có dữ liệu người dùng.</p>
             ) : (
               users.map((user) => (
-                <div key={user.id} className="flex items-center gap-3 py-3.5">
+                <div key={user.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 py-3.5 sm:flex">
                   <div className="grid h-9 w-9 place-items-center rounded-lg bg-[#f1f3ef] text-sm font-semibold text-[#657063]">
                     {user.fullName ? user.fullName.slice(0, 2).toUpperCase() : 'US'}
                   </div>
@@ -104,7 +104,7 @@ export default function AdminDashboard() {
                     <p className="truncate text-base font-medium text-ink">{user.fullName || 'Chưa đặt tên'}</p>
                     <p className="truncate text-sm text-muted">{user.email}</p>
                   </div>
-                  <span className="rounded-md bg-[#f3f5f1] px-2.5 py-1 text-xs font-medium text-[#667064]">
+                  <span className="col-start-2 justify-self-start rounded-md bg-[#f3f5f1] px-2.5 py-1 text-xs font-medium text-[#667064]">
                     {user.role || 'ROLE_CANDIDATE'}
                   </span>
                 </div>
@@ -113,7 +113,7 @@ export default function AdminDashboard() {
           </div>
         </section>
 
-        <section className="card p-5 sm:p-6">
+        <section className="card min-w-0 p-4 sm:p-6">
           <h2 className="text-lg font-semibold text-ink">Tin tuyển dụng mới nhất</h2>
           <p className="mt-1 text-sm text-muted">Bài đăng thực tế từ Nhà tuyển dụng.</p>
           <div className="mt-4 divide-y divide-[#edf0eb]">
@@ -121,7 +121,7 @@ export default function AdminDashboard() {
               <p className="py-4 text-sm text-muted">Chưa có bài đăng tuyển dụng nào.</p>
             ) : (
               jobs.map((job) => (
-                <div key={job.id} className="flex items-center gap-3 py-3.5">
+                <div key={job.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 py-3.5 sm:flex">
                   <div className="grid h-9 w-9 place-items-center rounded-lg bg-jade-50 text-sm font-semibold text-jade-700">
                     {job.company?.name ? job.company.name.slice(0, 1).toUpperCase() : 'J'}
                   </div>
@@ -129,7 +129,7 @@ export default function AdminDashboard() {
                     <p className="truncate text-base font-medium text-ink">{job.title}</p>
                     <p className="truncate text-sm text-muted">{job.company?.name || 'Chưa gắn công ty'}</p>
                   </div>
-                  <span className="text-xs text-muted">{job.status}</span>
+                  <span className="col-start-2 text-xs text-muted">{job.status}</span>
                 </div>
               ))
             )}

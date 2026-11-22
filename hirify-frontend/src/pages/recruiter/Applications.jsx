@@ -1,3 +1,4 @@
+import DashboardDialog from '../../components/DashboardDialog'
 import {
   FileText,
   Search,
@@ -44,6 +45,8 @@ const errorMessage = (error, fallback) =>
 export default function RecruiterApplications() {
   const { company, loading: loadingCompanies } = useCompany()
   const companyId = company?.companyId
+  const interviewTrigger = useRef(null)
+  const aiTrigger = useRef(null)
   const currentCompanyId = useRef(companyId)
   currentCompanyId.current = companyId
 
@@ -278,7 +281,7 @@ export default function RecruiterApplications() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-page space-y-6">
       <PageHeader
         eyebrow="Hồ sơ tuyển dụng"
         title="Ứng viên"
@@ -301,8 +304,8 @@ export default function RecruiterApplications() {
         </div>
       )}
 
-      <div className="card rounded-xl border border-slate-200 bg-white p-6">
-        <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center">
+      <div className="card rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+        <div className="workspace-table-filters mb-6 flex flex-col gap-3 md:flex-row md:items-center">
           <div className="relative flex-1">
             <Search
               size={17}
@@ -312,7 +315,7 @@ export default function RecruiterApplications() {
               type="search"
               aria-label="Tìm ứng viên"
               placeholder="Tên ứng viên, email, vị trí..."
-              className="w-full rounded-lg border border-slate-200 py-2 pl-10 pr-4 text-sm outline-none focus:border-jade-500 focus:ring-1 focus:ring-jade-500"
+              className="min-w-0 max-w-full w-full rounded-lg border border-slate-200 py-2 pl-10 pr-4 text-sm outline-none focus:border-jade-500 focus:ring-1 focus:ring-jade-500"
               value={searchTerm}
               onChange={(event) => { setSearchTerm(event.target.value); setPage(0) }}
             />
@@ -320,7 +323,7 @@ export default function RecruiterApplications() {
           <div className="flex flex-wrap gap-3">
             <select
               aria-label="Lọc vị trí"
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              className="min-w-0 max-w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
               value={selectedJob}
               onChange={(event) => { setSelectedJob(event.target.value); setPage(0) }}
             >
@@ -333,7 +336,7 @@ export default function RecruiterApplications() {
             </select>
             <select
               aria-label="Lọc trạng thái"
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              className="min-w-0 max-w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
               value={selectedStatus}
               onChange={(event) => { setSelectedStatus(event.target.value); setPage(0) }}
             >
@@ -358,15 +361,16 @@ export default function RecruiterApplications() {
             Không tìm thấy hồ sơ ứng tuyển phù hợp.
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="dashboard-scroll workspace-scroll" tabIndex={0} role="region" aria-label="Danh sách hồ sơ ứng viên">
             <table className="w-full min-w-[850px] text-left text-sm">
+              <caption className="workspace-scroll-hint text-left">Cuộn ngang để xem thêm cột và thao tác.</caption>
               <thead className="border-b border-slate-100 bg-slate-50 font-semibold text-slate-700">
                 <tr>
-                  <th className="p-4">Ứng viên</th>
-                  <th className="p-4">Vị trí</th>
-                  <th className="p-4">Kinh nghiệm</th>
-                  <th className="p-4">Trạng thái</th>
-                  <th className="p-4 text-right">Thao tác</th>
+                  <th scope="col" className="p-4">Ứng viên</th>
+                  <th scope="col" className="p-4">Vị trí</th>
+                  <th scope="col" className="p-4">Kinh nghiệm</th>
+                  <th scope="col" className="p-4">Trạng thái</th>
+                  <th scope="col" className="workspace-table-actions p-4 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-600">
@@ -382,7 +386,10 @@ export default function RecruiterApplications() {
                       <p className="font-medium text-slate-900">{app.jobTitle}</p>
                       <button
                         type="button"
-                        onClick={() => handleOpenAiMatching(app.jobId, app.jobTitle)}
+                        onClick={(event) => {
+                              aiTrigger.current = event.currentTarget
+                              handleOpenAiMatching(app.jobId, app.jobTitle)
+                            }}
                         className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 hover:underline"
                       >
                         <Sparkles size={12} /> AI Gợi ý tương tự
@@ -417,7 +424,10 @@ export default function RecruiterApplications() {
                           <button
                             type="button"
                             disabled={loadingInterviewDetail}
-                            onClick={() => handleViewInterview(app.id)}
+                            onClick={(event) => {
+                              interviewTrigger.current = event.currentTarget
+                              handleViewInterview(app.id)
+                            }}
                             className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-700 hover:underline"
                           >
                             <Calendar size={12} /> Xem lịch hẹn PV
@@ -436,7 +446,7 @@ export default function RecruiterApplications() {
                         <p className="mt-1 text-xs text-muted">Đang lưu...</p>
                       )}
                     </td>
-                    <td className="p-4 text-right">
+                    <td className="workspace-table-actions p-4 text-right">
                       {app.resumeUrl ? (
                         <button
                           type="button"
@@ -468,10 +478,10 @@ export default function RecruiterApplications() {
 
       {/* Modal Đặt lịch phỏng vấn cho Recruiter */}
       {scheduleModalOpen && scheduleApp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <DashboardDialog labelledBy="recruiter-schedule-title" onClose={() => { if (!scheduling) setScheduleModalOpen(false) }}>
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
             <div className="flex justify-between items-center pb-3 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <h3 id="recruiter-schedule-title" className="text-lg font-bold text-slate-900 flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-emerald-600" />
                 Lên lịch phỏng vấn: {scheduleApp.candidateName || scheduleApp.candidateEmail}
               </h3>
@@ -486,12 +496,14 @@ export default function RecruiterApplications() {
 
             <form onSubmit={handleConfirmSchedule} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="schedule-interviewTime" className="block text-xs font-semibold text-slate-700 mb-1">
                   Thời gian phỏng vấn *
                 </label>
                 <input
                   type="datetime-local"
                   required
+                  id="schedule-interviewTime"
+                  data-initial-focus
                   value={scheduleForm.interviewTime}
                   onChange={(e) =>
                     setScheduleForm({ ...scheduleForm, interviewTime: e.target.value })
@@ -501,13 +513,14 @@ export default function RecruiterApplications() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="schedule-locationOrLink" className="block text-xs font-semibold text-slate-700 mb-1">
                   Địa điểm hoặc Link trực tuyến (Google Meet / Zoom / Văn phòng) *
                 </label>
                 <input
                   type="text"
                   required
                   placeholder="VD: https://meet.google.com/xxx-yyyy-zzz hoặc Tầng 5 tòa nhà FPT..."
+                  id="schedule-locationOrLink"
                   value={scheduleForm.locationOrLink}
                   onChange={(e) =>
                     setScheduleForm({ ...scheduleForm, locationOrLink: e.target.value })
@@ -517,12 +530,13 @@ export default function RecruiterApplications() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="schedule-interviewerName" className="block text-xs font-semibold text-slate-700 mb-1">
                   Người đại diện / Hội đồng phỏng vấn
                 </label>
                 <input
                   type="text"
                   placeholder="VD: Trưởng phòng Kỹ thuật hoặc Hội đồng chuyên môn"
+                  id="schedule-interviewerName"
                   value={scheduleForm.interviewerName}
                   onChange={(e) =>
                     setScheduleForm({ ...scheduleForm, interviewerName: e.target.value })
@@ -532,12 +546,13 @@ export default function RecruiterApplications() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="schedule-notes" className="block text-xs font-semibold text-slate-700 mb-1">
                   Ghi chú & Hướng dẫn chuẩn bị cho ứng viên
                 </label>
                 <textarea
                   rows={3}
                   placeholder="Yêu cầu chuẩn bị máy tính, trang phục lịch sự, đồ án demo..."
+                  id="schedule-notes"
                   value={scheduleForm.notes}
                   onChange={(e) =>
                     setScheduleForm({ ...scheduleForm, notes: e.target.value })
@@ -546,7 +561,7 @@ export default function RecruiterApplications() {
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
                 <button
                   type="button"
                   disabled={scheduling}
@@ -566,15 +581,15 @@ export default function RecruiterApplications() {
               </div>
             </form>
           </div>
-        </div>
+        </DashboardDialog>
       )}
 
       {/* Modal Xem chi tiết lịch phỏng vấn */}
       {viewInterviewModalOpen && currentInterviewDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <DashboardDialog labelledBy="recruiter-interview-title" returnFocus={interviewTrigger} onClose={() => setViewInterviewModalOpen(false)}>
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex justify-between items-center pb-2 border-b">
-              <h3 className="font-bold text-slate-900 flex items-center gap-2">
+              <h3 id="recruiter-interview-title" className="font-bold text-slate-900 flex items-center gap-2">
                 <Calendar className="text-emerald-600 w-5 h-5" /> Thông tin buổi phỏng vấn
               </h3>
               <button
@@ -630,17 +645,17 @@ export default function RecruiterApplications() {
               </button>
             </div>
           </div>
-        </div>
+        </DashboardDialog>
       )}
 
       {/* Modal AI Gợi ý Ứng viên theo tin tuyển dụng (Nguyên vẹn 100%) */}
       {aiModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <DashboardDialog labelledBy="recruiter-ai-title" returnFocus={aiTrigger} onClose={() => setAiModalOpen(false)}>
           <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[85vh] flex flex-col overflow-hidden border border-slate-200 shadow-xl">
             <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-emerald-600" />
-                <h3 className="font-bold text-slate-900 text-base">
+                <h3 id="recruiter-ai-title" className="font-bold text-slate-900 text-base">
                   AI Gợi ý ứng viên cho: {selectedJobForAi?.title}
                 </h3>
               </div>
@@ -703,7 +718,7 @@ export default function RecruiterApplications() {
               </button>
             </div>
           </div>
-        </div>
+        </DashboardDialog>
       )}
     </div>
   )

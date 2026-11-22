@@ -1,0 +1,390 @@
+/* Candidate and Recruiter opt in to these styles from DashboardLayout. */
+.hirify-workspace {
+  --work-forest: #222e26;
+  --work-action: #3d543f;
+  --work-ink: #243127;
+  --work-muted: #59665c;
+  --work-ground: #f3f5f0;
+  --work-sage: #e4ecde;
+  --work-line: #dce3da;
+  --work-rail: 256px;
+  --work-panel: 16px;
+  --work-control: 9px;
+  background: var(--work-ground);
+  color: var(--work-ink);
+}
+
+.hirify-workspace :is(.workspace-rail, .dashboard-drawer) {
+  background: var(--work-forest);
+  border-color: #334638;
+  color: #eff5ed;
+}
+
+.hirify-workspace .workspace-brand {
+  height: 66px;
+  flex-shrink: 0;
+  border-color: #394b3e;
+}
+
+.hirify-workspace .workspace-brand a { color: #f0f5ee; }
+.hirify-workspace .workspace-brand a > span:first-child {
+  width: 36px;
+  height: 36px;
+  background: #d1dec9;
+  border-radius: 9px;
+}
+
+.hirify-workspace .workspace-nav-body { padding: 20px 14px; }
+
+.hirify-workspace .workspace-identity {
+  padding: 10px;
+  margin-bottom: 24px;
+  background: #2d3d31;
+  border-color: #3b4e40;
+}
+
+.hirify-workspace .workspace-identity > div:first-child {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  background: #d5e2cf;
+}
+
+.hirify-workspace .workspace-identity p:first-child { color: #f3f6f1; font-size: .875rem !important; }
+.hirify-workspace .workspace-identity p:last-child {
+  color: #c2cfc0;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.hirify-workspace .workspace-nav-label {
+  color: #b1c1b2;
+  padding-inline: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: .8125rem;
+}
+
+.hirify-workspace :is(.workspace-nav-body nav a, .workspace-nav-footer > *) {
+  min-block-size: 44px;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--work-control);
+  color: #dfebdd;
+  font-size: .875rem !important;
+  line-height: 1.35 !important;
+  font-weight: 500;
+}
+
+.hirify-workspace :is(.workspace-nav-body nav a, .workspace-nav-footer > *):hover {
+  color: white;
+  background: #304437;
+}
+
+.hirify-workspace .workspace-nav-body nav a[aria-current="page"] {
+  background: #dce8d7;
+  color: #26382a;
+  font-weight: 600;
+  box-shadow: inset 3px 0 #6a866e;
+}
+
+.hirify-workspace .workspace-nav-footer { border-color: #394b3e; padding: 12px 14px; }
+.hirify-workspace .workspace-nav-footer > :last-child { color: #f2c7be; }
+.hirify-workspace .workspace-drawer-close { color: #e6f0e3; background: #34483a; }
+.hirify-workspace :is(.workspace-rail, .dashboard-drawer) :focus-visible {
+  outline-color: #d8efd0;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.hirify-workspace .workspace-toolbar {
+  border-color: var(--work-line);
+  background: #fbfcfa;
+  backdrop-filter: none;
+}
+
+.hirify-workspace .workspace-toolbar-row {
+  min-block-size: 66px;
+  max-inline-size: 1600px;
+  margin-inline: auto;
+}
+
+.hirify-workspace .workspace-toolbar h1 {
+  color: var(--work-ink);
+  font-size: clamp(1rem, 2vw, 1.125rem);
+}
+
+.hirify-workspace .workspace-company-select {
+  border-color: var(--work-line);
+  background: var(--work-ground);
+  border-radius: var(--work-control);
+  box-shadow: none;
+}
+
+.hirify-workspace .workspace-main {
+  width: 100%;
+  max-inline-size: 1600px;
+  margin-inline: auto;
+  padding: clamp(16px, 2.7vw, 38px);
+}
+
+.workspace-page { min-inline-size: 0; }
+.hirify-workspace .workspace-page-header {
+  padding: clamp(16px, 2.7vw, 34px);
+  margin-block-end: 24px;
+  background: #fff;
+  border: 1px solid var(--work-line);
+  border-radius: var(--work-panel);
+  gap: 16px;
+}
+
+.hirify-workspace .workspace-overview .workspace-page-header {
+  background: #e8eee4;
+  border-color: #d5dfd1;
+}
+
+.hirify-workspace .workspace-page-header h1 {
+  margin: 0;
+  color: var(--work-ink);
+  font-size: clamp(1.8rem, 4vw, 3.1rem) !important;
+  line-height: 1.12 !important;
+  font-weight: 600;
+  letter-spacing: -.047em;
+}
+
+.hirify-workspace .workspace-eyebrow {
+  margin-bottom: 6px;
+  color: var(--work-action);
+  font-size: .8125rem !important;
+  line-height: 1.35 !important;
+}
+
+.hirify-workspace .workspace-description {
+  max-inline-size: 64ch;
+  margin-block-start: 8px;
+  color: var(--work-muted);
+  font-size: .9375rem !important;
+  line-height: 1.55 !important;
+}
+
+.hirify-workspace .workspace-page :is(.card, .soft-surface) {
+  min-inline-size: 0;
+  border-color: var(--work-line);
+  border-radius: var(--work-panel);
+  box-shadow: 0 1px 2px rgb(35 45 37 / 4%);
+}
+
+.hirify-workspace .workspace-page :is(.btn-primary, .btn-secondary, .workspace-action) {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  border-radius: var(--work-control);
+  padding: 8px 13px;
+  font-size: .875rem !important;
+  line-height: 1.38 !important;
+  text-align: center;
+  white-space: normal;
+  transition: background-color 160ms, border-color 160ms, color 160ms;
+}
+
+.hirify-workspace .workspace-page .btn-primary { background: var(--work-action); color: white; }
+.hirify-workspace .workspace-page .btn-primary:hover:not(:disabled) { background: var(--work-forest); }
+.hirify-workspace .workspace-page :is(.btn-secondary, .workspace-action) {
+  background: white;
+  border: 1px solid var(--work-line);
+  color: var(--work-action);
+}
+.hirify-workspace .workspace-page :is(.btn-secondary, .workspace-action):hover:not(:disabled) { background: var(--work-sage); }
+.hirify-workspace .workspace-page :is(.btn-primary, .btn-secondary, .workspace-action) svg { flex-shrink: 0; }
+
+.hirify-workspace .workspace-page .input {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  border-radius: var(--work-control);
+  border-color: var(--work-line);
+  padding-block: 9px;
+  padding-inline-end: 12px;
+  font-size: .9375rem !important;
+  line-height: 1.5 !important;
+}
+
+.hirify-workspace .workspace-page .label { margin-bottom: 6px; font-size: .875rem !important; }
+
+.workspace-metrics,
+.workspace-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.workspace-split { gap: 20px; align-items: start; }
+.hirify-workspace .workspace-stat { padding: 16px; }
+.hirify-workspace .workspace-stat > div > span {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--work-sage);
+  color: var(--work-action);
+}
+
+.hirify-workspace .workspace-stat .workspace-value {
+  color: var(--work-ink);
+  font-size: clamp(1.9rem, 3.3vw, 2.65rem) !important;
+  line-height: 1.12 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.hirify-workspace .workspace-stat p:first-child,
+.hirify-workspace .workspace-stat-hint { font-size: .875rem !important; line-height: 1.4 !important; }
+
+.hirify-workspace .workspace-overview .workspace-stat:first-child { background: var(--work-forest); border-color: var(--work-forest); }
+.hirify-workspace .workspace-overview .workspace-stat:first-child p { color: #e5eee3; }
+.hirify-workspace .workspace-overview .workspace-stat:first-child .workspace-value { color: white; }
+
+.hirify-workspace .workspace-page table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: .875rem !important;
+  line-height: 1.45 !important;
+}
+
+.hirify-workspace .workspace-page table th {
+  padding: 10px 12px;
+  background: #eaf0e7;
+  border-block-end: 1px solid var(--work-line);
+  color: var(--work-action);
+  font-weight: 600;
+}
+
+.hirify-workspace .workspace-page table td { padding: 11px 12px; }
+.hirify-workspace .workspace-page table tbody tr:focus-within td,
+.hirify-workspace .workspace-page table tbody tr:hover td { background: #f3f7f0; }
+.hirify-workspace .workspace-scroll { border-radius: 9px; }
+
+.hirify-workspace .workspace-status,
+.workspace-table-status {
+  width: fit-content;
+  border-radius: 7px;
+  font-size: .8125rem !important;
+  line-height: 1.35 !important;
+  font-weight: 600;
+}
+
+.hirify-workspace .workspace-status[data-status="INTERVIEW"] {
+  background: #e9f0f4;
+  color: #315369;
+  border-color: #d4e2eb;
+}
+
+.hirify-workspace .workspace-insight { background: #e7eee3; }
+.hirify-workspace .workspace-progress { border: 1px solid var(--work-line); }
+.hirify-workspace .workspace-filters { background: #fbfcfa; }
+
+.workspace-record-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 12px;
+  align-items: start;
+}
+
+.workspace-record-row .workspace-status { grid-column: 2; }
+.workspace-record-icon { width: 40px; height: 40px; }
+.hirify-workspace .workspace-cv-summary > .card { border-block-start: 3px solid #a6b8a0; }
+.workspace-cv-summary .flex { gap: 8px; }
+.workspace-cv-summary .flex > div:first-child { min-inline-size: 0; }
+.workspace-cv-row :is(h3, .btn-secondary),
+.workspace-profile-card,
+.workspace-match { overflow-wrap: anywhere; }
+.hirify-workspace .workspace-profile-card { border-block-start: 4px solid #98ad91; }
+.workspace-profile-grid > * { min-inline-size: 0; }
+.workspace-match-head { flex-wrap: wrap; }
+.workspace-match-head > div:first-child { min-inline-size: 0; }
+.workspace-match-score { margin-inline-start: auto; }
+
+.hirify-workspace .workspace-page .market-job-card { border-color: var(--work-line); border-radius: var(--work-panel); }
+.hirify-workspace .workspace-page .market-job-identity,
+.hirify-workspace .workspace-page .market-job-name { min-inline-size: 0; }
+.hirify-workspace .workspace-page .market-job-name h3 { overflow-wrap: anywhere; }
+.hirify-workspace .workspace-page .market-job-meta { background: #f0f4ee; }
+.hirify-workspace .workspace-page .market-job-logo { background: var(--work-sage); color: var(--work-action); scale: none; }
+.hirify-workspace .workspace-page .market-job-foot { flex-wrap: wrap; }
+.hirify-workspace .workspace-page .market-job-card :is(.animate-pulse, .group-hover\:scale-105) { animation: none; }
+
+@media (min-width: 560px) {
+  .workspace-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-record-row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+  .workspace-record-row .workspace-status { grid-column: auto; }
+}
+
+@media (min-width: 1024px) {
+  .hirify-workspace .workspace-rail { width: var(--work-rail); }
+  .hirify-workspace .workspace-column { padding-inline-start: var(--work-rail); }
+}
+
+@media (min-width: 1280px) {
+  .workspace-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .workspace-split { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hirify-workspace .workspace-page-header { animation: workspace-enter 220ms ease-out both; }
+  @keyframes workspace-enter {
+    from { opacity: .65; translate: 0 4px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+}
+
+.hirify-workspace .workspace-table-filters {
+  border-block-end: 1px solid var(--work-line);
+  padding-block-end: 16px;
+}
+
+.hirify-workspace .workspace-table-actions { white-space: nowrap; }
+.hirify-workspace .workspace-table-actions > :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 36px;
+  margin-inline-start: 4px;
+  padding-inline: 7px;
+  border-radius: 6px;
+}
+.hirify-workspace .workspace-table-actions > :is(a, button):hover { background: var(--work-sage); }
+
+.hirify-workspace .workspace-company-card {
+  min-inline-size: 0;
+  border-color: var(--work-line);
+  overflow-wrap: anywhere;
+}
+.hirify-workspace .workspace-company-card[aria-pressed="true"] {
+  border-color: #8ba087;
+  background: var(--work-sage);
+  box-shadow: inset 3px 0 #678367;
+}
+.hirify-workspace .workspace-company-card svg { flex-shrink: 0; }
+
+.workspace-chart { font-variant-numeric: tabular-nums; }
+.workspace-chart-column { padding-block-start: 18px; }
+.workspace-chart-track { position: relative; border-radius: 5px 5px 0 0; }
+.workspace-chart-track { background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), #e4ebe1 calc(25% - 1px) 25%); }
+.workspace-chart-bar { border-radius: 5px 5px 0 0; }
+.workspace-chart-count {
+  order: -1;
+  color: var(--work-action);
+  font-size: .75rem;
+  font-weight: 600;
+  margin-bottom: 3px;
+  line-height: 1.35;
+}
+.hirify-workspace .workspace-match-avatar { flex-shrink: 0; }
+.hirify-workspace .workspace-score-chip { background: var(--work-sage); color: var(--work-action); }
+.workspace-scroll-hint { margin-block-end: 8px; font-size: .8125rem; color: var(--work-muted); }
+@media (min-width: 1280px) {
+  .workspace-scroll-hint { display: none; }
+}
+
+@media (max-width: 479px) {
+  .hirify-workspace .workspace-page-header > :last-child:not(:first-child) > .btn-primary {
+    width: 100%;
+    justify-content: center;
+  }
+}

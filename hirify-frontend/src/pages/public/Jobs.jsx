@@ -1,6 +1,6 @@
 import {
+  ChevronDown,
   Filter,
-  MapPin,
   Search,
   SlidersHorizontal,
   X,
@@ -8,26 +8,12 @@ import {
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import JobCard from '../../components/JobCard'
+import JobSearchForm from '../../components/JobSearchForm'
 import Pagination from '../../components/Pagination'
 import publicJobService from '../../services/publicJobService'
+import { jobCategories, jobTypes } from './jobLabels'
 
-const categoryOptions = [
-  { value: '', label: 'Tất cả ngành nghề' },
-  { value: 'INFORMATION_TECHNOLOGY', label: 'Công nghệ thông tin' },
-  { value: 'BUSINESS', label: 'Kinh doanh' },
-  { value: 'MARKETING', label: 'Marketing' },
-  { value: 'FINANCE', label: 'Tài chính' },
-  { value: 'DESIGN', label: 'Thiết kế' },
-  { value: 'HUMAN_RESOURCES', label: 'Nhân sự' },
-  { value: 'OTHER', label: 'Khác' },
-]
-
-const jobTypeOptions = [
-  { value: 'FULL_TIME', label: 'Toàn thời gian' },
-  { value: 'PART_TIME', label: 'Bán thời gian' },
-  { value: 'INTERNSHIP', label: 'Thực tập' },
-  { value: 'REMOTE', label: 'Làm từ xa' },
-]
+const categoryOptions = [{ value: '', label: 'Tất cả ngành nghề' }, ...jobCategories]
 
 const salaryOptions = [
   { value: '', label: 'Tất cả mức lương', minSalary: '', maxSalary: '' },
@@ -96,6 +82,7 @@ export default function Jobs() {
     params.get('keyword') || params.get('q') || ''
   )
   const [location, setLocation] = useState(params.get('location') || '')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [jobs, setJobs] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -112,6 +99,7 @@ export default function Jobs() {
   const selectedJobTypes = [...new Set(rawTypes.map(normalizeJobType).filter(Boolean))]
   const salary = params.get('salary') || ''
   const sort = params.get('sort') || 'newest'
+  const activeFilterCount = Number(Boolean(category)) + selectedJobTypes.length + Number(Boolean(salary))
 
   useEffect(() => {
     setKeyword(params.get('keyword') || params.get('q') || '')
@@ -253,142 +241,129 @@ export default function Jobs() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f6f7f4] pb-20">
-      <section className="border-b border-[#dde2d9] bg-[#eef1eb]">
-        <div className="container-page py-12 sm:py-16">
-          <div className="max-w-4xl">
-            <p className="text-base font-semibold text-jade-700">Cơ hội nghề nghiệp</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-[48px]">
-              Tìm việc làm phù hợp với bạn
-            </h1>
-            <p className="mt-3 max-w-3xl text-lg leading-8 text-muted">
-              Khám phá các cơ hội đang tuyển dụng và tìm vị trí phù hợp với mục tiêu nghề nghiệp của bạn.
-            </p>
-          </div>
-
-          <form
+    <div className="job-market market-jobs min-h-screen pb-20">
+      <section className="market-search-banner">
+        <div className="container-page" data-enter>
+          <h1>Tìm việc làm phù hợp</h1>
+          <p>Tìm theo vị trí, kỹ năng hoặc công ty. Thu hẹp kết quả theo nhu cầu của bạn.</p>
+          <JobSearchForm
+            keyword={keyword}
+            location={location}
+            onKeywordChange={setKeyword}
+            onLocationChange={setLocation}
             onSubmit={handleSearch}
-            className="mt-9 grid gap-3 rounded-2xl border border-[#dce2d8] bg-white p-3.5 shadow-sm md:grid-cols-[minmax(0,1.5fr)_minmax(240px,.7fr)_160px]"
-          >
-            <label className="flex min-h-16 items-center gap-3 rounded-xl bg-[#f8f9f7] px-5">
-              <Search size={20} className="shrink-0 text-jade-700" />
-              <input
-                className="w-full bg-transparent text-base outline-none placeholder:text-[#939b91]"
-                value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
-                placeholder="Vị trí, kỹ năng, công ty..."
-              />
-            </label>
-
-            <label className="flex min-h-16 items-center gap-3 rounded-xl bg-[#f8f9f7] px-5">
-              <MapPin size={20} className="shrink-0 text-jade-700" />
-              <input
-                className="w-full bg-transparent text-base outline-none placeholder:text-[#939b91]"
-                value={location}
-                onChange={(event) => setLocation(event.target.value)}
-                placeholder="Địa điểm"
-              />
-            </label>
-
-            <button type="submit" className="btn-primary min-h-16">
-              Tìm kiếm
-            </button>
-          </form>
+            label="Tìm kiếm"
+          />
         </div>
       </section>
 
-      <div className="container-page grid items-start gap-8 py-10 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="container-page market-list-layout">
         {/* Bộ lọc Sidebar */}
-        <aside className="card h-fit p-6 lg:sticky lg:top-24">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 font-semibold text-ink">
-              <SlidersHorizontal size={19} />
-              Bộ lọc
+        <aside className="card market-filters h-fit lg:sticky lg:top-24">
+          <button
+            type="button"
+            aria-expanded={filtersOpen}
+            aria-controls="job-filters"
+            onClick={() => setFiltersOpen((open) => !open)}
+            className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-4 font-semibold text-ink lg:hidden"
+          >
+            <span className="flex items-center gap-2">
+              <SlidersHorizontal size={19} aria-hidden="true" />
+              Bộ lọc{activeFilterCount > 0 && ` (${activeFilterCount})`}
+            </span>
+            <ChevronDown size={18} aria-hidden="true" className={filtersOpen ? 'rotate-180' : ''} />
+          </button>
+          <div id="job-filters" className={`${filtersOpen ? 'block' : 'hidden'} px-4 pb-4 lg:block lg:p-6`}>
+            <div className="flex items-center justify-between gap-3">
+              <div className="hidden items-center gap-2 font-semibold text-ink lg:flex">
+                <SlidersHorizontal size={19} />
+                Bộ lọc
+              </div>
+              <button
+                type="button"
+                onClick={reset}
+                className="ml-auto min-h-8 text-sm font-semibold text-jade-700 hover:text-jade-900"
+              >
+                Xóa tất cả
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={reset}
-              className="text-sm font-semibold text-jade-700 hover:text-jade-900"
-            >
-              Xóa tất cả
-            </button>
-          </div>
 
-          <div className="mt-6 border-t border-[#e9ece6] pt-5">
-            <label className="label">Ngành nghề</label>
-            <select
-              className="input"
-              value={category}
-              onChange={(event) => handleCategory(event.target.value)}
-            >
-              {categoryOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="mt-6 border-t border-[#e9ece6] pt-5">
-            <label className="label">Hình thức làm việc</label>
-            <div className="grid gap-3">
-              {jobTypeOptions.map((type) => (
-                <label
-                  key={type.value}
-                  className="flex cursor-pointer items-center gap-3 text-base text-[#60695d]"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedJobTypes.includes(type.value)}
-                    onChange={() => handleJobType(type.value)}
-                    className="h-5 w-5 rounded border-slate-300 text-jade-700 focus:ring-jade-500"
-                  />
-                  {type.label}
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-6 border-t border-[#e9ece6] pt-5">
-            <label className="label">Mức lương</label>
-            <div className="grid gap-2">
-              {salaryOptions.map((option) => {
-                const active = salary === option.value
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => handleSalary(option.value)}
-                    className={`rounded-lg border px-4 py-3 text-left text-base transition ${
-                      active
-                        ? 'border-jade-400 bg-jade-50 font-semibold text-jade-800'
-                        : 'border-transparent text-[#60695d] hover:bg-[#f5f7f3]'
-                    }`}
-                  >
+            <div className="mt-6 border-t border-[#e9ece6] pt-5">
+              <label htmlFor="job-category" className="label">Ngành nghề</label>
+              <select
+                id="job-category"
+                className="input"
+                value={category}
+                onChange={(event) => handleCategory(event.target.value)}
+              >
+                {categoryOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
                     {option.label}
-                  </button>
-                )
-              })}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="mt-6 border-t border-[#e9ece6] pt-5">
+              <p id="job-type-label" className="label">Hình thức làm việc</p>
+              <div role="group" aria-labelledby="job-type-label" className="grid gap-3">
+                {jobTypes.map((type) => (
+                  <label
+                    key={type.value}
+                    className="flex cursor-pointer items-center gap-3 text-base text-[#60695d]"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedJobTypes.includes(type.value)}
+                      onChange={() => handleJobType(type.value)}
+                      className="h-5 w-5 rounded border-slate-300 text-jade-700 focus:ring-jade-500"
+                    />
+                    {type.label}
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-6 border-t border-[#e9ece6] pt-5">
+              <p id="job-salary-label" className="label">Mức lương</p>
+              <div role="group" aria-labelledby="job-salary-label" className="grid gap-2">
+                {salaryOptions.map((option) => {
+                  const active = salary === option.value
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => handleSalary(option.value)}
+                      aria-pressed={active}
+                      className={`rounded-lg border px-4 py-3 text-left text-base transition ${
+                        active
+                          ? 'border-jade-400 bg-jade-50 font-semibold text-jade-800'
+                          : 'border-transparent text-[#60695d] hover:bg-[#f5f7f3]'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
           </div>
         </aside>
 
         {/* Danh sách bài đăng & Phân trang */}
-        <main>
-          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <section aria-label="Kết quả tìm việc" className="min-w-0">
+          <div className="market-results-heading">
             <div>
-              <h2 className="text-2xl font-semibold tracking-[-0.02em] text-ink">
+              <h2 className="market-results-count">
                 {loading
                   ? 'Đang tải việc làm...'
                   : `${pageInfo.totalElements || jobs.length} việc làm`}
               </h2>
-              <p className="mt-1 text-base text-muted">
-                Các vị trí đang được tuyển dụng trên Hirify.
-              </p>
             </div>
 
             <select
-              className="input w-full sm:w-56"
+              aria-label="Sắp xếp việc làm"
+              className="input market-sort"
               value={sort}
               onChange={(event) => handleSort(event.target.value)}
             >
@@ -447,7 +422,7 @@ export default function Jobs() {
           )}
 
           {!loading && !error && jobs.length === 0 && (
-            <div className="card py-20 text-center">
+            <div className="card px-4 py-14 text-center">
               <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-jade-50 text-jade-600">
                 <Search size={29} />
               </div>
@@ -463,7 +438,7 @@ export default function Jobs() {
               </button>
             </div>
           )}
-        </main>
+        </section>
       </div>
     </div>
   )

@@ -1,3 +1,4 @@
+import DashboardDialog from '../../components/DashboardDialog'
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Search, Filter, CheckCircle, XCircle, Trash2, Eye,
@@ -242,7 +243,7 @@ const Companies = () => {
           />
         </form>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 md:pb-0">
+        <div className="flex flex-wrap items-center gap-2 pb-2 md:pb-0">
           <Filter className="w-4 h-4 text-slate-400 shrink-0 ml-1" />
           <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider shrink-0 mr-1">
             Trạng thái:
@@ -296,15 +297,15 @@ const Companies = () => {
             <p className="text-sm text-slate-500 mt-1">Thử điều chỉnh từ khóa hoặc bộ lọc trạng thái.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Danh sách doanh nghiệp">
+            <table className="w-full min-w-[700px] text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  <th className="py-4 px-6">Doanh nghiệp</th>
-                  <th className="py-4 px-6">Quy mô & Địa chỉ</th>
-                  <th className="py-4 px-6">Tin đang mở</th>
-                  <th className="py-4 px-6">Trạng thái</th>
-                  <th className="py-4 px-6 text-right">Thao tác</th>
+                  <th scope="col" className="py-4 px-6">Doanh nghiệp</th>
+                  <th scope="col" className="py-4 px-6">Quy mô & Địa chỉ</th>
+                  <th scope="col" className="py-4 px-6">Tin đang mở</th>
+                  <th scope="col" className="py-4 px-6">Trạng thái</th>
+                  <th scope="col" className="py-4 px-6 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 text-sm">
@@ -320,12 +321,13 @@ const Companies = () => {
                           </div>
                         )}
                         <div>
-                          <div
+                          <button
+                            type="button"
                             onClick={() => setSelectedCompany(company)}
-                            className="font-semibold text-slate-900 hover:text-emerald-600 transition-colors cursor-pointer"
+                            className="text-left font-semibold text-slate-900 hover:text-emerald-600 transition-colors"
                           >
                             {company.name}
-                          </div>
+                          </button>
                           {company.website && (
                             <a
                               href={company.website.startsWith('http') ? company.website : `https://${company.website}`}
@@ -417,8 +419,8 @@ const Companies = () => {
 
       {/* Modal Chi tiết Doanh nghiệp */}
       {selectedCompany && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-xl w-full border border-slate-200 shadow-2xl overflow-hidden my-8">
+        <DashboardDialog labelledBy="admin-company-title" onClose={() => setSelectedCompany(null)}>
+          <div className="bg-white rounded-2xl max-w-xl w-full border border-slate-200 shadow-2xl overflow-hidden">
             <div className="p-6 border-b border-slate-200 flex items-start justify-between">
               <div className="flex items-center gap-4">
                 {selectedCompany.logoUrl ? (
@@ -429,7 +431,7 @@ const Companies = () => {
                   </div>
                 )}
                 <div>
-                  <h3 className="text-xl font-bold text-slate-900">{selectedCompany.name}</h3>
+                  <h3 id="admin-company-title" className="text-xl font-bold text-slate-900">{selectedCompany.name}</h3>
                   <div className="mt-1">{renderStatusBadge(selectedCompany.status)}</div>
                 </div>
               </div>
@@ -442,7 +444,7 @@ const Companies = () => {
             </div>
 
             <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto text-sm">
-              <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 rounded-xl bg-slate-50 border border-slate-200">
                 <div>
                   <span className="text-xs text-slate-400 block">Quy mô</span>
                   <span className="font-semibold text-slate-800">{selectedCompany.companySize || 'Chưa cập nhật'}</span>
@@ -471,7 +473,7 @@ const Companies = () => {
               </div>
             </div>
 
-            <div className="p-4 border-t border-slate-200 flex items-center justify-end gap-3 bg-slate-50">
+            <div className="p-4 border-t border-slate-200 flex flex-wrap items-center justify-end gap-3 bg-slate-50">
               <button
                 onClick={() => setSelectedCompany(null)}
                 className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100"
@@ -489,25 +491,26 @@ const Companies = () => {
               )}
             </div>
           </div>
-        </div>
+        </DashboardDialog>
       )}
 
       {/* Modal Nhập lý do từ chối */}
       {rejectModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <DashboardDialog labelledBy="admin-company-reject-title" onClose={() => setRejectModalOpen(false)}>
           <div className="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl p-6">
-            <h3 className="text-lg font-bold text-slate-900 mb-2">Từ chối xác minh doanh nghiệp</h3>
+            <h3 id="admin-company-reject-title" className="text-lg font-bold text-slate-900 mb-2">Từ chối xác minh doanh nghiệp</h3>
             <p className="text-xs text-slate-500 mb-4">
               Vui lòng nhập lý do từ chối hồ sơ doanh nghiệp này.
             </p>
             <textarea
               rows={4}
               placeholder="VD: Không đủ thông tin xác minh tính hợp pháp của doanh nghiệp..."
+              aria-label="Lý do từ chối"
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               className="w-full p-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-900 placeholder-slate-400 mb-4"
             />
-            <div className="flex justify-end gap-3">
+            <div className="flex flex-wrap justify-end gap-3">
               <button
                 onClick={() => setRejectModalOpen(false)}
                 className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100"
@@ -523,22 +526,23 @@ const Companies = () => {
               </button>
             </div>
           </div>
-        </div>
+        </DashboardDialog>
       )}
 
       {/* Modal Xác nhận xóa */}
       {deleteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <DashboardDialog labelledBy="admin-company-delete-title" onClose={() => setDeleteModalOpen(false)}>
           <div className="bg-white rounded-2xl max-w-sm w-full border border-slate-200 shadow-2xl p-6 text-center">
             <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4">
               <AlertCircle className="w-6 h-6" />
             </div>
-            <h3 className="text-base font-bold text-slate-900 mb-1">Xác nhận xóa doanh nghiệp?</h3>
+            <h3 id="admin-company-delete-title" className="text-base font-bold text-slate-900 mb-1">Xác nhận xóa doanh nghiệp?</h3>
             <p className="text-xs text-slate-500 mb-6">
               Lưu ý: Thao tác này sẽ đồng thời xóa toàn bộ các tin tuyển dụng và hồ sơ ứng tuyển liên quan tới công ty này.
             </p>
-            <div className="flex justify-center gap-3">
+            <div className="flex flex-wrap justify-center gap-3">
               <button
+                data-initial-focus
                 onClick={() => setDeleteModalOpen(false)}
                 className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100"
               >
@@ -553,7 +557,7 @@ const Companies = () => {
               </button>
             </div>
           </div>
-        </div>
+        </DashboardDialog>
       )}
     </div>
   );

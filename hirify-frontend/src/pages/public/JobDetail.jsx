@@ -21,6 +21,7 @@ import applicationApi from '../../services/applicationApi'
 import candidateApi from '../../services/candidateApi'
 import publicJobService from '../../services/publicJobService'
 import savedJobsApi from '../../services/savedJobsApi'
+import { jobCategories, jobLabel, jobTypes } from './jobLabels'
 
 export default function JobDetail() {
   const { id } = useParams()
@@ -224,15 +225,30 @@ export default function JobDetail() {
   const company = typeof job.company === 'object' ? job.company : null
   const companyName = getCompanyName(job)
   const companyId = company?.id || job.companyId
+  const applicationsClosed = Boolean(job.status && job.status !== 'PUBLISHED')
+
+  function renderApplyButton(className) {
+    return (
+      <button
+        type="button"
+        onClick={openApplyModal}
+        className={`btn-primary w-full ${className}`}
+        disabled={applicationsClosed}
+      >
+        Ứng tuyển ngay
+        <ArrowRight size={18} aria-hidden="true" />
+      </button>
+    )
+  }
 
   return (
-    <div className="min-h-screen bg-canvas pb-20">
-      <section className="border-b border-[#d8ded4] bg-[#eef1eb]">
-        <div className="container-page py-10 sm:py-12">
+    <div className="job-market market-detail min-h-screen pb-20">
+      <section className="market-detail-banner">
+        <div className="container-page market-detail-heading" data-enter>
           <Link
             viewTransition
             to="/jobs"
-            className="mb-7 inline-flex items-center gap-2 text-base font-semibold text-muted hover:text-jade-800"
+            className="market-back"
           >
             <ArrowLeft size={17} />
             Quay lại việc làm
@@ -245,28 +261,28 @@ export default function JobDetail() {
                   <img
                     src={company.logoUrl}
                     alt={companyName}
-                    className="h-20 w-20 shrink-0 rounded-2xl border border-[#d4dbcf] bg-white object-cover shadow-sm"
+                    className="market-detail-logo object-cover"
                   />
                 ) : (
-                  <div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl border border-[#d4dbcf] bg-white text-3xl font-semibold text-jade-700 shadow-sm">
+                  <div className="market-detail-logo">
                     {companyName?.charAt(0).toUpperCase() || 'C'}
                   </div>
                 )}
                 <div className="min-w-0">
-                  <h1 className="max-w-4xl text-3xl font-semibold leading-tight tracking-[-0.035em] text-ink sm:text-4xl">
+                  <h1 className="market-detail-title">
                     {job.title}
                   </h1>
                   {companyId ? (
                     <Link
                       viewTransition
                       to={`/companies/${companyId}`}
-                      className="mt-3 inline-flex items-center gap-2 text-lg font-medium text-muted hover:text-jade-800"
+                      className="market-detail-company hover:underline"
                     >
                       <Building2 size={19} />
                       {companyName}
                     </Link>
                   ) : (
-                    <p className="mt-3 inline-flex items-center gap-2 text-lg font-medium text-muted">
+                    <p className="market-detail-company">
                       <Building2 size={19} />
                       {companyName}
                     </p>
@@ -274,7 +290,7 @@ export default function JobDetail() {
                 </div>
               </div>
             </div>
-            <div className="flex flex-wrap gap-3">
+            <div className="market-detail-actions">
               <button
                 type="button"
                 onClick={toggleSaved}
@@ -291,12 +307,20 @@ export default function JobDetail() {
               </button>
             </div>
           </div>
+          <div className="mt-5 lg:hidden">
+            {renderApplyButton('sm:w-auto')}
+            {applicationsClosed && (
+              <p className="mt-3 text-sm text-[#9a5548]">
+                Tin tuyển dụng này hiện không nhận hồ sơ.
+              </p>
+            )}
+          </div>
         </div>
       </section>
 
-      <div className="container-page grid gap-8 py-10 lg:grid-cols-[minmax(0,1fr)_360px] xl:gap-10">
-        <main>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="container-page market-detail-layout">
+        <section aria-label="Thông tin việc làm" className="min-w-0">
+          <div className="market-detail-facts">
             <Info
               icon={WalletCards}
               label="Mức lương"
@@ -351,42 +375,31 @@ export default function JobDetail() {
               </Section>
             )}
           </div>
-        </main>
+        </section>
 
-        <aside>
-          <div className="card sticky top-28 p-6">
-            <p className="text-base font-semibold text-jade-700">Ứng tuyển vị trí này</p>
-            <p className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-ink">
-              Sẵn sàng cho bước tiếp theo?
-            </p>
-            <p className="mt-3 text-base leading-7 text-muted">
-              Gửi CV của bạn trực tiếp tới nhà tuyển dụng trên Hirify.
-            </p>
-            <button
-              type="button"
-              onClick={openApplyModal}
-              className="btn-primary mt-6 w-full"
-              disabled={job.status && job.status !== 'PUBLISHED'}
-            >
-              Ứng tuyển ngay
-              <ArrowRight size={18} />
-            </button>
-            {job.status && job.status !== 'PUBLISHED' && (
-              <p className="mt-3 text-sm text-[#9a5548]">
-                Tin tuyển dụng này hiện không nhận hồ sơ.
-              </p>
-            )}
-
-            <div className="my-6 border-t border-[#e4e8e1]" />
-            <Meta label="Công ty" value={companyName} />
-            <Meta label="Địa điểm" value={job.location || 'Chưa cập nhật'} />
-            <Meta
-              label="Hạn nộp"
-              value={job.deadline ? formatDate(job.deadline) : 'Không giới hạn'}
-            />
-            {job.category && <Meta label="Ngành nghề" value={job.category} />}
-            {job.jobType && <Meta label="Hình thức" value={job.jobType} />}
-            {job.level && <Meta label="Cấp bậc" value={job.level} />}
+        <aside aria-label="Ứng tuyển và thông tin bổ sung">
+          <div className="card market-apply-card">
+            <div className="market-apply-intro">
+              <h2>Ứng tuyển vị trí này</h2>
+              <p>Gửi CV trực tiếp tới nhà tuyển dụng trên Hirify.</p>
+              <div className="hidden lg:block">
+                {renderApplyButton('mt-5')}
+                {applicationsClosed && (
+                  <p className="market-apply-closed">Tin tuyển dụng này hiện không nhận hồ sơ.</p>
+                )}
+              </div>
+            </div>
+            <div className="market-apply-facts">
+              <Meta label="Công ty" value={companyName} />
+              <Meta label="Địa điểm" value={job.location || 'Chưa cập nhật'} />
+              <Meta
+                label="Hạn nộp"
+                value={job.deadline ? formatDate(job.deadline) : 'Không giới hạn'}
+              />
+              {job.category && <Meta label="Ngành nghề" value={jobLabel(jobCategories, job.category)} />}
+              {job.jobType && <Meta label="Hình thức" value={jobLabel(jobTypes, job.jobType)} />}
+              {job.level && <Meta label="Cấp bậc" value={job.level} />}
+            </div>
           </div>
         </aside>
       </div>
@@ -399,11 +412,11 @@ export default function JobDetail() {
                 <h2 className="text-2xl font-semibold text-ink">Việc làm tương tự</h2>
                 <p className="mt-1 text-base text-muted">Một số cơ hội khác bạn có thể quan tâm.</p>
               </div>
-              <Link viewTransition to="/jobs" className="font-semibold text-jade-700">
+              <Link viewTransition to="/jobs" className="market-inline-link">
                 Xem tất cả →
               </Link>
             </div>
-            <div className="mt-5 grid gap-5">
+            <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
               {relatedJobs.map((item) => (
                 <JobCard key={item.id} job={item} />
               ))}
@@ -478,8 +491,9 @@ export default function JobDetail() {
                 {applyError}
               </div>
             )}
-            <label className="label">Chọn CV</label>
+            <label className="label" htmlFor="public-apply-resume">Chọn CV</label>
             <select
+              id="public-apply-resume"
               className="input"
               value={resumeId}
               onChange={(event) => setResumeId(event.target.value)}
@@ -491,8 +505,9 @@ export default function JobDetail() {
                 </option>
               ))}
             </select>
-            <label className="label mt-5">Lời nhắn cho nhà tuyển dụng</label>
+            <label className="label mt-5" htmlFor="public-apply-note">Lời nhắn cho nhà tuyển dụng</label>
             <textarea
+              id="public-apply-note"
               className="input min-h-36 resize-y"
               value={coverLetter}
               onChange={(event) => setCoverLetter(event.target.value)}
@@ -561,21 +576,18 @@ function LoadingState() {
 
 function Info({ icon: Icon, label, value }) {
   return (
-    <div className="card p-5">
-      <div className="flex items-center gap-2 text-base font-medium text-muted">
-        <Icon size={19} className="text-jade-700" />
-        {label}
-      </div>
-      <p className="mt-2 text-lg font-semibold text-ink">{value}</p>
+    <div className="market-detail-fact">
+      <div><Icon size={16} aria-hidden="true" />{label}</div>
+      <p>{value}</p>
     </div>
   )
 }
 
 function Section({ title, children }) {
   return (
-    <section className="card p-6 sm:p-8">
-      <h2 className="text-2xl font-semibold text-ink">{title}</h2>
-      <div className="mt-5 text-lg leading-8 text-[#5f665c]">{children}</div>
+    <section className="card market-detail-section">
+      <h2 className="market-detail-section-title">{title}</h2>
+      <div className="market-detail-section-body">{children}</div>
     </section>
   )
 }
@@ -612,9 +624,9 @@ function TextContent({ value }) {
 
 function Meta({ label, value }) {
   return (
-    <div className="flex justify-between gap-4 border-b border-[#e4e8e1] py-3.5 text-base last:border-0">
+    <div className="market-detail-meta">
       <span className="text-muted">{label}</span>
-      <strong className="text-right font-semibold text-ink">{value}</strong>
+      <strong className="font-semibold text-ink">{value}</strong>
     </div>
   )
 }
@@ -623,7 +635,7 @@ function StatusBadge({ status }) {
   const config = {
     PUBLISHED: {
       label: 'Đang tuyển',
-      className: 'bg-emerald-50 text-emerald-700',
+      className: 'bg-jade-100 text-jade-900',
     },
     DRAFT: {
       label: 'Nháp',
@@ -636,7 +648,7 @@ function StatusBadge({ status }) {
   }
   const current = config[status] || config.PUBLISHED
   return (
-    <span className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-base font-semibold ${current.className}`}>
+    <span className={`market-job-status inline-flex items-center gap-2 rounded-lg px-3 py-2 font-semibold ${current.className}`}>
       <span className="h-2.5 w-2.5 rounded-full bg-current" />
       {current.label}
     </span>

@@ -190,7 +190,7 @@ export default function RecruiterJobForm() {
   }
 
   return (
-    <div>
+    <div className="workspace-page">
       <Link
         viewTransition
         to="/recruiter/jobs"

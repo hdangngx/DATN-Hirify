@@ -1,17 +1,43 @@
 import { X } from 'lucide-react'
+import { useId, useLayoutEffect, useRef } from 'react'
 
-export default function Modal({ open, onClose, title, children, footer }) {
-  if (!open) return null
+export default function Modal({ open, ...props }) {
+  return open ? <OpenModal {...props} /> : null
+}
+
+function OpenModal({ onClose, title, children, footer }) {
+  const dialog = useRef(null)
+  const titleId = useId()
+
+  useLayoutEffect(() => {
+    const element = dialog.current
+    element.showModal()
+    return () => element.close()
+  }, [])
+
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4 backdrop-blur-sm" onMouseDown={onClose}>
-      <div className="w-full max-w-lg border border-[#cfd4ca] bg-[#fffefa] shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-[#d9ddd4] px-6 py-4">
-          <h3 className="display-font text-xl font-semibold tracking-[-0.03em] text-ink">{title}</h3>
-          <button onClick={onClose} className="grid h-9 w-9 place-items-center text-muted hover:bg-jade-100 hover:text-ink"><X size={18} /></button>
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      className="market-dialog"
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div>
+        <div className="market-dialog-head">
+          <h2 id={titleId}>{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Đóng" className="market-button market-button-secondary">
+            <X size={18} aria-hidden="true" />
+          </button>
         </div>
-        <div className="p-6">{children}</div>
-        {footer && <div className="flex justify-end gap-3 border-t border-[#d9ddd4] px-6 py-4">{footer}</div>}
+        <div className="market-dialog-body">{children}</div>
+        {footer && <div className="market-dialog-footer">{footer}</div>}
       </div>
-    </div>
+    </dialog>
   )
 }

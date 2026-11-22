@@ -46,13 +46,13 @@ export default function AdminCategories() {
             {error ? 'Không thể hiển thị dữ liệu ngành nghề.' : 'Chưa có danh mục ngành nghề.'}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Danh sách ngành nghề">
+            <table className="w-full min-w-[460px] text-left text-sm">
               <thead className="border-b bg-slate-50 text-slate-700">
                 <tr>
-                  <th className="p-4">Mã ngành</th>
-                  <th className="p-4">Tên ngành nghề</th>
-                  <th className="p-4 text-right">Tin đang tuyển</th>
+                  <th scope="col" className="p-4">Mã ngành</th>
+                  <th scope="col" className="p-4">Tên ngành nghề</th>
+                  <th scope="col" className="p-4 text-right">Tin đang tuyển</th>
                 </tr>
               </thead>
               <tbody className="divide-y text-slate-600">

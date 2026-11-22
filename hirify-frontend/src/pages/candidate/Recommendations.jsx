@@ -1,3 +1,4 @@
+import DashboardDialog from '../../components/DashboardDialog'
 import React, { useState, useEffect } from 'react';
 import {
   Sparkles,
@@ -110,7 +111,7 @@ export default function CandidateRecommendations() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-page space-y-6">
       <PageHeader
         eyebrow="Gợi ý việc làm AI"
         title="Công việc phù hợp với hồ sơ của bạn"
@@ -206,9 +207,9 @@ export default function CandidateRecommendations() {
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
             {filteredJobs.map((item) => (
-              <div key={item.id} className="card card-hover p-5 flex flex-col justify-between group">
+              <div key={item.id} className="workspace-match card card-hover p-5 flex flex-col justify-between group">
                 <div>
-                  <div className="flex items-start justify-between gap-3 mb-3">
+                  <div className="workspace-match-head flex items-start justify-between gap-3 mb-3">
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 bg-slate-100 rounded-xl flex items-center justify-center font-bold text-slate-600 overflow-hidden shrink-0 border border-slate-200">
                         {item.companyLogo ? (
@@ -224,7 +225,7 @@ export default function CandidateRecommendations() {
                         <p className="text-xs text-muted font-medium">{item.companyName}</p>
                       </div>
                     </div>
-                    <div className={`px-2.5 py-1 rounded-full text-xs font-bold border shrink-0 flex items-center gap-1 ${getScoreColor(item.matchScore)}`}>
+                    <div className={`workspace-match-score px-2.5 py-1 rounded-full text-xs font-bold border shrink-0 flex items-center gap-1 ${getScoreColor(item.matchScore)}`}>
                       <Sparkles className="w-3 h-3" />
                       <span>Khớp {item.matchScore}%</span>
                     </div>
@@ -266,7 +267,7 @@ export default function CandidateRecommendations() {
                   )}
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between mt-auto">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 mt-auto">
                   <span className="text-[11px] text-muted">Cập nhật gần đây</span>
                   <button
                     onClick={() => setSelectedJob(item)}
@@ -292,9 +293,10 @@ export default function CandidateRecommendations() {
 
       {/* Modal Chi tiết AI Match Detail (Hiển thị đầy đủ 5 tiêu chí theo Kế hoạch Mục 4.7) */}
       {selectedJob && (
-        <div className="fixed inset-0 z-50 bg-black/45 p-4 backdrop-blur-sm flex items-center justify-center">
+        <DashboardDialog labelledBy="candidate-match-title" onClose={() => setSelectedJob(null)}>
           <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl relative border border-[#e1e5de]">
             <button
+              aria-label="Đóng"
               onClick={() => setSelectedJob(null)}
               className="absolute top-4 right-4 p-2 text-slate-400 hover:text-ink rounded-lg"
             >
@@ -305,7 +307,7 @@ export default function CandidateRecommendations() {
               <Sparkles className="w-4 h-4" /> Báo cáo phân tích AI Matching
             </div>
 
-            <h2 className="text-xl font-bold text-ink mb-1">{selectedJob.title}</h2>
+            <h2 id="candidate-match-title" className="pr-8 text-xl font-bold text-ink mb-1">{selectedJob.title}</h2>
             <p className="text-sm text-muted mb-4">{selectedJob.companyName} • {selectedJob.location}</p>
 
             <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 mb-6 space-y-3">
@@ -387,7 +389,7 @@ export default function CandidateRecommendations() {
               </a>
             </div>
           </div>
-        </div>
+        </DashboardDialog>
       )}
     </div>
   );
