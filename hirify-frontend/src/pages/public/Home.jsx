@@ -20,7 +20,9 @@ import JobSearchForm from '../../components/JobSearchForm'
 import publicJobService from '../../services/publicJobService'
 import publicService from '../../services/publicService'
 import { jobCategories } from './jobLabels'
+import { AnimatedStat, useHomeReveal } from './HomeMotion'
 import './home-redesign.css'
+import './home-motion.css'
 
 const categoryIcons = {
   INFORMATION_TECHNOLOGY: Code2,
@@ -48,8 +50,9 @@ export default function Home() {
   const [stats, setStats] = useState(emptyStats)
   const [loading, setLoading] = useState(true)
   const [motionAllowed, setMotionAllowed] = useState(false)
-  const [effectEnabled, setEffectEnabled] = useState(false)
+  const [effectEnabled, setEffectEnabled] = useState(true)
   const [EmeraldBackground, setEmeraldBackground] = useState(null)
+  const homeRef = useHomeReveal(jobs, companies, loading)
 
   useEffect(() => {
     loadHomeData()
@@ -145,44 +148,46 @@ export default function Home() {
   }
 
   return (
-    <div className="job-market market-home">
-      <section className="market-hero">
+    <div className="job-market market-home" ref={homeRef}>
+      <section className="market-hero" data-home-effect={motionAllowed && effectEnabled ? 'on' : 'off'}>
         <div className="market-hero-visual" aria-hidden="true">
           {motionAllowed && effectEnabled && EmeraldBackground && <EmeraldBackground />}
         </div>
         <div className="container-page market-hero-grid">
-          <div className="market-hero-copy" data-enter>
-            <p className="market-kicker">Tuyển dụng tại Việt Nam</p>
-            <h1>Tìm việc làm <em>phù hợp với bạn</em></h1>
-            <p className="market-hero-lead">
+          <div className="market-hero-copy">
+            <p className="market-kicker" data-home-enter="kicker">Tuyển dụng tại Việt Nam</p>
+            <h1 data-home-enter="headline">Tìm việc làm <em>phù hợp với bạn</em></h1>
+            <p className="market-hero-lead" data-home-enter="description">
               Khám phá việc làm trên khắp Việt Nam, quản lý CV và nhận gợi ý dựa trên kỹ năng của bạn.
             </p>
-            <JobSearchForm
-              keyword={keyword}
-              location={location}
-              onKeywordChange={setKeyword}
-              onLocationChange={setLocation}
-              onSubmit={submit}
-              label="Tìm việc"
-            />
-            <dl className="market-hero-stats">
-              <div><dt>Việc làm đang mở</dt><dd>{formatNumber(stats.openJobs)}</dd></div>
-              <div><dt>Doanh nghiệp</dt><dd>{formatNumber(stats.companies)}</dd></div>
-              <div><dt>Hồ sơ ứng viên</dt><dd>{formatNumber(stats.candidates)}</dd></div>
+            <div data-home-enter="search">
+              <JobSearchForm
+                keyword={keyword}
+                location={location}
+                onKeywordChange={setKeyword}
+                onLocationChange={setLocation}
+                onSubmit={submit}
+                label="Tìm việc"
+              />
+            </div>
+            <dl className="market-hero-stats" data-home-enter="stats">
+              <div><dt>Việc làm đang mở</dt><dd><AnimatedStat value={stats.openJobs} /></dd></div>
+              <div><dt>Doanh nghiệp</dt><dd><AnimatedStat value={stats.companies} /></dd></div>
+              <div><dt>Hồ sơ ứng viên</dt><dd><AnimatedStat value={stats.candidates} /></dd></div>
             </dl>
           </div>
 
-          <div className="market-board-frame" aria-label="Các vị trí vừa đăng">
+          <div className="market-board-frame" aria-label="Các vị trí vừa đăng" data-home-enter="board">
             <div className="market-board app-frame">
               <div className="market-board-head">
                 <span className="market-board-mark"><BriefcaseBusiness size={23} aria-hidden="true" /></span>
                 <h2>Việc làm vừa đăng</h2>
               </div>
               <div className="market-board-list" aria-busy={loading}>
-                {jobs.slice(0, 3).map((job) => {
+                {jobs.slice(0, 3).map((job, index) => {
                   const company = job.company
                   return (
-                    <Link viewTransition key={job.id} to={`/jobs/${job.id}`} className="market-board-row">
+                    <Link viewTransition key={job.id} to={`/jobs/${job.id}`} className="market-board-row" data-home-row style={{ '--home-delay': (index * 90) + 'ms' }}>
                       {company?.logoUrl ? (
                         <img src={company.logoUrl} alt="" className="market-board-logo" />
                       ) : (
@@ -223,14 +228,14 @@ export default function Home() {
       {/* Ngành nghề nổi bật */}
       <section className="market-section bg-white">
         <div className="container-page">
-          <div className="max-w-2xl">
+          <div className="max-w-2xl" data-home-reveal>
             <h2 className="section-title mt-2">Khám phá theo ngành nghề</h2>
             <p className="section-subtitle">
               Chọn lĩnh vực bạn quan tâm để xem các vị trí phù hợp đang được tuyển dụng.
             </p>
           </div>
           <div className="market-category-grid">
-            {jobCategories.map((category) => {
+            {jobCategories.map((category, index) => {
               const Icon = categoryIcons[category.value]
               return (
                 <Link
@@ -238,6 +243,8 @@ export default function Home() {
                   key={category.value}
                   to={`/jobs?category=${category.value}`}
                   className="market-category"
+                  data-home-reveal
+                  style={{ '--home-delay': (index % 4 * 65) + 'ms' }}
                 >
                   <span className="market-category-icon"><Icon size={20} aria-hidden="true" /></span>
                   <div className="min-w-0">
@@ -258,7 +265,7 @@ export default function Home() {
       <section className="market-section market-band">
         <div className="container-page">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
+            <div data-home-reveal>
               <h2 className="section-title mt-2">Việc làm mới nhất</h2>
               <p className="section-subtitle">Các vị trí mới đang được tuyển dụng trên Hirify.</p>
             </div>
@@ -267,8 +274,10 @@ export default function Home() {
             </Link>
           </div>
           <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-2">
-            {jobs.map((job) => (
-              <JobCard key={job.id} job={job} />
+            {jobs.map((job, index) => (
+              <div key={job.id} className="market-home-job-shell" data-home-reveal style={{ '--home-delay': (index % 2 * 100) + 'ms' }}>
+                <JobCard job={job} />
+              </div>
             ))}
             {!loading && jobs.length === 0 && (
               <div className="card p-8 text-muted lg:col-span-2">Hiện chưa có việc làm mới.</div>
@@ -280,7 +289,7 @@ export default function Home() {
       {/* Doanh nghiệp nổi bật */}
       <section className="market-section bg-white">
         <div className="container-page grid grid-cols-1 gap-12 lg:grid-cols-[minmax(320px,.62fr)_minmax(0,1.38fr)] lg:items-start xl:gap-16">
-          <div>
+          <div data-home-reveal>
             <h2 className="section-title mt-2">Doanh nghiệp nổi bật</h2>
             <p className="section-subtitle">Khám phá doanh nghiệp, môi trường làm việc và các vị trí đang mở.</p>
             <Link viewTransition to="/companies" className="btn-secondary mt-6">
@@ -289,12 +298,14 @@ export default function Home() {
             </Link>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {companies.map((company) => (
+            {companies.map((company, index) => (
               <Link
                 viewTransition
                 key={company.id}
                 to={`/companies/${company.id}`}
                 className="card card-hover market-company p-6"
+                data-home-reveal
+                style={{ '--home-delay': (index % 2 * 100) + 'ms' }}
               >
                 <div className="flex items-start gap-4">
                   {company.logoUrl ? (
@@ -333,7 +344,7 @@ export default function Home() {
       {/* AI Assistant Banner */}
       <section className="market-section market-ai-band">
         <div className="container-page">
-          <div className="market-ai-panel grid grid-cols-1 gap-8 lg:grid-cols-[1.15fr_.85fr] lg:items-center">
+          <div className="market-ai-panel grid grid-cols-1 gap-8 lg:grid-cols-[1.15fr_.85fr] lg:items-center" data-home-reveal>
             <div>
               <p className="market-ai-intro">Gợi ý việc làm thông minh</p>
               <h2 className="market-ai-title">
@@ -352,7 +363,7 @@ export default function Home() {
                 </Link>
               </div>
             </div>
-            <div className="market-ai-reasons">
+            <div className="market-ai-reasons" data-home-reveal style={{ '--home-delay': '160ms' }}>
               <h3 className="market-ai-reasons-title">Một hồ sơ tốt cần gì?</h3>
               <div className="mt-4 space-y-3">
                 <Reason text="Thông tin nghề nghiệp rõ ràng và nhất quán" />
@@ -368,7 +379,7 @@ export default function Home() {
       {/* Recruiter CTA banner */}
       <section className="market-recruiter-band py-12 text-white">
         <div className="container-page flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div>
+          <div data-home-reveal>
             <p className="text-base font-medium text-jade-300">Dành cho nhà tuyển dụng</p>
             <h2 className="mt-2 text-2xl font-semibold tracking-[-0.025em]">
               Đăng tin và quản lý ứng viên trên cùng một nền tảng.
@@ -397,6 +408,3 @@ function Reason({ text }) {
   )
 }
 
-function formatNumber(value) {
-  return Number(value || 0).toLocaleString('vi-VN')
-}

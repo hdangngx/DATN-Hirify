@@ -1,0 +1,225 @@
+/*
+ * Homepage motion: expressive but calm, without extra UI dependencies.
+ * Inspired by Taste Skill, Unslop and Impeccable; grounded in Modern Web Guidance.
+ * Transform/opacity only for entrances. All animations are opt-in for normal motion.
+ */
+
+/* Keep JobCard's equal-height grid behavior after adding reveal wrappers. */
+.market-home .market-home-job-shell {
+  display: flex;
+  min-width: 0;
+}
+
+.market-home .market-home-job-shell > .market-job-card {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes hirify-home-enter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 21px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes hirify-home-board-enter {
+    from {
+      opacity: 0;
+      transform: translate3d(28px, 12px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes hirify-home-row-enter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 9px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  .market-home [data-home-enter] {
+    animation: hirify-home-enter 720ms cubic-bezier(.16, 1, .3, 1) both;
+    animation-delay: var(--home-enter-delay, 0ms);
+  }
+
+  .market-home [data-home-enter="kicker"] {
+    --home-enter-delay: 50ms;
+  }
+
+  .market-home [data-home-enter="headline"] {
+    --home-enter-delay: 120ms;
+    animation-duration: 830ms;
+  }
+
+  .market-home [data-home-enter="description"] {
+    --home-enter-delay: 230ms;
+  }
+
+  .market-home [data-home-enter="search"] {
+    --home-enter-delay: 330ms;
+  }
+
+  .market-home [data-home-enter="stats"] {
+    --home-enter-delay: 440ms;
+  }
+
+  .market-home [data-home-enter="board"] {
+    animation-name: hirify-home-board-enter;
+    --home-enter-delay: 240ms;
+    animation-duration: 950ms;
+  }
+
+  /* Asynchronous live job rows receive a short stagger when API data arrives. */
+  .market-home [data-home-row] {
+    animation: hirify-home-row-enter 540ms cubic-bezier(.16, 1, .3, 1) both;
+    animation-delay: var(--home-delay, 0ms);
+  }
+
+  /*
+   * IntersectionObserver attaches pending only to offscreen elements.
+   * Content stays visible on initial paint, without JS, and in older browsers.
+   */
+  .market-home [data-home-reveal].home-reveal-pending {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0);
+    transition:
+      opacity 720ms cubic-bezier(.16, 1, .3, 1),
+      transform 720ms cubic-bezier(.16, 1, .3, 1);
+    transition-delay: var(--home-delay, 0ms);
+  }
+
+  .market-home [data-home-reveal].home-reveal-pending.home-revealed {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+
+  /* Precise surface feedback, no tilt or distracting permanent motion. */
+  @media (hover: hover) {
+    .market-home .market-category {
+      position: relative;
+      transition:
+        background-color 180ms ease,
+        translate 250ms cubic-bezier(.16, 1, .3, 1);
+    }
+
+    .market-home .market-category::after {
+      content: '';
+      position: absolute;
+      inset: auto 8px -1px 8px;
+      height: 2px;
+      background: var(--home-accent);
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 320ms cubic-bezier(.16, 1, .3, 1);
+      pointer-events: none;
+    }
+
+    .market-home .market-category:is(:hover, :focus-visible) {
+      translate: 0 -3px;
+    }
+
+    .market-home .market-category:is(:hover, :focus-visible)::after {
+      transform: scaleX(1);
+    }
+
+    .market-home .market-category > svg {
+      transition: translate 220ms ease;
+    }
+
+    .market-home .market-category:hover > svg {
+      translate: 4px 0;
+    }
+
+    .market-home .market-category-icon {
+      transition:
+        color 200ms ease,
+        background-color 200ms ease,
+        transform 280ms cubic-bezier(.16, 1, .3, 1);
+    }
+
+    .market-home .market-category:hover .market-category-icon {
+      transform: translate3d(0, -2px, 0);
+      background-color: #e8f0e7;
+    }
+
+    .market-home .market-job-card,
+    .market-home .market-company {
+      transition:
+        border-color 220ms ease,
+        box-shadow 280ms ease,
+        translate 280ms cubic-bezier(.16, 1, .3, 1);
+    }
+
+    .market-home .market-job-card:hover,
+    .market-home .market-company:hover {
+      translate: 0 -4px;
+    }
+
+    .market-home .market-board-row .market-board-arrow,
+    .market-home .market-board-all > svg {
+      transition: translate 250ms cubic-bezier(.16, 1, .3, 1);
+    }
+
+    .market-home .market-board-row:hover .market-board-arrow,
+    .market-home .market-board-all:hover > svg {
+      translate: 5px 0;
+    }
+
+    .market-home .market-search {
+      transition: box-shadow 220ms ease, border-color 220ms ease;
+    }
+
+    .market-home .market-search:focus-within {
+      border-color: #a2bba6;
+      box-shadow: 0 16px 36px rgb(24 56 35 / 10%);
+    }
+
+    .market-home .market-search > button,
+    .market-home .market-recruiter-band .market-button {
+      transition:
+        background-color 200ms ease,
+        translate 220ms ease,
+        box-shadow 220ms ease;
+    }
+
+    .market-home .market-search > button:hover,
+    .market-home .market-recruiter-band .market-button:hover {
+      translate: 0 -2px;
+      box-shadow: 0 9px 18px rgb(20 47 30 / 15%);
+    }
+
+    .market-home .market-ai-panel .btn-primary,
+    .market-home .market-ai-panel .btn-secondary {
+      transition: background-color 200ms ease, translate 220ms ease;
+    }
+
+    .market-home .market-ai-panel :is(.btn-primary, .btn-secondary):hover {
+      translate: 0 -2px;
+    }
+
+    .market-home .market-ai-reasons > div svg {
+      transition: translate 220ms ease;
+    }
+
+    .market-home .market-ai-reasons > div:hover svg {
+      translate: 3px 0;
+    }
+  }
+
+  .market-home :is(.market-search > button, .market-ai-panel .btn-primary, .market-ai-panel .btn-secondary, .market-recruiter-band .market-button):active {
+    translate: 0 1px;
+    box-shadow: none;
+  }
+}

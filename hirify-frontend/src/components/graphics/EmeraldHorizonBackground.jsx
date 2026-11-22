@@ -151,6 +151,7 @@ export default function EmeraldHorizonBackground() {
 
     let frameId = 0
     let visible = true
+    let lastDrawn = -Infinity
     const startedAt = performance.now()
 
     const stop = () => {
@@ -160,8 +161,12 @@ export default function EmeraldHorizonBackground() {
     const render = (now) => {
       frameId = 0
       if (!visible || document.hidden) return
-      gl.uniform1f(scene.time, (now - startedAt) * 0.00085)
-      gl.drawArrays(gl.TRIANGLES, 0, 6)
+      // Cap the ambient shader at 30fps to keep integrated GPUs cool.
+      if (now - lastDrawn >= 1000 / 30) {
+        gl.uniform1f(scene.time, (now - startedAt) * 0.00085)
+        gl.drawArrays(gl.TRIANGLES, 0, 6)
+        lastDrawn = now
+      }
       frameId = requestAnimationFrame(render)
     }
     const start = () => {
