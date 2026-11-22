@@ -40,7 +40,7 @@ const FRAGMENT_SHADER = [
   '  vec3 glowColor2 = vec3(0.0, 1.0, 0.5);',
   '  vec3 finalGlow = mix(glowColor1, glowColor2, st.x + sin(u_time * 0.2) * 0.5);',
   '  color += finalGlow * pow(intensity, 1.5) * 1.2 * u_glow;',
-  '  float vignette = mix(1.0, smoothstep(1.2, 0.5, length(st - vec2(0.5, 0.0))), u_vignette);',
+  '  float vignette = mix(1.0, 1.0 - smoothstep(0.5, 1.2, length(st - vec2(0.5, 0.0))), u_vignette);',
   '  color *= vignette;',
   '  gl_FragColor = vec4(color, 1.0);',
   '}',
