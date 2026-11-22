@@ -66,7 +66,16 @@ export const candidateService = {
   // Xem / Tải file PDF CV qua Base64 (tránh IDM hoặc lỗi binary stream trên Windows)
   viewResumePdf: async (storedFileName) => {
     if (!storedFileName) throw new Error('CV chưa có tên tệp định danh.');
-    const cleanFileName = storedFileName.replace(/^\/api\/v1\/resumes\/files\//, '').replace(/^\/resumes\/files\//, '');
+    let cleanFileName = '';
+    try {
+      const url = new URL(storedFileName, window.location.origin);
+      cleanFileName = url.pathname.split('/').filter(Boolean).pop() || '';
+    } catch {
+      cleanFileName = String(storedFileName).split('/').filter(Boolean).pop() || '';
+    }
+    if (!cleanFileName.toLowerCase().endsWith('.pdf') && !cleanFileName.includes('.')) {
+      cleanFileName = `${cleanFileName}.pdf`;
+    }
     const response = await api.get(`/resumes/files/${cleanFileName}`, {
       params: { base64: true },
     });

@@ -2,10 +2,23 @@ import api from './api'
 
 export async function openResumePdf(fileUrl) {
   if (!fileUrl) throw new Error('CV chưa có đường dẫn file.')
-  const url = new URL(fileUrl, window.location.origin)
-  const prefix = '/api/v1/resumes/files/'
-  if (!url.pathname.startsWith(prefix)) {
+
+  // Chuẩn hóa trích xuất fileName từ nhiều dạng đường dẫn khác nhau
+  // Hỗ trợ: /api/v1/resumes/files/x.pdf, /api/v1/resumes/x.pdf, x.pdf hoặc full URL
+  let fileName = ''
+  try {
+    const url = new URL(fileUrl, window.location.origin)
+    fileName = url.pathname.split('/').filter(Boolean).pop() || ''
+  } catch {
+    fileName = String(fileUrl).split('/').filter(Boolean).pop() || ''
+  }
+
+  if (!fileName) {
     throw new Error('CV này chưa có file PDF được lưu trên Hirify.')
+  }
+
+  if (!fileName.toLowerCase().endsWith('.pdf') && !fileName.includes('.')) {
+    fileName = `${fileName}.pdf`
   }
 
   const tab = window.open('about:blank', '_blank')
@@ -13,7 +26,7 @@ export async function openResumePdf(fileUrl) {
   tab.document.body.textContent = 'Đang tải CV...'
 
   try {
-    const endpoint = url.pathname.replace(/^\/api\/v1/, '')
+    const endpoint = `/resumes/files/${fileName}`
     // Gọi kèm ?base64=true để nhận dạng JSON, loại bỏ hoàn toàn khả năng bị IDM chặn đường truyền
     const response = await api.get(`${endpoint}?base64=true`)
     const data = response.data?.data || response.data

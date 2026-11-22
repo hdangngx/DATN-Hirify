@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import Pagination from '../../components/Pagination'
 import publicService from '../../services/publicService'
 
 function getErrorMessage(error) {
@@ -22,8 +23,11 @@ export default function Companies() {
   const [searchKeyword, setSearchKeyword] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [page, setPage] = useState(0)
+  const PAGE_SIZE = 12
 
   useEffect(() => {
+    setPage(0)
     loadCompanies()
   }, [searchKeyword])
 
@@ -128,10 +132,23 @@ export default function Companies() {
         )}
 
         {!loading && !error && companies.length > 0 && (
-          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {companies.map((company) => (
-              <CompanyCard key={company.id} company={company} />
-            ))}
+          <div className="space-y-8">
+            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+              {companies.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((company) => (
+                <CompanyCard key={company.id} company={company} />
+              ))}
+            </div>
+            {companies.length > PAGE_SIZE && (
+              <div className="overflow-hidden rounded-xl border border-slate-200">
+                <Pagination
+                  page={page}
+                  totalPages={Math.ceil(companies.length / PAGE_SIZE)}
+                  totalElements={companies.length}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={setPage}
+                />
+              </div>
+            )}
           </div>
         )}
       </main>

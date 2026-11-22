@@ -591,12 +591,14 @@ export default function RecruiterApplications() {
               <p>
                 <strong>Thời gian:</strong>{' '}
                 <span className="text-emerald-700 font-semibold">
-                  {new Date(currentInterviewDetail.interviewTime).toLocaleString('vi-VN')}
+                  {currentInterviewDetail.interviewTime
+                    ? new Date(currentInterviewDetail.interviewTime).toLocaleString('vi-VN')
+                    : 'Chưa xác định thời gian'}
                 </span>
               </p>
               <p>
                 <strong>Địa điểm / Link:</strong>{' '}
-                {currentInterviewDetail.locationOrLink.startsWith('http') ? (
+                {currentInterviewDetail.locationOrLink?.startsWith('http') ? (
                   <a
                     href={currentInterviewDetail.locationOrLink}
                     target="_blank"
@@ -606,7 +608,7 @@ export default function RecruiterApplications() {
                     <Video size={14} /> {currentInterviewDetail.locationOrLink}
                   </a>
                 ) : (
-                  <span>{currentInterviewDetail.locationOrLink}</span>
+                  <span>{currentInterviewDetail.locationOrLink || 'Chưa cập nhật địa điểm hoặc link phỏng vấn'}</span>
                 )}
               </p>
               <p><strong>Hội đồng:</strong> {currentInterviewDetail.interviewerName || 'Chưa chỉ định'}</p>

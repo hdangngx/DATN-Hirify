@@ -1,0 +1,208 @@
+[
+  {
+    "id": 1,
+    "code": "BACKEND_DEV",
+    "name": "Backend Development",
+    "label": "Phát triển Backend",
+    "system_category": "INFORMATION_TECHNOLOGY",
+    "description": "Phát triển logic máy chủ, thiết kế kiến trúc phân tán, xử lý cơ sở dữ liệu, xây dựng RESTful API và Microservices.",
+    "key_skills": [
+      "Java",
+      "Spring Boot",
+      "Python",
+      "Node.js",
+      "Go",
+      "PostgreSQL",
+      "MySQL",
+      "RESTful API",
+      "Microservices"
+    ]
+  },
+  {
+    "id": 2,
+    "code": "FRONTEND_DEV",
+    "name": "Frontend Development",
+    "label": "Phát triển Frontend",
+    "system_category": "INFORMATION_TECHNOLOGY",
+    "description": "Xây dựng giao diện người dùng tương tác cho ứng dụng web, tối ưu hóa trải nghiệm người dùng và tích hợp API phía client.",
+    "key_skills": [
+      "ReactJS",
+      "JavaScript",
+      "TypeScript",
+      "Vue.js",
+      "Angular",
+      "HTML",
+      "CSS",
+      "Tailwind CSS",
+      "Next.js"
+    ]
+  },
+  {
+    "id": 3,
+    "code": "FULLSTACK_DEV",
+    "name": "Fullstack Development",
+    "label": "Phát triển Fullstack",
+    "system_category": "INFORMATION_TECHNOLOGY",
+    "description": "Thực hiện toàn diện cả phía máy chủ và giao diện người dùng, làm chủ luồng dữ liệu từ cơ sở dữ liệu đến màn hình người dùng.",
+    "key_skills": [
+      "Java",
+      "Spring Boot",
+      "ReactJS",
+      "Node.js",
+      "TypeScript",
+      "PostgreSQL",
+      "Docker",
+      "Git"
+    ]
+  },
+  {
+    "id": 4,
+    "code": "MOBILE_DEV",
+    "name": "Mobile Development",
+    "label": "Phát triển Ứng dụng Di động",
+    "system_category": "INFORMATION_TECHNOLOGY",
+    "description": "Xây dựng ứng dụng di động đa nền tảng hoặc native cho hệ điều hành iOS và Android.",
+    "key_skills": [
+      "Flutter",
+      "Dart",
+      "React Native",
+      "Kotlin",
+      "Swift",
+      "RESTful API",
+      "Firebase"
+    ]
+  },
+  {
+    "id": 5,
+    "code": "DATA_ENGINEERING",
+    "name": "Data Engineering",
+    "label": "Kỹ thuật Dữ liệu (Data Engineering)",
+    "system_category": "INFORMATION_TECHNOLOGY",
+    "description": "Xây dựng đường ống dữ liệu (ETL/ELT), kho dữ liệu Data Warehouse/Data Lake, xử lý dữ liệu lớn thời gian thực và theo lô.",
+    "key_skills": [
+      "Python",
+      "SQL",
+      "Apache Spark",
+      "Apache Kafka",
+      "Apache Airflow",
+      "PostgreSQL",
+      "Docker",
+      "AWS"
+    ]
+  },
+  {
+    "id": 6,
+    "code": "DATA_ANALYSIS",
+    "name": "Data Analysis",
+    "label": "Phân tích Dữ liệu (Data Analysis)",
+    "system_category": "INFORMATION_TECHNOLOGY",
+    "description": "Khai phá dữ liệu, trực quan hóa biểu đồ kinh doanh, phân tích xu hướng và xây dựng báo cáo hỗ trợ ra quyết định điều hành.",
+    "key_skills": [
+      "Data Analysis",
+      "SQL",
+      "Python",
+      "Power BI",
+      "Microsoft Excel",
+      "Tableau"
+    ]
+  },
+  {
+    "id": 7,
+    "code": "AI_ML",
+    "name": "Artificial Intelligence & Machine Learning",
+    "label": "Trí tuệ Nhân tạo & Học máy",
+    "system_category": "INFORMATION_TECHNOLOGY",
+    "description": "Nghiên cứu và huấn luyện mô hình học máy, học sâu, thị giác máy tính, xử lý ngôn ngữ tự nhiên và triển khai giải pháp GenAI.",
+    "key_skills": [
+      "Python",
+      "PyTorch",
+      "TensorFlow",
+      "Machine Learning",
+      "Deep Learning",
+      "Docker",
+      "Algorithms"
+    ]
+  },
+  {
+    "id": 8,
+    "code": "QA_TESTING",
+    "name": "Software Testing & QA",
+    "label": "Kiểm thử Phần mềm & Đảm bảo Chất lượng",
+    "system_category": "INFORMATION_TECHNOLOGY",
+    "description": "Đảm bảo chất lượng sản phẩm phần mềm thông qua kiểm thử thủ công (Manual) và xây dựng kịch bản kiểm thử tự động (Automation).",
+    "key_skills": [
+      "Manual Testing",
+      "Automation Testing",
+      "Selenium",
+      "Postman",
+      "JIRA",
+      "Unit Testing",
+      "SQL"
+    ]
+  },
+  {
+    "id": 9,
+    "code": "DEVOPS_CLOUD",
+    "name": "DevOps & Cloud Infrastructure",
+    "label": "Vận hành Hệ thống & Điện toán Đám mây",
+    "system_category": "INFORMATION_TECHNOLOGY",
+    "description": "Tự động hóa chu trình phát hành phần mềm CI/CD, đóng gói container, điều phối hạ tầng Cloud và giám sát độ tin cậy hệ thống.",
+    "key_skills": [
+      "Docker",
+      "Kubernetes",
+      "AWS",
+      "CI/CD",
+      "Linux",
+      "Git",
+      "Terraform"
+    ]
+  },
+  {
+    "id": 10,
+    "code": "UI_UX_DESIGN",
+    "name": "UI/UX Design",
+    "label": "Thiết kế Giao diện & Trải nghiệm Người dùng",
+    "system_category": "DESIGN",
+    "description": "Nghiên cứu hành vi người dùng, thiết kế wireframe, prototype tương tác và xây dựng Design System cho các sản phẩm số.",
+    "key_skills": [
+      "Figma",
+      "UI Design",
+      "UX Design",
+      "Wireframing",
+      "Prototyping",
+      "Design System"
+    ]
+  },
+  {
+    "id": 11,
+    "code": "BUSINESS_ANALYSIS",
+    "name": "Business Analysis",
+    "label": "Phân tích Nghiệp vụ Phần mềm (IT BA)",
+    "system_category": "BUSINESS",
+    "description": "Khảo sát và phân tích yêu cầu nghiệp vụ của khách hàng, mô hình hóa quy trình phần mềm và làm cầu nối giữa kinh doanh và kỹ thuật.",
+    "key_skills": [
+      "Business Analysis",
+      "Requirement Analysis",
+      "Agile/Scrum",
+      "Stakeholder Management",
+      "Communication"
+    ]
+  },
+  {
+    "id": 12,
+    "code": "DOTNET_DEV",
+    "name": ".NET Software Development",
+    "label": "Phát triển Phần mềm .NET / C#",
+    "system_category": "INFORMATION_TECHNOLOGY",
+    "description": "Xây dựng các giải pháp phần mềm doanh nghiệp, ứng dụng web và API trên nền tảng Microsoft .NET Core / C#.",
+    "key_skills": [
+      "C#",
+      ".NET Core",
+      "ASP.NET",
+      "SQL Server",
+      "RESTful API",
+      "Docker",
+      "Git"
+    ]
+  }
+]

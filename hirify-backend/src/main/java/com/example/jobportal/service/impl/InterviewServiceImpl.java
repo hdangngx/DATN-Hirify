@@ -75,7 +75,7 @@ public class InterviewServiceImpl implements InterviewService {
             notificationService.createNotification(candidateUser, "Mời phỏng vấn",
                     "Bạn được mời phỏng vấn cho vị trí " + application.getJob().getTitle()
                             + " vào " + saved.getInterviewTime().format(FORMATTER),
-                    NotificationType.INTERVIEW, saved.getId(), "/candidate/interviews");
+                    NotificationType.INTERVIEW, saved.getId(), "/candidate/applications");
         }
         if (candidateUser != null && candidateUser.getEmail() != null) {
             String timeFormatted = saved.getInterviewTime().format(FORMATTER);

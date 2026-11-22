@@ -8,20 +8,33 @@ import {
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import JobCard from '../../components/JobCard'
+import Pagination from '../../components/Pagination'
 import publicService from '../../services/publicService'
+
+const PAGE_SIZE = 6
 
 export default function CompanyDetail() {
   const { id } = useParams()
   const [company, setCompany] = useState(null)
   const [jobs, setJobs] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadingJobs, setLoadingJobs] = useState(false)
   const [error, setError] = useState('')
+  const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
+  const [totalJobs, setTotalJobs] = useState(0)
 
   useEffect(() => {
-    loadData()
+    setPage(0)
+    loadCompany()
   }, [id])
 
-  async function loadData() {
+  async function handlePageChange(newPage) {
+    setPage(newPage)
+    await loadJobs(newPage)
+  }
+
+  async function loadCompany() {
     try {
       setLoading(true)
       setError('')
@@ -33,11 +46,13 @@ export default function CompanyDetail() {
 
       const [companyData, jobsData] = await Promise.all([
         publicService.getCompanyById(companyId),
-        publicService.getCompanyJobs(companyId, 0, 20),
+        publicService.getCompanyJobs(companyId, 0, PAGE_SIZE),
       ])
 
       setCompany(companyData)
       setJobs(Array.isArray(jobsData?.content) ? jobsData.content : Array.isArray(jobsData) ? jobsData : [])
+      setTotalPages(jobsData?.totalPages ?? 1)
+      setTotalJobs(jobsData?.totalElements ?? (Array.isArray(jobsData?.content) ? jobsData.content.length : 0))
     } catch (err) {
       setCompany(null)
       setJobs([])
@@ -46,6 +61,21 @@ export default function CompanyDetail() {
       )
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function loadJobs(targetPage) {
+    try {
+      setLoadingJobs(true)
+      const companyId = Number(id)
+      const jobsData = await publicService.getCompanyJobs(companyId, targetPage, PAGE_SIZE)
+      setJobs(Array.isArray(jobsData?.content) ? jobsData.content : Array.isArray(jobsData) ? jobsData : [])
+      setTotalPages(jobsData?.totalPages ?? 1)
+      setTotalJobs(jobsData?.totalElements ?? 0)
+    } catch (err) {
+      console.error('Lỗi khi tải việc làm của công ty:', err)
+    } finally {
+      setLoadingJobs(false)
     }
   }
 
@@ -151,7 +181,9 @@ export default function CompanyDetail() {
               </Link>
             </div>
             <div className="grid gap-5">
-              {jobs.length > 0 ? (
+              {loadingJobs ? (
+                <div className="card p-8 text-center text-muted">Đang tải danh sách việc làm...</div>
+              ) : jobs.length > 0 ? (
                 jobs.map((job) => <JobCard key={job.id} job={job} />)
               ) : (
                 <div className="card p-8 text-base text-muted">
@@ -159,6 +191,18 @@ export default function CompanyDetail() {
                 </div>
               )}
             </div>
+
+            {totalPages > 1 && (
+              <div className="mt-6">
+                <Pagination
+                  page={page}
+                  totalPages={totalPages}
+                  totalElements={totalJobs}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={handlePageChange}
+                />
+              </div>
+            )}
           </section>
         </main>
 
