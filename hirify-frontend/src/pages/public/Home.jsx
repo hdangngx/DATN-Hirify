@@ -4,7 +4,6 @@ import {
   Building2,
   CheckCircle2,
   MapPin,
-  Sparkles,
   Code2,
   Megaphone,
   WalletCards,
@@ -21,6 +20,7 @@ import JobSearchForm from '../../components/JobSearchForm'
 import publicJobService from '../../services/publicJobService'
 import publicService from '../../services/publicService'
 import { jobCategories } from './jobLabels'
+import './home-redesign.css'
 
 const categoryIcons = {
   INFORMATION_TECHNOLOGY: Code2,
@@ -48,7 +48,7 @@ export default function Home() {
   const [stats, setStats] = useState(emptyStats)
   const [loading, setLoading] = useState(true)
   const [motionAllowed, setMotionAllowed] = useState(false)
-  const [effectEnabled, setEffectEnabled] = useState(true)
+  const [effectEnabled, setEffectEnabled] = useState(false)
   const [EmeraldBackground, setEmeraldBackground] = useState(null)
 
   useEffect(() => {
@@ -57,10 +57,15 @@ export default function Home() {
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const syncPreference = () => setMotionAllowed(!preference.matches)
+    const spaciousViewport = window.matchMedia('(min-width: 1200px)')
+    const syncPreference = () => setMotionAllowed(!preference.matches && spaciousViewport.matches)
     syncPreference()
     preference.addEventListener('change', syncPreference)
-    return () => preference.removeEventListener('change', syncPreference)
+    spaciousViewport.addEventListener('change', syncPreference)
+    return () => {
+      preference.removeEventListener('change', syncPreference)
+      spaciousViewport.removeEventListener('change', syncPreference)
+    }
   }, [])
 
   useEffect(() => {
@@ -147,7 +152,7 @@ export default function Home() {
         </div>
         <div className="container-page market-hero-grid">
           <div className="market-hero-copy" data-enter>
-            <p className="market-kicker"><span /> Tuyển dụng tại Việt Nam</p>
+            <p className="market-kicker">Tuyển dụng tại Việt Nam</p>
             <h1>Tìm việc làm <em>phù hợp với bạn</em></h1>
             <p className="market-hero-lead">
               Khám phá việc làm trên khắp Việt Nam, quản lý CV và nhận gợi ý dựa trên kỹ năng của bạn.
@@ -167,7 +172,7 @@ export default function Home() {
             </dl>
           </div>
 
-          <div className="market-board-frame">
+          <div className="market-board-frame" aria-label="Các vị trí vừa đăng">
             <div className="market-board app-frame">
               <div className="market-board-head">
                 <span className="market-board-mark"><BriefcaseBusiness size={23} aria-hidden="true" /></span>
@@ -328,16 +333,13 @@ export default function Home() {
       {/* AI Assistant Banner */}
       <section className="market-section market-ai-band">
         <div className="container-page">
-          <div className="market-ai-panel soft-surface grid grid-cols-1 gap-8 p-5 sm:p-9 lg:grid-cols-[1.15fr_.85fr] lg:items-center lg:p-10">
+          <div className="market-ai-panel grid grid-cols-1 gap-8 lg:grid-cols-[1.15fr_.85fr] lg:items-center">
             <div>
-              <div className="flex items-center gap-2 text-base font-semibold text-jade-700">
-                <Sparkles size={17} />
-                Gợi ý việc làm thông minh
-              </div>
-              <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-[-0.03em] text-ink">
+              <p className="market-ai-intro">Gợi ý việc làm thông minh</p>
+              <h2 className="market-ai-title">
                 AI hỗ trợ ở những bước thực sự cần thiết.
               </h2>
-              <p className="mt-4 max-w-2xl text-base leading-7 text-muted">
+              <p className="market-ai-copy">
                 Hirify phân tích hồ sơ để đề xuất vị trí phù hợp, giải thích mức độ tương thích và hỗ trợ bạn chuẩn
                 bị tốt hơn trước khi ứng tuyển.
               </p>
@@ -350,8 +352,8 @@ export default function Home() {
                 </Link>
               </div>
             </div>
-            <div className="rounded-xl border border-[#d7ded1] bg-white p-6">
-              <h3 className="text-base font-semibold text-ink">Một hồ sơ tốt cần gì?</h3>
+            <div className="market-ai-reasons">
+              <h3 className="market-ai-reasons-title">Một hồ sơ tốt cần gì?</h3>
               <div className="mt-4 space-y-3">
                 <Reason text="Thông tin nghề nghiệp rõ ràng và nhất quán" />
                 <Reason text="Kỹ năng khớp với yêu cầu vị trí" />

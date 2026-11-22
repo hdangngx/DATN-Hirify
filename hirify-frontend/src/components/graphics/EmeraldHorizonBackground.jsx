@@ -143,10 +143,11 @@ export default function EmeraldHorizonBackground() {
       return undefined
     }
 
-    gl.uniform1f(scene.waveScale, 1)
-    gl.uniform1f(scene.variation, 0.9)
-    gl.uniform1f(scene.glow, 0.82)
-    gl.uniform1f(scene.vignette, 0.85)
+    // The homepage keeps this optional effect intentionally subtle.
+    gl.uniform1f(scene.waveScale, 0.6)
+    gl.uniform1f(scene.variation, 0.7)
+    gl.uniform1f(scene.glow, 0.38)
+    gl.uniform1f(scene.vignette, 0.8)
 
     let frameId = 0
     let visible = true

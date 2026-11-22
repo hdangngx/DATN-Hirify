@@ -1,0 +1,526 @@
+/*
+ * Hirify Homepage — Editorial Recruitment
+ * A restrained green/ivory redesign using the existing product's visual tokens.
+ * Only .market-home is affected: login, listings, admin and dashboards retain their UI.
+ * Design audit references: Unslop, Impeccable, Taste Skill, Hallmark.
+ */
+
+.market-home {
+  --home-ink: #233528;
+  --home-forest: #244330;
+  --home-forest-deep: #193522;
+  --home-accent: #386348;
+  --home-muted: #5a6a5e;
+  --home-paper: #f8f8f4;
+  --home-soft: #f2f5ef;
+  --home-line: #dce4db;
+  color: var(--home-ink);
+  background: white;
+}
+
+/* Hero: readable editorial text; a single product preview is the focal point. */
+.market-home .market-hero {
+  color: var(--home-ink);
+  background: var(--home-paper);
+  border-block-end: 1px solid var(--home-line);
+}
+
+.market-home .market-hero::before {
+  display: none;
+}
+
+.market-home .market-hero-visual {
+  inset: 0 0 0 auto;
+  inline-size: 45%;
+  z-index: 0;
+  background: linear-gradient(165deg, #2c4935, #183624 74%);
+}
+
+.market-home .market-hero-visual::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgb(13 35 21 / 25%));
+}
+
+.market-home .market-emerald-horizon {
+  opacity: 0.36;
+}
+
+.market-home .market-hero-grid {
+  gap: clamp(46px, 5.2vw, 84px);
+  padding-block: clamp(70px, 7.5vw, 120px);
+}
+
+.market-home .market-hero-copy {
+  position: relative;
+  z-index: 2;
+  max-inline-size: 680px;
+}
+
+.market-home .market-kicker {
+  display: block;
+  margin-block-end: 22px;
+  color: var(--home-accent);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.market-home .market-hero h1 {
+  max-inline-size: 12.5ch;
+  color: var(--home-ink);
+  font-size: clamp(3rem, 4.85vw, 5rem);
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.market-home .market-hero h1 em {
+  color: var(--home-accent);
+  font-style: normal;
+}
+
+.market-home .market-hero-lead {
+  max-inline-size: 49ch;
+  margin-block: 24px 32px;
+  color: var(--home-muted);
+  font-size: clamp(1rem, 1.2vw, 1.125rem);
+  line-height: 1.75;
+}
+
+/* Search is the hero's primary action, not another decorative card. */
+.market-home .market-search {
+  border: 1px solid #d3ded2;
+  border-radius: 14px;
+  padding: 6px;
+  background: white;
+  box-shadow: 0 10px 32px rgb(24 56 35 / 6%);
+}
+
+.market-home .market-search-field {
+  min-block-size: 56px;
+  gap: 10px;
+}
+
+.market-home .market-search-field > span > span {
+  color: #425648;
+  font-size: 0.8125rem;
+  letter-spacing: 0;
+}
+
+.market-home .market-search-field svg {
+  color: var(--home-accent);
+}
+
+.market-home .market-search-field input {
+  color: var(--home-ink);
+  font-size: 0.9375rem;
+}
+
+.market-home .market-search-field input::placeholder {
+  color: #718075;
+}
+
+.market-home .market-search > button {
+  min-inline-size: 116px;
+  background: var(--home-forest);
+  border-radius: 10px;
+  padding-inline: 17px;
+  color: white;
+  box-shadow: none;
+}
+
+.market-home .market-search > button:hover {
+  background: var(--home-forest-deep);
+}
+
+.market-home .market-hero-stats {
+  margin-block-start: 35px;
+  border-color: var(--home-line);
+  padding-block-start: 20px;
+}
+
+.market-home .market-hero-stats div + div {
+  border-color: var(--home-line);
+}
+
+.market-home .market-hero-stats dt {
+  color: var(--home-muted);
+}
+
+.market-home .market-hero-stats dd {
+  color: var(--home-ink);
+  font-size: clamp(1.45rem, 2.25vw, 2rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+/* Live job content replaces the old diagonally-striped decorative frame. */
+.market-home .market-board-frame {
+  position: relative;
+  z-index: 2;
+  inline-size: 100%;
+  max-inline-size: 552px;
+  margin-inline: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  background-image: none;
+}
+
+.market-home .market-board {
+  overflow: hidden;
+  border: 0;
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 22px 50px rgb(8 26 14 / 16%);
+}
+
+.market-home .market-board-head {
+  min-block-size: 86px;
+  padding-block: 18px;
+  background: #fff;
+}
+
+.market-home .market-board-head h2 {
+  color: var(--home-ink);
+  font-size: clamp(1.15rem, 1.7vw, 1.35rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.market-home .market-board-mark {
+  border: 1px solid var(--home-line);
+  border-radius: 10px;
+  background: var(--home-soft);
+  color: var(--home-accent);
+}
+
+.market-home .market-board-row {
+  min-block-size: 86px;
+  padding-block: 15px;
+}
+
+.market-home .market-board-row:hover,
+.market-home .market-board-all:hover {
+  background: #f5f8f3;
+}
+
+.market-home .market-board-row strong {
+  color: var(--home-ink);
+}
+
+.market-home .market-board-arrow {
+  color: var(--home-accent);
+}
+
+.market-home .market-board-all {
+  min-block-size: 56px;
+  color: var(--home-accent);
+}
+
+.market-home .market-hero-effect-toggle {
+  inset: auto clamp(18px, 4vw, 64px) 20px auto;
+  border: 1px solid rgb(222 238 224 / 30%);
+  background: rgb(17 42 26 / 72%);
+  color: #f6faf4;
+  box-shadow: none;
+}
+
+.market-home .market-hero-effect-toggle:hover {
+  background: rgb(17 42 26 / 92%);
+}
+
+/* Spacious type and simple lists instead of dense, same-size decorative cards. */
+.market-home .market-section {
+  padding-block: clamp(72px, 8vw, 112px);
+}
+
+.market-home .market-section.bg-white {
+  background: white;
+}
+
+.market-home .market-section .section-title {
+  max-inline-size: 670px;
+  color: var(--home-ink);
+  font-size: clamp(2.1rem, 3.7vw, 3.2rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+}
+
+.market-home .market-section .section-subtitle {
+  max-inline-size: 62ch;
+  color: var(--home-muted);
+  font-size: clamp(1rem, 1.2vw, 1.125rem);
+  line-height: 1.65;
+}
+
+.market-home .market-category-grid {
+  margin-block-start: 40px;
+  border-color: var(--home-line);
+  column-gap: clamp(16px, 2.5vw, 32px);
+}
+
+.market-home .market-category {
+  min-block-size: 104px;
+  gap: 14px;
+  padding-inline: 8px;
+  border-color: var(--home-line);
+  transition: background-color 150ms ease;
+}
+
+.market-home .market-category:hover {
+  background: #f7f9f5;
+}
+
+.market-home .market-category-icon {
+  inline-size: 46px;
+  block-size: 46px;
+  border: 1px solid #e2e9df;
+  border-radius: 12px;
+  background: var(--home-soft);
+  color: var(--home-accent);
+}
+
+.market-home .market-category h3 {
+  color: var(--home-ink);
+  font-weight: 600;
+}
+
+.market-home .market-category p {
+  color: var(--home-muted);
+}
+
+.market-home .market-category > svg {
+  color: #587562;
+}
+
+/* Preserve all JobCard controls; refine the homepage's visual treatment only. */
+.market-home .market-band {
+  border-color: var(--home-line);
+  background: #f7f9f6;
+}
+
+.market-home .market-inline-link {
+  color: var(--home-accent);
+}
+
+.market-home .market-job-card,
+.market-home .market-company {
+  border: 1px solid var(--home-line);
+  border-radius: 16px;
+  background: white;
+  box-shadow: none;
+}
+
+.market-home .market-job-card:hover,
+.market-home .market-company:hover {
+  border-color: #b7c8b7;
+  box-shadow: 0 10px 30px rgb(25 53 32 / 5%);
+}
+
+.market-home .market-job-card .market-job-meta {
+  background: #f6f8f5;
+}
+
+.market-home .market-job-card .market-job-detail {
+  background: #edf3ed;
+  color: var(--home-forest);
+}
+
+.market-home .market-company h3 {
+  color: var(--home-ink);
+}
+
+/* One intentional dark feature moment; no nested white card or decorative glow. */
+.market-home .market-ai-band {
+  background: white;
+}
+
+.market-home .market-ai-panel {
+  padding: clamp(30px, 5vw, 66px);
+  border: 0;
+  border-radius: 20px;
+  background: #244331;
+  color: white;
+  box-shadow: none;
+}
+
+.market-home .market-ai-intro {
+  margin-block: 0 18px;
+  color: #b7d3b9;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.market-home .market-ai-title {
+  max-inline-size: 18ch;
+  margin: 0;
+  color: white;
+  font-size: clamp(2rem, 3.5vw, 3.1rem);
+  font-weight: 600;
+  line-height: 1.13;
+  letter-spacing: -0.035em;
+}
+
+.market-home .market-ai-copy {
+  max-inline-size: 54ch;
+  margin-block-start: 22px;
+  color: #e0eae0;
+  font-size: 1.0625rem;
+  line-height: 1.75;
+}
+
+.market-home .market-ai-panel .btn-primary {
+  background: #f5f8f1;
+  color: var(--home-forest-deep);
+}
+
+.market-home .market-ai-panel .btn-primary:hover {
+  background: #e6f0e4;
+}
+
+.market-home .market-ai-panel .btn-secondary {
+  border-color: #718e77;
+  background: transparent;
+  color: #f8faf6;
+}
+
+.market-home .market-ai-panel .btn-secondary:hover {
+  border-color: #b7d2b6;
+  background: rgb(255 255 255 / 7%);
+}
+
+.market-home .market-ai-reasons {
+  padding-inline-start: clamp(0px, 3vw, 44px);
+}
+
+.market-home .market-ai-reasons-title {
+  margin-block-end: 22px;
+  color: white;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.market-home .market-ai-reasons > div {
+  color: #e2eee2;
+  font-size: 1rem;
+}
+
+.market-home .market-ai-reasons > div svg {
+  color: #b7d3b9;
+}
+
+/* Recruiter CTA closes the page quietly rather than repeating the dark band. */
+.market-home .market-recruiter-band {
+  border-block-start: 1px solid var(--home-line);
+  background: var(--home-soft);
+  color: var(--home-ink);
+}
+
+.market-home .market-recruiter-band p {
+  color: var(--home-accent);
+}
+
+.market-home .market-recruiter-band .market-button {
+  border-color: var(--home-forest);
+  background: var(--home-forest);
+  color: white;
+}
+
+.market-home .market-recruiter-band .market-button:hover {
+  background: var(--home-forest-deep);
+}
+
+@media (min-width: 1200px) {
+  .market-home .market-hero-grid {
+    grid-template-columns: minmax(0, 1.07fr) minmax(0, 0.93fr);
+    min-block-size: clamp(710px, calc(100svh - 73px), 860px);
+  }
+}
+
+@media (max-width: 1199px) {
+  .market-home .market-hero-visual,
+  .market-home .market-hero-effect-toggle {
+    display: none;
+  }
+
+  .market-home .market-hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    min-block-size: auto;
+  }
+
+  .market-home .market-hero-copy {
+    max-inline-size: 850px;
+  }
+
+  .market-home .market-board-frame {
+    max-inline-size: 850px;
+    margin-inline: 0;
+  }
+
+  .market-home .market-board {
+    border: 1px solid var(--home-line);
+    box-shadow: 0 12px 32px rgb(26 55 35 / 7%);
+  }
+}
+
+@media (max-width: 639px) {
+  .market-home .market-hero-grid {
+    gap: 36px;
+    padding-block: 50px 64px;
+  }
+
+  .market-home .market-hero h1 {
+    max-inline-size: 15ch;
+    font-size: clamp(2.75rem, 10vw, 3.7rem);
+    line-height: 1.08;
+  }
+
+  .market-home .market-hero-lead {
+    margin-block: 18px 26px;
+  }
+
+  .market-home .market-search {
+    box-shadow: none;
+  }
+
+  .market-home .market-hero-stats {
+    margin-block-start: 28px;
+  }
+
+  .market-home .market-hero-stats div + div {
+    padding-inline-start: 8px;
+  }
+
+  .market-home .market-hero-stats dt {
+    font-size: 0.75rem;
+  }
+
+  .market-home .market-hero-stats dd {
+    font-size: 1.35rem;
+  }
+
+  .market-home .market-section {
+    padding-block: 64px;
+  }
+
+  .market-home .market-category-grid {
+    margin-block-start: 28px;
+  }
+
+  .market-home .market-ai-panel {
+    border-radius: 16px;
+    padding: 28px 22px;
+  }
+
+  .market-home .market-ai-reasons {
+    border-block-start: 1px solid rgb(225 239 225 / 24%);
+    padding-block-start: 24px;
+  }
+}
