@@ -1,3 +1,4 @@
+import DashboardDialog from '../../components/DashboardDialog'
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Briefcase, Search, CheckCircle, XCircle, Trash2, Eye,
@@ -171,7 +172,7 @@ export default function AdminJobs() {
           />
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 md:pb-0">
+        <div className="flex flex-wrap items-center gap-2 pb-2 md:pb-0">
           {[
             { id: 'PENDING_APPROVAL', label: 'Cần kiểm duyệt' },
             { id: 'PUBLISHED', label: 'Đang hiển thị' },
@@ -208,16 +209,16 @@ export default function AdminJobs() {
         ) : jobs.length === 0 ? (
           <div className="p-12 text-center text-slate-400">Không có tin tuyển dụng nào theo bộ lọc này.</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
+          <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Danh sách tin tuyển dụng">
+            <table className="w-full min-w-[740px] text-left border-collapse text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500 uppercase">
                 <tr>
-                  <th className="py-4 px-6">Tin tuyển dụng</th>
-                  <th className="py-4 px-6">Công ty</th>
-                  <th className="py-4 px-6">Mức lương & Nơi làm</th>
-                  <th className="py-4 px-6">AI Kiểm duyệt</th>
-                  <th className="py-4 px-6">Trạng thái</th>
-                  <th className="py-4 px-6 text-right">Thao tác</th>
+                  <th scope="col" className="py-4 px-6">Tin tuyển dụng</th>
+                  <th scope="col" className="py-4 px-6">Công ty</th>
+                  <th scope="col" className="py-4 px-6">Mức lương & Nơi làm</th>
+                  <th scope="col" className="py-4 px-6">AI Kiểm duyệt</th>
+                  <th scope="col" className="py-4 px-6">Trạng thái</th>
+                  <th scope="col" className="py-4 px-6 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -311,11 +312,11 @@ export default function AdminJobs() {
 
       {/* Modal Xem chi tiết tin */}
       {selectedJob && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-2xl w-full border border-slate-200 shadow-2xl p-6 space-y-4 my-8">
+        <DashboardDialog labelledBy="admin-job-title" onClose={() => setSelectedJob(null)}>
+          <div className="bg-white rounded-2xl max-w-2xl w-full border border-slate-200 shadow-2xl p-6 space-y-4">
             <div className="flex justify-between items-start border-b pb-3">
               <div>
-                <h3 className="text-xl font-bold text-slate-900">{selectedJob.title}</h3>
+                <h3 id="admin-job-title" className="text-xl font-bold text-slate-900">{selectedJob.title}</h3>
                 <p className="text-xs text-slate-500 mt-1">{selectedJob.company?.name} • {selectedJob.location}</p>
               </div>
               <button onClick={() => setSelectedJob(null)} className="text-slate-400 hover:text-slate-600">
@@ -343,7 +344,7 @@ export default function AdminJobs() {
               )}
             </div>
 
-            <div className="flex justify-end gap-3 pt-3 border-t">
+            <div className="flex flex-wrap justify-end gap-3 pt-3 border-t">
               <button onClick={() => setSelectedJob(null)} className="btn-secondary py-2 px-4 text-xs">
                 Đóng
               </button>
@@ -357,22 +358,23 @@ export default function AdminJobs() {
               )}
             </div>
           </div>
-        </div>
+        </DashboardDialog>
       )}
 
       {/* Modal Từ chối */}
       {rejectModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <DashboardDialog labelledBy="admin-job-reject-title" onClose={() => setRejectModalOpen(false)}>
           <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
-            <h3 className="text-lg font-bold text-slate-900">Từ chối bài đăng tuyển dụng</h3>
+            <h3 id="admin-job-reject-title" className="text-lg font-bold text-slate-900">Từ chối bài đăng tuyển dụng</h3>
             <textarea
               rows={4}
               placeholder="Nhập lý do từ chối (VD: Nội dung vi phạm chính sách, sai lệch thông tin...)"
+              aria-label="Lý do từ chối"
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               className="w-full p-3 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
             />
-            <div className="flex justify-end gap-3">
+            <div className="flex flex-wrap justify-end gap-3">
               <button onClick={() => setRejectModalOpen(false)} className="btn-secondary py-2 px-4 text-xs">
                 Hủy bỏ
               </button>
@@ -381,7 +383,7 @@ export default function AdminJobs() {
               </button>
             </div>
           </div>
-        </div>
+        </DashboardDialog>
       )}
     </div>
   );

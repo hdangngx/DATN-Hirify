@@ -1,3 +1,4 @@
+import DashboardDialog from '../../components/DashboardDialog'
 import React, { useState, useEffect } from 'react';
 import {
   Sparkles,
@@ -292,9 +293,10 @@ export default function CandidateRecommendations() {
 
       {/* Modal Chi tiết AI Match Detail (Hiển thị đầy đủ 5 tiêu chí theo Kế hoạch Mục 4.7) */}
       {selectedJob && (
-        <div className="fixed inset-0 z-50 bg-black/45 p-4 backdrop-blur-sm flex items-center justify-center">
+        <DashboardDialog labelledBy="candidate-match-title" onClose={() => setSelectedJob(null)}>
           <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl relative border border-[#e1e5de]">
             <button
+              aria-label="Đóng"
               onClick={() => setSelectedJob(null)}
               className="absolute top-4 right-4 p-2 text-slate-400 hover:text-ink rounded-lg"
             >
@@ -305,7 +307,7 @@ export default function CandidateRecommendations() {
               <Sparkles className="w-4 h-4" /> Báo cáo phân tích AI Matching
             </div>
 
-            <h2 className="text-xl font-bold text-ink mb-1">{selectedJob.title}</h2>
+            <h2 id="candidate-match-title" className="pr-8 text-xl font-bold text-ink mb-1">{selectedJob.title}</h2>
             <p className="text-sm text-muted mb-4">{selectedJob.companyName} • {selectedJob.location}</p>
 
             <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 mb-6 space-y-3">
@@ -387,7 +389,7 @@ export default function CandidateRecommendations() {
               </a>
             </div>
           </div>
-        </div>
+        </DashboardDialog>
       )}
     </div>
   );

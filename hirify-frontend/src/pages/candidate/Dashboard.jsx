@@ -108,7 +108,7 @@ export default function CandidateDashboard() {
 
       {error && <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">{error}</div>}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           icon={FileText}
           label="Độ hoàn thiện hồ sơ"
@@ -135,11 +135,11 @@ export default function CandidateDashboard() {
         />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[1.35fr_.65fr]">
-        <section className="card p-5 sm:p-6">
-          <div className="flex items-center justify-between gap-4">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,.65fr)]">
+        <section className="card min-w-0 p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 className="text-lg font-semibold text-ink">Ứng tuyển gần đây</h2>
+              <h2 id="candidate-recent-title" className="text-lg font-semibold text-ink">Ứng tuyển gần đây</h2>
               <p className="mt-1 text-sm text-muted">Trạng thái mới nhất từ backend.</p>
             </div>
             <Link viewTransition to="/candidate/applications" className="text-base font-semibold text-jade-700">
@@ -147,19 +147,19 @@ export default function CandidateDashboard() {
             </Link>
           </div>
 
-          <div className="mt-5 overflow-x-auto">
+          <div className="dashboard-scroll mt-5" tabIndex={0} role="region" aria-labelledby="candidate-recent-title">
             <table className="w-full min-w-[620px] text-left text-base">
               <thead>
                 <tr className="border-b border-[#e7eae4] text-sm text-muted">
-                  <th className="pb-3 font-medium">Vị trí</th>
-                  <th className="pb-3 font-medium">Ngày nộp</th>
-                  <th className="pb-3 font-medium">Trạng thái</th>
+                  <th scope="col" className="pb-3 font-medium">Vị trí</th>
+                  <th scope="col" className="pb-3 font-medium">Ngày nộp</th>
+                  <th scope="col" className="pb-3 font-medium">Trạng thái</th>
                 </tr>
               </thead>
               <tbody>
                 {recent.map((app) => (
                   <tr key={app.id} className="border-b border-[#f0f2ee] last:border-0">
-                    <td className="py-4">
+                    <td className="py-4 pr-4 [overflow-wrap:anywhere]">
                       <p className="font-medium text-ink">{app.jobTitle}</p>
                       <p className="mt-1 text-sm text-muted">{app.companyName}</p>
                     </td>
@@ -209,7 +209,7 @@ export default function CandidateDashboard() {
       </div>
 
       <section className="mt-7">
-        <div className="mb-4 flex items-end justify-between gap-4">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-ink">Gợi ý nổi bật cho bạn</h2>
             <p className="mt-1 text-sm text-muted">Tính từ hồ sơ hiện tại và các tin tuyển dụng đang mở.</p>
@@ -218,7 +218,7 @@ export default function CandidateDashboard() {
             Xem thêm →
           </Link>
         </div>
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {recommendations.slice(0, 2).map((job) => (
             <JobCard key={job.id} job={job} showMatchDetails={true} />
           ))}

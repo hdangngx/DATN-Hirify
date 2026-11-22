@@ -1,3 +1,4 @@
+import DashboardDialog from '../../components/DashboardDialog'
 import { Code2, Edit2, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
@@ -110,20 +111,20 @@ export default function AdminSkills() {
           {skills.map((skill) => (
             <div
               key={skill.id}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-700"
+              className="inline-flex max-w-full items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-700"
             >
-              <Code2 size={16} className="text-jade-700" />
-              <span>{skill.name}</span>
+              <Code2 size={16} className="shrink-0 text-jade-700" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{skill.name}</span>
               <button
                 onClick={() => handleOpenModal(skill)}
-                className="text-slate-400 hover:text-jade-700 ml-1"
+                className="grid min-h-7 min-w-7 shrink-0 place-items-center text-slate-400 hover:text-jade-700 ml-1"
                 title="Sửa"
               >
                 <Edit2 size={14} />
               </button>
               <button
                 onClick={() => handleDelete(skill.id)}
-                className="text-slate-400 hover:text-rose-600"
+                className="grid min-h-7 min-w-7 shrink-0 place-items-center text-slate-400 hover:text-rose-600"
                 title="Xóa"
               >
                 <Trash2 size={14} />
@@ -134,10 +135,10 @@ export default function AdminSkills() {
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <DashboardDialog labelledBy="admin-skill-title" onClose={() => setIsModalOpen(false)}>
           <div className="card w-full max-w-sm p-6 bg-white space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
-              <h2 className="text-xl font-bold text-ink">
+              <h2 id="admin-skill-title" className="text-xl font-bold text-ink">
                 {editingSkill ? 'Sửa kỹ năng' : 'Thêm kỹ năng mới'}
               </h2>
               <button onClick={() => setIsModalOpen(false)}>
@@ -147,8 +148,10 @@ export default function AdminSkills() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="label">Tên kỹ năng *</label>
+                <label htmlFor="admin-skill-name" className="label">Tên kỹ năng *</label>
                 <input
+                  id="admin-skill-name"
+                  data-initial-focus
                   className="input"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -157,7 +160,7 @@ export default function AdminSkills() {
                 />
               </div>
 
-              <div className="flex justify-end gap-3 border-t pt-4">
+              <div className="flex flex-wrap justify-end gap-3 border-t pt-4">
                 <button type="button" className="btn-secondary" onClick={() => setIsModalOpen(false)}>
                   Hủy
                 </button>
@@ -167,7 +170,7 @@ export default function AdminSkills() {
               </div>
             </form>
           </div>
-        </div>
+        </DashboardDialog>
       )}
     </div>
   )

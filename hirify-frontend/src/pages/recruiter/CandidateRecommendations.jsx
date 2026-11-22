@@ -1,3 +1,4 @@
+import DashboardDialog from '../../components/DashboardDialog'
 import React, { useState, useEffect } from 'react';
 import {
   Users,
@@ -239,7 +240,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
       </div>
 
       {/* Thanh lựa chọn Công ty & Tin tuyển dụng */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
         {/* Chọn công ty */}
         <div>
           <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
@@ -548,10 +549,10 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
 
       {/* Modal xem CV PDF */}
       {showCvModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <DashboardDialog labelledBy="recruiter-cv-title" onClose={() => setShowCvModal(false)}>
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-4xl h-[85vh] flex flex-col overflow-hidden shadow-2xl">
             <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <h3 id="recruiter-cv-title" className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <FileText className="w-5 h-5 text-emerald-600" />
                 <span>Xem CV Ứng viên</span>
               </h3>
@@ -570,7 +571,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
               />
             </div>
           </div>
-        </div>
+        </DashboardDialog>
       )}
     </div>
   );

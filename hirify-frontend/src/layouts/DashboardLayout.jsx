@@ -5,6 +5,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import DashboardDialog from '../components/DashboardDialog'
+import './dashboard.css'
 import Logo from '../components/Logo'
 import { useAuth } from '../context/AuthContext'
 import { useCompany } from '../context/CompanyContext'
@@ -59,6 +61,7 @@ function DashboardShell({ companyState = null }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const accountRef = useRef(null)
+  const accountButtonRef = useRef(null)
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -74,7 +77,15 @@ function DashboardShell({ companyState = null }) {
   const [changeError, setChangeError] = useState('')
   const [changeSuccess, setChangeSuccess] = useState('')
 
-  useEffect(() => { setAccountOpen(false) }, [location.pathname])
+  useEffect(() => { setAccountOpen(false); setMobileOpen(false) }, [location.pathname])
+
+  useEffect(() => {
+    if (!mobileOpen) return
+    const desktop = window.matchMedia('(min-width: 64rem)')
+    const closeOnDesktop = () => { if (desktop.matches) setMobileOpen(false) }
+    desktop.addEventListener('change', closeOnDesktop)
+    return () => desktop.removeEventListener('change', closeOnDesktop)
+  }, [mobileOpen])
 
   useEffect(() => {
     if (!accountOpen) return
@@ -84,7 +95,10 @@ function DashboardShell({ companyState = null }) {
     }
 
     const closeEscape = (event) => {
-      if (event.key === 'Escape') setAccountOpen(false)
+      if (event.key === 'Escape') {
+        setAccountOpen(false)
+        accountButtonRef.current?.focus()
+      }
     }
 
     document.addEventListener('pointerdown', closeOutside)
@@ -103,6 +117,7 @@ function DashboardShell({ companyState = null }) {
   }
 
   const handleOpenChangePassword = () => {
+    accountButtonRef.current?.focus()
     setAccountOpen(false)
     setChangeError('')
     setChangeSuccess('')
@@ -161,7 +176,7 @@ function DashboardShell({ companyState = null }) {
           </div>
         </div>
         <p className="mb-2 px-4 text-[12px] font-semibold uppercase tracking-[0.08em] text-[#8b9388]">Điều hướng</p>
-        <nav className="grid gap-1.5">
+        <nav aria-label="Điều hướng chính" className="grid gap-1.5">
           {menu.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               viewTransition
@@ -185,22 +200,22 @@ function DashboardShell({ companyState = null }) {
   )
 
   return (
-    <div className="min-h-screen bg-[#f6f7f4]">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[288px] flex-col border-r border-[#e1e5de] bg-white lg:flex">{sidebar}</aside>
+    <div className="dashboard-layout min-h-screen bg-[#f6f7f4]">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[288px] flex-col overflow-y-auto border-r border-[#e1e5de] bg-white lg:flex">{sidebar}</aside>
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-black/35" onClick={() => setMobileOpen(false)} />
-          <aside className="relative flex h-full w-80 flex-col bg-white shadow-xl">
+        <DashboardDialog id="dashboard-navigation" labelledBy="dashboard-navigation-title" onClose={() => setMobileOpen(false)} drawer>
+          <div className="flex min-h-full flex-col">
+            <h2 id="dashboard-navigation-title" className="sr-only">Điều hướng không gian làm việc</h2>
+            <button type="button" data-initial-focus onClick={() => setMobileOpen(false)} aria-label="Đóng menu điều hướng" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-lg bg-[#f4f6f2]"><X size={19} /></button>
             {sidebar}
-            <button onClick={() => setMobileOpen(false)} className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-lg bg-[#f4f6f2]"><X size={19} /></button>
-          </aside>
-        </div>
+          </div>
+        </DashboardDialog>
       )}
       <div className="lg:pl-[288px]">
         <header className="sticky top-0 z-20 border-b border-[#e1e5de] bg-white/96 backdrop-blur-md">
           <div className="flex min-h-[82px] flex-wrap items-center justify-between gap-x-5 gap-y-3 px-4 py-3 sm:px-6 lg:px-8">
             <div className="flex min-w-[120px] flex-1 items-center gap-3">
-              <button type="button" onClick={() => setMobileOpen(true)} aria-label="Mở menu điều hướng" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-[#dfe3dc] lg:hidden"><Menu size={20} /></button>
+              <button type="button" onClick={() => setMobileOpen(true)} aria-label="Mở menu điều hướng" aria-haspopup="dialog" aria-expanded={mobileOpen} aria-controls={mobileOpen ? "dashboard-navigation" : undefined} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-[#dfe3dc] lg:hidden"><Menu size={20} /></button>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 truncate whitespace-nowrap text-[12px] font-medium text-muted">
                   <span>Hirify</span><span className="text-[#b2b8af]">/</span><span>{labels[user?.role]}</span>
@@ -209,16 +224,16 @@ function DashboardShell({ companyState = null }) {
               </div>
             </div>
 
-            <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
+            <div className={`flex min-w-0 items-center gap-2 sm:shrink-0 sm:gap-3 ${companyState ? "w-full sm:w-auto" : "shrink-0"}`}>
               {companyState && (
-                <div className="flex min-w-0 items-center gap-2 rounded-xl border border-[#dce3d5] bg-white px-3 py-2 shadow-sm">
+                <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-[#dce3d5] bg-white px-3 py-2 shadow-sm">
                   <Building2 size={17} className="shrink-0 text-jade-700" />
                   <select
                     aria-label="Công ty đang quản lý"
                     value={companyState.companyId ?? ''}
                     onChange={(event) => companyState.selectCompany(event.target.value)}
                     disabled={companyState.loading}
-                    className="w-[125px] min-w-0 cursor-pointer truncate bg-transparent text-[14px] font-semibold text-ink outline-none disabled:cursor-wait disabled:text-muted sm:w-[165px] xl:w-[210px]"
+                    className="min-h-7 w-full min-w-0 cursor-pointer truncate bg-transparent text-[14px] font-semibold text-ink outline-none disabled:cursor-wait disabled:text-muted sm:w-[165px] xl:w-[210px]"
                   >
                     {!companyState.companyId && <option value="">Chưa có công ty</option>}
                     {companyState.companies.map((comp) => {
@@ -234,10 +249,17 @@ function DashboardShell({ companyState = null }) {
                 </div>
               )}
 
-              <NotificationDropdown />
-              <div ref={accountRef} className="relative shrink-0">
+              <NotificationDropdown dashboard />
+              <div
+                ref={accountRef}
+                className="relative shrink-0"
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setAccountOpen(false)
+                }}
+              >
                 <button
                   type="button"
+                  ref={accountButtonRef}
                   aria-label="Mở menu tài khoản"
                   aria-expanded={accountOpen}
                   aria-controls="hirify-account-menu"
@@ -288,18 +310,11 @@ function DashboardShell({ companyState = null }) {
                         </Link>
                       )}
 
-                      {/* Đổi mật khẩu: Thẻ <a>, màu đen text-ink, đồng bộ 100% */}
-                      <a
-                        role="button"
-                        href="#change-password"
-                        onClick={(e) => {
-                          e.preventDefault()
-                          handleOpenChangePassword()
-                        }}
-                        className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium text-ink hover:bg-jade-50 cursor-pointer select-none transition-colors"
+                      <button type="button" onClick={handleOpenChangePassword}
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium text-ink hover:bg-jade-50 cursor-pointer select-none transition-colors"
                       >
                         <KeyRound size={17} /> Đổi mật khẩu
-                      </a>
+                      </button>
 
                       <Link
                         to="/"
@@ -312,19 +327,12 @@ function DashboardShell({ companyState = null }) {
 
                       <div className="my-2 border-t border-[#edf0e9]" />
 
-                      {/* Đăng xuất: Ép trực tiếp màu đỏ #a45749 qua style để không bị CSS thẻ a ghi đè */}
-                      <a
-                        role="button"
-                        href="#logout"
-                        onClick={(e) => {
-                          e.preventDefault()
-                          handleLogout()
-                        }}
+                      <button type="button" onClick={handleLogout}
                         style={{ color: '#a45749' }}
-                        className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium hover:bg-[#fbf3f0] cursor-pointer select-none transition-colors"
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium hover:bg-[#fbf3f0] cursor-pointer select-none transition-colors"
                       >
                         <LogOut size={17} /> Đăng xuất
-                      </a>
+                      </button>
                     </nav>
                   </div>
                 )}
@@ -342,22 +350,23 @@ function DashboardShell({ companyState = null }) {
           </div>
         )}
 
-        <main className="p-6 sm:p-8 lg:p-10 xl:p-12">
+        <main className="min-w-0 p-4 sm:p-8 lg:p-10 xl:p-12">
           <div key={location.pathname} className="route-content"><Outlet /></div>
         </main>
       </div>
 
       {/* MODAL ĐỔI MẬT KHẨU TRỰC TIẾP */}
       {changePasswordOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <DashboardDialog labelledBy="dashboard-password-title" onClose={() => setChangePasswordOpen(false)}>
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex justify-between items-center pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-slate-900 text-lg flex items-center gap-2">
+              <h3 id="dashboard-password-title" className="font-bold text-slate-900 text-lg flex items-center gap-2">
                 <KeyRound className="w-5 h-5 text-jade-700" /> Đổi mật khẩu
               </h3>
               <button
                 type="button"
                 onClick={() => setChangePasswordOpen(false)}
+                aria-label="Đóng"
                 className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
               >
                 <X size={18} />
@@ -365,23 +374,26 @@ function DashboardShell({ companyState = null }) {
             </div>
 
             {changeError && (
-              <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl font-medium">
+              <div role="alert" className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl font-medium">
                 {changeError}
               </div>
             )}
 
             {changeSuccess && (
-              <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-medium flex items-center gap-2">
+              <div role="status" className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-medium flex items-center gap-2">
                 <CheckCircle2 size={16} /> {changeSuccess}
               </div>
             )}
 
             <form onSubmit={handleChangePasswordSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Mật khẩu hiện tại *</label>
+                <label htmlFor="dashboard-password-current" className="block text-xs font-semibold text-slate-700 mb-1">Mật khẩu hiện tại *</label>
                 <div className="relative">
                   <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
+                    id="dashboard-password-current"
+                    data-initial-focus
+                    autoComplete="current-password"
                     type={showCurrentPass ? 'text' : 'password'}
                     required
                     value={currentPassword}
@@ -391,6 +403,7 @@ function DashboardShell({ companyState = null }) {
                   />
                   <button
                     type="button"
+                    aria-label={showCurrentPass ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                     onClick={() => setShowCurrentPass(!showCurrentPass)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                   >
@@ -400,10 +413,12 @@ function DashboardShell({ companyState = null }) {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Mật khẩu mới (tối thiểu 8 ký tự) *</label>
+                <label htmlFor="dashboard-password-new" className="block text-xs font-semibold text-slate-700 mb-1">Mật khẩu mới (tối thiểu 8 ký tự) *</label>
                 <div className="relative">
                   <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
+                    id="dashboard-password-new"
+                    autoComplete="new-password"
                     type={showNewPass ? 'text' : 'password'}
                     required
                     minLength={8}
@@ -414,6 +429,7 @@ function DashboardShell({ companyState = null }) {
                   />
                   <button
                     type="button"
+                    aria-label={showNewPass ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                     onClick={() => setShowNewPass(!showNewPass)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                   >
@@ -423,10 +439,12 @@ function DashboardShell({ companyState = null }) {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Xác nhận mật khẩu mới *</label>
+                <label htmlFor="dashboard-password-confirm" className="block text-xs font-semibold text-slate-700 mb-1">Xác nhận mật khẩu mới *</label>
                 <div className="relative">
                   <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
+                    id="dashboard-password-confirm"
+                    autoComplete="new-password"
                     type={showConfirmPass ? 'text' : 'password'}
                     required
                     minLength={8}
@@ -437,6 +455,7 @@ function DashboardShell({ companyState = null }) {
                   />
                   <button
                     type="button"
+                    aria-label={showConfirmPass ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                     onClick={() => setShowConfirmPass(!showConfirmPass)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                   >
@@ -445,7 +464,7 @@ function DashboardShell({ companyState = null }) {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-100">
+              <div className="flex flex-wrap justify-end gap-2.5 pt-2 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setChangePasswordOpen(false)}
@@ -463,7 +482,7 @@ function DashboardShell({ companyState = null }) {
               </div>
             </form>
           </div>
-        </div>
+        </DashboardDialog>
       )}
     </div>
   )

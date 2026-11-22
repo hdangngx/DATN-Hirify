@@ -138,7 +138,7 @@ export default function RecruiterStatistics() {
       )}
 
       {/* Grid 4 Thẻ Thống Kê Chỉ Số */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           icon={Briefcase}
           label="Tin đang mở"
@@ -166,9 +166,9 @@ export default function RecruiterStatistics() {
       </div>
 
       {/* Grid 2 Cột Dưới */}
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         {/* Biểu đồ Xu hướng ứng tuyển dạng Cột động (Chiếm 2/3) */}
-        <div className="card rounded-xl border border-slate-200 bg-white p-6 xl:col-span-2">
+        <div className="card rounded-xl border border-slate-200 bg-white p-4 sm:p-6 xl:col-span-2">
           <div className="mb-6 border-b border-slate-100 pb-4">
             <h3 className="text-base font-bold text-ink">Xu hướng ứng tuyển</h3>
             <p className="text-xs text-slate-500">Số hồ sơ nhận được trong 12 tuần gần nhất</p>
@@ -179,34 +179,36 @@ export default function RecruiterStatistics() {
               Đang tải dữ liệu biểu đồ...
             </div>
           ) : (
-            <div className="flex h-56 items-end justify-between border-b border-slate-200 px-2 pb-2 gap-2">
-              {weeklyData.map((week, idx) => (
-                <div key={idx} className="group relative flex flex-1 flex-col items-center h-full justify-end">
-                  {/* Tooltip khi hover vào cột */}
-                  <div className="absolute -top-8 hidden rounded bg-slate-800 px-2 py-1 text-[10px] text-white group-hover:block whitespace-nowrap z-10 shadow-md">
-                    {week.count} hồ sơ ({week.label})
+            <div className="dashboard-scroll pt-8" tabIndex={0} role="region" aria-label="Biểu đồ xu hướng ứng tuyển">
+              <div className="flex h-56 min-w-[520px] items-end justify-between border-b border-slate-200 px-2 pb-2 gap-2">
+                {weeklyData.map((week, idx) => (
+                  <div key={idx} className="group relative flex flex-1 flex-col items-center h-full justify-end">
+                    {/* Tooltip khi hover vào cột */}
+                    <div className="absolute -top-8 hidden rounded bg-slate-800 px-2 py-1 text-[10px] text-white group-hover:block whitespace-nowrap z-10 shadow-md">
+                      {week.count} hồ sơ ({week.label})
+                    </div>
+                    {/* Cột biểu đồ động */}
+                    <div className="w-full max-w-[28px] bg-slate-100 rounded-t flex items-end justify-center h-full">
+                      <div
+                        style={{ height: `${week.heightPercent}%` }}
+                        className={`w-full rounded-t transition-all duration-300 ${
+                          week.count > 0 ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-slate-200'
+                        }`}
+                      />
+                    </div>
+                    {/* Nhãn ngày tuần bên dưới */}
+                    <span className="mt-2 text-[11px] font-medium text-slate-500">
+                      {week.label}
+                    </span>
                   </div>
-                  {/* Cột biểu đồ động */}
-                  <div className="w-full max-w-[28px] bg-slate-100 rounded-t flex items-end justify-center h-full">
-                    <div
-                      style={{ height: `${week.heightPercent}%` }}
-                      className={`w-full rounded-t transition-all duration-300 ${
-                        week.count > 0 ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-slate-200'
-                      }`}
-                    />
-                  </div>
-                  {/* Nhãn ngày tuần bên dưới */}
-                  <span className="mt-2 text-[11px] font-medium text-slate-500">
-                    {week.label}
-                  </span>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
         </div>
 
         {/* Khối Phân bổ trạng thái hồ sơ (Chiếm 1/3) */}
-        <div className="card space-y-6 rounded-xl border border-slate-200 bg-white p-6">
+        <div className="card space-y-6 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
           <div>
             <h3 className="text-base font-bold text-ink">Trạng thái hồ sơ</h3>
             <p className="text-xs text-slate-500">Phân bổ hồ sơ hiện tại</p>

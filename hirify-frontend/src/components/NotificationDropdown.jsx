@@ -1,5 +1,5 @@
 import { AlertTriangle, Bell, Calendar, FileText, Info, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import notificationApi from '../services/notificationApi'
 
@@ -22,13 +22,15 @@ const relativeTime = (value) => {
   return new Date(value).toLocaleDateString('vi-VN')
 }
 
-export default function NotificationDropdown() {
+export default function NotificationDropdown({ dashboard = false }) {
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState([])
   const [unread, setUnread] = useState(0)
   const [error, setError] = useState('')
   const [deletingId, setDeletingId] = useState(null)
   const ref = useRef(null)
+  const trigger = useRef(null)
+  const panelId = useId()
   const navigate = useNavigate()
 
   const load = async () => {
@@ -97,13 +99,26 @@ export default function NotificationDropdown() {
   }
 
   return (
-    <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen((value) => !value)} aria-label="Thông báo" className="relative grid h-11 w-11 place-items-center rounded-lg text-muted hover:bg-jade-50 hover:text-ink">
+    <div
+      ref={ref}
+      className={dashboard ? 'sm:relative' : 'relative'}
+      onBlur={dashboard && open ? (event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      } : undefined}
+      onKeyDown={dashboard && open ? (event) => {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+          event.preventDefault()
+          setOpen(false)
+          trigger.current?.focus()
+        }
+      } : undefined}
+    >
+      <button ref={trigger} aria-expanded={dashboard ? open : undefined} aria-controls={dashboard && open ? panelId : undefined} type="button" onClick={() => setOpen((value) => !value)} aria-label="Thông báo" className="relative grid h-11 w-11 place-items-center rounded-lg text-muted hover:bg-jade-50 hover:text-ink">
         <Bell size={19} />
         {unread > 0 && <span className="absolute right-1 top-1 min-w-4 rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-[min(92vw,380px)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+        <div id={dashboard ? panelId : undefined} className={`absolute top-full z-50 mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl ${dashboard ? "right-4 w-[min(calc(100vw-2rem),380px)] sm:right-0" : "right-0 w-[min(92vw,380px)]"}`}>
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <div><h3 className="font-semibold text-ink">Thông báo</h3><p className="text-xs text-muted">{unread} chưa đọc</p></div>
             <button type="button" onClick={markAll} className="text-xs font-medium text-jade-700 hover:underline">Đánh dấu tất cả đã đọc</button>
@@ -112,24 +127,33 @@ export default function NotificationDropdown() {
           <div className="max-h-[min(65vh,420px)] overflow-y-auto">
             {items.length === 0 ? <p className="px-5 py-10 text-center text-sm text-muted">Bạn chưa có thông báo nào.</p> : items.map((item) => {
               const Icon = icons[item.type] || Bell
-              return <div
-                key={item.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => openNotification(item)}
-                onKeyDown={(event) => handleNotificationKeyDown(event, item)}
-                className={`flex w-full gap-3 border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50 ${item.isRead ? 'bg-white' : 'bg-emerald-50'}`}
-              >
+              const content = <>
                 <span className="mt-0.5 rounded-lg bg-white p-2 text-jade-700 shadow-sm"><Icon size={16} /></span>
                 <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-ink">{item.title}</span><span className="mt-1 block text-xs leading-5 text-slate-600">{item.content}</span><span className="mt-1 block text-[11px] text-muted">{relativeTime(item.createdAt)}</span></span>
                 {!item.isRead && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-emerald-500" />}
+              </>
+              return <div
+                key={item.id}
+                role={dashboard ? undefined : "button"}
+                tabIndex={dashboard ? undefined : 0}
+                onClick={dashboard ? undefined : () => openNotification(item)}
+                onKeyDown={dashboard ? undefined : (event) => handleNotificationKeyDown(event, item)}
+                className={`flex w-full gap-3 border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50 ${item.isRead ? 'bg-white' : 'bg-emerald-50'}`}
+              >
+                {dashboard ? (
+                  <button type="button" onClick={() => openNotification(item)} className="flex min-w-0 flex-1 items-start gap-3 rounded-lg text-left">
+                    {content}
+                  </button>
+                ) : content}
                 <button
                   type="button"
                   aria-label={`Xóa thông báo: ${item.title}`}
                   title="Xóa thông báo"
                   disabled={deletingId === item.id}
                   onClick={(event) => deleteNotification(event, item)}
-                  onKeyDown={(event) => event.stopPropagation()}
+                  onKeyDown={(event) => {
+                    if (!dashboard || event.key !== "Escape") event.stopPropagation()
+                  }}
                   className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:cursor-wait disabled:opacity-50"
                 >
                   <Trash2 size={16} />

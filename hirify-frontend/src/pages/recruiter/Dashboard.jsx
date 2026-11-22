@@ -101,7 +101,7 @@ export default function RecruiterDashboard() {
       )}
 
       {/* Grid 4 Thẻ Thống Kê */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           icon={Briefcase}
           label="Tin đang mở"
@@ -129,10 +129,10 @@ export default function RecruiterDashboard() {
       </div>
 
       {/* Grid 2 Cột Dưới */}
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         {/* Bảng ứng viên mới nhất (Chiếm 2/3) */}
-        <div className="card rounded-xl border border-slate-200 bg-white p-6 xl:col-span-2">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div className="card rounded-xl border border-slate-200 bg-white p-4 sm:p-6 xl:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-slate-100 pb-4">
             <div>
               <h3 className="text-base font-bold text-ink">Ứng viên mới nhất</h3>
               <p className="text-xs text-slate-500">Hồ sơ ứng tuyển gần đây của công ty.</p>
@@ -152,14 +152,14 @@ export default function RecruiterDashboard() {
               Chưa có hồ sơ ứng tuyển.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+            <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Ứng viên mới nhất">
+              <table className="w-full min-w-[480px] text-left text-sm">
                 <thead className="border-b border-slate-100 text-xs font-semibold text-slate-500">
                   <tr>
-                    <th className="py-3 px-2">Ứng viên</th>
-                    <th className="py-3 px-2">Vị trí</th>
-                    <th className="py-3 px-2">Ngày nộp</th>
-                    <th className="py-3 px-2">Trạng thái</th>
+                    <th scope="col" className="py-3 px-2">Ứng viên</th>
+                    <th scope="col" className="py-3 px-2">Vị trí</th>
+                    <th scope="col" className="py-3 px-2">Ngày nộp</th>
+                    <th scope="col" className="py-3 px-2">Trạng thái</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -186,21 +186,21 @@ export default function RecruiterDashboard() {
         </div>
 
         {/* Khối Hiệu quả tuyển dụng (Chiếm 1/3) */}
-        <div className="card space-y-6 rounded-xl border border-slate-200 bg-white p-6">
+        <div className="card space-y-6 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
           <div>
             <h3 className="text-base font-bold text-ink">Hiệu quả tuyển dụng</h3>
             <p className="text-xs text-slate-500">Tính trực tiếp từ hồ sơ hiện tại</p>
           </div>
           <div className="space-y-4 text-sm">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-slate-100 pb-2">
               <span className="text-slate-600">Hồ sơ đã xử lý</span>
               <span className="font-bold text-slate-900">{processedPercent}%</span>
             </div>
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-slate-100 pb-2">
               <span className="text-slate-600">Ứng tuyển → Phỏng vấn</span>
               <span className="font-bold text-slate-900">{interviewPercent}%</span>
             </div>
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-slate-100 pb-2">
               <span className="text-slate-600">Phỏng vấn → Nhận việc</span>
               <span className="font-bold text-slate-900">{acceptedPercent}%</span>
             </div>

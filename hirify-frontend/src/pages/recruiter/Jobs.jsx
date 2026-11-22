@@ -141,15 +141,15 @@ export default function RecruiterJobs() {
               Công ty của bạn chưa có tin tuyển dụng nào.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+            <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Danh sách tin tuyển dụng">
+              <table className="w-full min-w-[550px] text-left text-sm">
                 <thead className="border-b bg-slate-50 font-semibold text-slate-700">
                   <tr>
-                    <th className="p-4">Tiêu đề công việc</th>
-                    <th className="p-4">Địa điểm</th>
-                    <th className="p-4">Hình thức</th>
-                    <th className="p-4">Trạng thái</th>
-                    <th className="p-4 text-right">Thao tác</th>
+                    <th scope="col" className="p-4">Tiêu đề công việc</th>
+                    <th scope="col" className="p-4">Địa điểm</th>
+                    <th scope="col" className="p-4">Hình thức</th>
+                    <th scope="col" className="p-4">Trạng thái</th>
+                    <th scope="col" className="p-4 text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y text-slate-600">

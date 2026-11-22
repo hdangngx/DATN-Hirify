@@ -14,7 +14,7 @@ import {
   Zap,
 } from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
-import Modal from '../../components/Modal'
+import { DashboardFormDialog } from '../../components/DashboardDialog'
 import EmptyState from '../../components/EmptyState'
 import candidateApi from '../../services/candidateApi'
 import { openResumePdf } from '../../services/resumeFileService'
@@ -35,6 +35,7 @@ export default function CandidateCV() {
   const [file, setFile] = useState(null)
   const [isDefault, setIsDefault] = useState(false)
   const [toast, setToast] = useState({ show: false, message: '', type: 'info' })
+  const parseTrigger = useRef(null)
   const fileInputRef = useRef(null)
 
   // Khóa đồng bộ chống spam click tác vụ AI (Mục 5.2)
@@ -283,7 +284,7 @@ export default function CandidateCV() {
       )}
 
       {/* Thẻ thống kê */}
-      <div className="grid gap-5 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
         <div className="card p-5">
           <div className="flex items-center justify-between">
             <div>
@@ -342,7 +343,7 @@ export default function CandidateCV() {
                 key={resume.id}
                 className="p-5 hover:bg-[#fafbf9] transition-colors space-y-4"
               >
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="flex items-start gap-3.5 min-w-0 flex-1">
                     <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-jade-200 bg-jade-50 text-jade-700">
                       <FileText size={24} />
@@ -404,7 +405,7 @@ export default function CandidateCV() {
                     type="button"
                     disabled={viewingId === resume.id}
                     onClick={() => handleViewPdf(resume)}
-                    className="btn-secondary py-2 px-3 text-sm whitespace-nowrap inline-flex items-center gap-1.5 disabled:opacity-50"
+                    className="btn-secondary py-2 px-3 text-sm inline-flex items-center gap-1.5 disabled:opacity-50"
                     title="Xem / Tải về qua trình duyệt"
                   >
                     {viewingId === resume.id ? (
@@ -420,7 +421,7 @@ export default function CandidateCV() {
                       type="button"
                       disabled={isAnyAiBusy}
                       onClick={() => handleSetDefault(resume.id)}
-                      className="btn-secondary py-2 px-3 text-sm text-amber-700 hover:bg-amber-50 whitespace-nowrap inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="btn-secondary py-2 px-3 text-sm text-amber-700 hover:bg-amber-50 inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                       title="Đặt CV này làm mặc định khi ứng tuyển"
                     >
                       <Star size={15} /> Đặt mặc định
@@ -430,8 +431,11 @@ export default function CandidateCV() {
                   <button
                     type="button"
                     disabled={isAnyAiBusy}
-                    onClick={() => handleParseCv(resume.id)}
-                    className="btn-secondary py-2 px-3 text-sm text-purple-700 hover:bg-purple-50 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap inline-flex items-center gap-1.5"
+                    onClick={(event) => {
+                      parseTrigger.current = event.currentTarget
+                      handleParseCv(resume.id)
+                    }}
+                    className="btn-secondary py-2 px-3 text-sm text-purple-700 hover:bg-purple-50 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                   >
                     {parsingId === resume.id ? (
                       <>
@@ -450,7 +454,7 @@ export default function CandidateCV() {
                     type="button"
                     disabled={isAnyAiBusy}
                     onClick={() => handleAutoFillProfile(resume.id)}
-                    className="btn-secondary py-2 px-3 text-sm text-jade-800 hover:bg-jade-100 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap inline-flex items-center gap-1.5"
+                    className="btn-secondary py-2 px-3 text-sm text-jade-800 hover:bg-jade-100 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                     title="Tự động điền dữ liệu hồ sơ cá nhân từ CV này"
                   >
                     {autofillingId === resume.id ? (
@@ -473,7 +477,7 @@ export default function CandidateCV() {
       </div>
 
       {/* Modal Tải CV */}
-      <Modal
+      <DashboardFormDialog
         open={showUploadModal}
         onClose={() => !uploading && setShowUploadModal(false)}
         title="Tải CV mới lên hệ thống"
@@ -501,11 +505,13 @@ export default function CandidateCV() {
       >
         <form onSubmit={handleUpload} className="space-y-4">
           <div>
-            <label className="label">
+            <label htmlFor="dashboard-cv-title" className="label">
               Tiêu đề CV <span className="text-rose-600">*</span>
             </label>
             <input
+              id="dashboard-cv-title"
               type="text"
+              data-initial-focus
               placeholder="Ví dụ: CV Java Backend Developer - 2026"
               value={title}
               disabled={uploading}
@@ -547,11 +553,12 @@ export default function CandidateCV() {
             </label>
           </div>
         </form>
-      </Modal>
+      </DashboardFormDialog>
 
       {/* Modal hiển thị dữ liệu AI bóc tách */}
-      <Modal
+      <DashboardFormDialog
         open={showParsedModal}
+        returnFocus={parseTrigger}
         onClose={() => setShowParsedModal(false)}
         title="Kết quả Phân tích Dữ liệu CV (Gemini AI)"
         footer={
@@ -618,7 +625,7 @@ export default function CandidateCV() {
         ) : (
           <p className="text-slate-500">Không có dữ liệu phân tích.</p>
         )}
-      </Modal>
+      </DashboardFormDialog>
     </div>
   )
 }

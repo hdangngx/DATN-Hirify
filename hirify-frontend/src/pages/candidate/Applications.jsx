@@ -1,6 +1,7 @@
 import { FileText, Search, Calendar, Video, Clock, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import DashboardDialog from '../../components/DashboardDialog'
 import PageHeader from '../../components/PageHeader'
 import StatusBadge from '../../components/StatusBadge'
 import applicationApi from '../../services/applicationApi'
@@ -22,6 +23,7 @@ export default function CandidateApplications() {
   // State cho Modal xem chi tiết Lịch phỏng vấn
   const [interviewDetail, setInterviewDetail] = useState(null)
   const [showInterviewModal, setShowInterviewModal] = useState(false)
+  const interviewTrigger = useRef(null)
   const [loadingInterviewId, setLoadingInterviewId] = useState(null)
 
   useEffect(() => {
@@ -96,13 +98,14 @@ export default function CandidateApplications() {
           <div className="relative flex-1">
             <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
+              aria-label="Tìm hồ sơ ứng tuyển"
               className="input pl-10"
               value={keyword}
               onChange={(e) => { setKeyword(e.target.value); setPage(0) }}
               placeholder="Tìm theo vị trí hoặc công ty..."
             />
           </div>
-          <select className="input sm:w-52" value={status} onChange={(e) => { setStatus(e.target.value); setPage(0) }}>
+          <select aria-label="Trạng thái ứng tuyển" className="input sm:w-52" value={status} onChange={(e) => { setStatus(e.target.value); setPage(0) }}>
             <option value="">Tất cả trạng thái</option>
             <option value="PENDING">Chờ xử lý</option>
             <option value="REVIEWING">Đang xem xét</option>
@@ -124,7 +127,7 @@ export default function CandidateApplications() {
                 <div className="grid h-12 w-12 place-items-center rounded-xl bg-jade-50 text-jade-700">
                   <FileText size={21} />
                 </div>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <Link viewTransition to={`/jobs/${app.jobId}`} className="text-lg font-semibold hover:text-jade-700">
                     {app.jobTitle}
                   </Link>
@@ -147,7 +150,10 @@ export default function CandidateApplications() {
                       <button
                         type="button"
                         disabled={loadingInterviewId === app.id}
-                        onClick={() => handleCheckInterview(app.id)}
+                        onClick={(event) => {
+                          interviewTrigger.current = event.currentTarget
+                          handleCheckInterview(app.id)
+                        }}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 border border-emerald-300 hover:bg-emerald-100 transition shadow-xs"
                       >
                         <Calendar size={13} className="text-emerald-600" />
@@ -178,15 +184,16 @@ export default function CandidateApplications() {
 
       {/* Modal hiển thị chi tiết Lịch phỏng vấn cho Ứng viên */}
       {showInterviewModal && interviewDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <DashboardDialog labelledBy="candidate-interview-title" returnFocus={interviewTrigger} onClose={() => setShowInterviewModal(false)}>
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex justify-between items-center pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-slate-900 text-lg flex items-center gap-2">
+              <h3 id="candidate-interview-title" className="font-bold text-slate-900 text-lg flex items-center gap-2">
                 <Calendar className="text-emerald-600 w-5 h-5" /> Thư mời & Lịch phỏng vấn
               </h3>
               <button
                 type="button"
                 onClick={() => setShowInterviewModal(false)}
+                aria-label="Đóng"
                 className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
               >
                 <X size={18} />
@@ -255,7 +262,7 @@ export default function CandidateApplications() {
               </button>
             </div>
           </div>
-        </div>
+        </DashboardDialog>
       )}
     </div>
   )
