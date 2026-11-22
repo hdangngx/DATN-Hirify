@@ -1,3 +1,4 @@
+import StatusBadge from '../../components/StatusBadge'
 import { Briefcase, Plus, Power, PowerOff, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
@@ -159,17 +160,7 @@ export default function RecruiterJobs() {
                       <td className="p-4">{job.location || '—'}</td>
                       <td className="p-4">{job.jobType || '—'}</td>
                       <td className="p-4">
-                        <span
-                          className={`workspace-table-status inline-flex rounded-md border px-2.5 py-1 text-xs font-semibold ${
-                            job.status === 'PUBLISHED'
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                              : job.status === 'CLOSED'
-                              ? 'border-slate-200 bg-slate-100 text-slate-600'
-                              : 'border-amber-200 bg-amber-50 text-amber-700'
-                          }`}
-                        >
-                          {({ PUBLISHED: 'Đang tuyển', CLOSED: 'Đã đóng', PENDING_APPROVAL: 'Chờ duyệt', DRAFT: 'Bản nháp', REJECTED: 'Từ chối' })[job.status] || job.status}
-                        </span>
+                        <StatusBadge status={job.status} />
                       </td>
                       <td className="workspace-table-actions p-4 text-right">
                         <Link

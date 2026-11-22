@@ -1,15 +1,15 @@
-/* Candidate and Recruiter opt in to these styles from DashboardLayout. */
+/* Shared dashboard workspace shell and page primitives. */
 .hirify-workspace {
-  --work-forest: #222e26;
+  --work-forest: var(--hirify-forest);
   --work-action: #3d543f;
   --work-ink: #243127;
   --work-muted: #59665c;
   --work-ground: #f3f5f0;
   --work-sage: #e4ecde;
-  --work-line: #dce3da;
+  --work-line: var(--hirify-border);
   --work-rail: 256px;
-  --work-panel: 16px;
-  --work-control: 9px;
+  --work-panel: var(--hirify-radius-panel);
+  --work-control: var(--hirify-radius-control);
   background: var(--work-ground);
   color: var(--work-ink);
 }
@@ -109,7 +109,7 @@
   margin-inline: auto;
 }
 
-.hirify-workspace .workspace-toolbar h1 {
+.hirify-workspace .workspace-toolbar .workspace-current {
   color: var(--work-ink);
   font-size: clamp(1rem, 2vw, 1.125rem);
 }
@@ -241,14 +241,14 @@
 .hirify-workspace .workspace-overview .workspace-stat:first-child p { color: #e5eee3; }
 .hirify-workspace .workspace-overview .workspace-stat:first-child .workspace-value { color: white; }
 
-.hirify-workspace .workspace-page table {
+.hirify-workspace .workspace-page:not(.admin-page) table {
   border-collapse: separate;
   border-spacing: 0;
   font-size: .875rem !important;
   line-height: 1.45 !important;
 }
 
-.hirify-workspace .workspace-page table th {
+.hirify-workspace .workspace-page:not(.admin-page) table th {
   padding: 10px 12px;
   background: #eaf0e7;
   border-block-end: 1px solid var(--work-line);
@@ -256,25 +256,10 @@
   font-weight: 600;
 }
 
-.hirify-workspace .workspace-page table td { padding: 11px 12px; }
-.hirify-workspace .workspace-page table tbody tr:focus-within td,
-.hirify-workspace .workspace-page table tbody tr:hover td { background: #f3f7f0; }
+.hirify-workspace .workspace-page:not(.admin-page) table td { padding: 11px 12px; }
+.hirify-workspace .workspace-page:not(.admin-page) table tbody tr:focus-within td,
+.hirify-workspace .workspace-page:not(.admin-page) table tbody tr:hover td { background: #f3f7f0; }
 .hirify-workspace .workspace-scroll { border-radius: 9px; }
-
-.hirify-workspace .workspace-status,
-.workspace-table-status {
-  width: fit-content;
-  border-radius: 7px;
-  font-size: .8125rem !important;
-  line-height: 1.35 !important;
-  font-weight: 600;
-}
-
-.hirify-workspace .workspace-status[data-status="INTERVIEW"] {
-  background: #e9f0f4;
-  color: #315369;
-  border-color: #d4e2eb;
-}
 
 .hirify-workspace .workspace-insight { background: #e7eee3; }
 .hirify-workspace .workspace-progress { border: 1px solid var(--work-line); }
@@ -287,7 +272,7 @@
   align-items: start;
 }
 
-.workspace-record-row .workspace-status { grid-column: 2; }
+.workspace-record-row .status-badge { grid-column: 2; }
 .workspace-record-icon { width: 40px; height: 40px; }
 .hirify-workspace .workspace-cv-summary > .card { border-block-start: 3px solid #a6b8a0; }
 .workspace-cv-summary .flex { gap: 8px; }
@@ -313,7 +298,7 @@
 @media (min-width: 560px) {
   .workspace-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .workspace-record-row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
-  .workspace-record-row .workspace-status { grid-column: auto; }
+  .workspace-record-row .status-badge { grid-column: auto; }
 }
 
 @media (min-width: 1024px) {
