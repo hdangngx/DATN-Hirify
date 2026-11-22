@@ -1,6 +1,7 @@
-import { Code2, Edit2, Plus, Trash2, X } from 'lucide-react'
+import { Code2, Edit2, Plus, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
+import Pagination from '../../components/Pagination'
 import adminApi from '../../services/adminApi'
 
 export default function AdminSkills() {
@@ -11,6 +12,9 @@ export default function AdminSkills() {
   const [name, setName] = useState('')
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState({ type: '', text: '' })
+  const [keyword, setKeyword] = useState('')
+  const [page, setPage] = useState(0)
+  const PAGE_SIZE = 24
 
   useEffect(() => {
     fetchSkills()
@@ -105,33 +109,77 @@ export default function AdminSkills() {
         </div>
       )}
 
-      <div className="card p-6">
-        <div className="flex flex-wrap gap-3">
-          {skills.map((skill) => (
-            <div
-              key={skill.id}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-700"
-            >
-              <Code2 size={16} className="text-jade-700" />
-              <span>{skill.name}</span>
-              <button
-                onClick={() => handleOpenModal(skill)}
-                className="text-slate-400 hover:text-jade-700 ml-1"
-                title="Sửa"
-              >
-                <Edit2 size={14} />
-              </button>
-              <button
-                onClick={() => handleDelete(skill.id)}
-                className="text-slate-400 hover:text-rose-600"
-                title="Xóa"
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
-          ))}
-        </div>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm max-w-md w-full">
+          <Search size={18} className="text-slate-400 shrink-0" />
+          <input
+            className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
+            value={keyword}
+            onChange={(e) => {
+              setKeyword(e.target.value)
+              setPage(0)
+            }}
+            placeholder="Tìm kiếm kỹ năng..."
+          />
+        </label>
+        <span className="text-sm font-medium text-slate-500">
+          Tổng số: {skills.filter((s) => s.name?.toLowerCase().includes(keyword.toLowerCase())).length} kỹ năng
+        </span>
       </div>
+
+      {(() => {
+        const filtered = skills.filter((s) => s.name?.toLowerCase().includes(keyword.toLowerCase()))
+        const paginated = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+        return (
+          <div className="space-y-6">
+            <div className="card p-6">
+              {paginated.length > 0 ? (
+                <div className="flex flex-wrap gap-3">
+                  {paginated.map((skill) => (
+                    <div
+                      key={skill.id}
+                      className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-700"
+                    >
+                      <Code2 size={16} className="text-jade-700" />
+                      <span>{skill.name}</span>
+                      <button
+                        onClick={() => handleOpenModal(skill)}
+                        className="text-slate-400 hover:text-jade-700 ml-1"
+                        title="Sửa"
+                      >
+                        <Edit2 size={14} />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(skill.id)}
+                        className="text-slate-400 hover:text-rose-600"
+                        title="Xóa"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-slate-500">
+                  Không tìm thấy kỹ năng phù hợp với từ khóa "{keyword}".
+                </div>
+              )}
+            </div>
+
+            {filtered.length > PAGE_SIZE && (
+              <div className="overflow-hidden rounded-xl border border-slate-200">
+                <Pagination
+                  page={page}
+                  totalPages={Math.ceil(filtered.length / PAGE_SIZE)}
+                  totalElements={filtered.length}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={setPage}
+                />
+              </div>
+            )}
+          </div>
+        )
+      })()}
 
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">

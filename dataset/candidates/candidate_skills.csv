@@ -1,0 +1,115 @@
+﻿candidate_id,candidate_name,skill_id,skill_name
+1,Nguyễn Văn An,1,Java
+1,Nguyễn Văn An,11,Spring Boot
+1,Nguyễn Văn An,31,MySQL
+1,Nguyễn Văn An,41,Git
+1,Nguyễn Văn An,59,RESTful API
+2,Trần Thị Bích,21,ReactJS
+2,Trần Thị Bích,3,JavaScript
+2,Trần Thị Bích,4,TypeScript
+2,Trần Thị Bích,24,HTML
+2,Trần Thị Bích,25,CSS
+2,Trần Thị Bích,26,Tailwind CSS
+2,Trần Thị Bích,41,Git
+3,Lê Hoàng Long,14,Node.js
+3,Lê Hoàng Long,15,Express.js
+3,Lê Hoàng Long,21,ReactJS
+3,Lê Hoàng Long,3,JavaScript
+3,Lê Hoàng Long,4,TypeScript
+3,Lê Hoàng Long,32,MongoDB
+3,Lê Hoàng Long,41,Git
+4,Phạm Minh Đức,2,Python
+4,Phạm Minh Đức,10,SQL
+4,Phạm Minh Đức,43,Apache Spark
+4,Phạm Minh Đức,45,Apache Airflow
+4,Phạm Minh Đức,44,Apache Kafka
+4,Phạm Minh Đức,30,PostgreSQL
+4,Phạm Minh Đức,36,Docker
+4,Phạm Minh Đức,38,AWS
+5,Đỗ Thu Thảo,48,Data Analysis
+5,Đỗ Thu Thảo,10,SQL
+5,Đỗ Thu Thảo,2,Python
+5,Đỗ Thu Thảo,47,Power BI
+5,Đỗ Thu Thảo,69,Microsoft Excel
+6,Vũ Đình Tuấn,36,Docker
+6,Vũ Đình Tuấn,37,Kubernetes
+6,Vũ Đình Tuấn,38,AWS
+6,Vũ Đình Tuấn,39,CI/CD
+6,Vũ Đình Tuấn,40,Linux
+6,Vũ Đình Tuấn,41,Git
+7,Hoàng Hải Yến,53,Manual Testing
+7,Hoàng Hải Yến,56,Postman
+7,Hoàng Hải Yến,10,SQL
+7,Hoàng Hải Yến,57,JIRA
+8,Bùi Quốc Trọng,28,Flutter
+8,Bùi Quốc Trọng,9,Dart
+8,Bùi Quốc Trọng,59,RESTful API
+8,Bùi Quốc Trọng,41,Git
+9,Nguyễn Hải Nam,5,C#
+9,Nguyễn Hải Nam,19,.NET Core
+9,Nguyễn Hải Nam,34,SQL Server
+9,Nguyễn Hải Nam,59,RESTful API
+9,Nguyễn Hải Nam,36,Docker
+9,Nguyễn Hải Nam,41,Git
+10,Phan Thanh Hương,67,Business Analysis
+10,Phan Thanh Hương,68,Requirement Analysis
+10,Phan Thanh Hương,61,Agile/Scrum
+10,Phan Thanh Hương,10,SQL
+11,Ngô Văn Khiêm,2,Python
+11,Ngô Văn Khiêm,17,Django
+11,Ngô Văn Khiêm,18,FastAPI
+11,Ngô Văn Khiêm,30,PostgreSQL
+11,Ngô Văn Khiêm,41,Git
+12,Đặng Quỳnh Trang,66,Figma
+12,Đặng Quỳnh Trang,64,UI Design
+12,Đặng Quỳnh Trang,65,UX Design
+13,Trịnh Minh Quân,2,Python
+13,Trịnh Minh Quân,51,PyTorch
+13,Trịnh Minh Quân,49,Machine Learning
+13,Trịnh Minh Quân,50,Deep Learning
+13,Trịnh Minh Quân,36,Docker
+13,Trịnh Minh Quân,41,Git
+14,Lương Quốc Huy,8,PHP
+14,Lương Quốc Huy,20,Laravel
+14,Lương Quốc Huy,31,MySQL
+14,Lương Quốc Huy,24,HTML
+14,Lương Quốc Huy,25,CSS
+14,Lương Quốc Huy,41,Git
+15,Tạ Thị Mai Anh,1,Java
+15,Tạ Thị Mai Anh,11,Spring Boot
+15,Tạ Thị Mai Anh,31,MySQL
+15,Tạ Thị Mai Anh,62,Data Structures
+15,Tạ Thị Mai Anh,63,Algorithms
+15,Tạ Thị Mai Anh,41,Git
+16,Dương Văn Hùng,1,Java
+16,Dương Văn Hùng,11,Spring Boot
+16,Dương Văn Hùng,60,Microservices
+16,Dương Văn Hùng,30,PostgreSQL
+16,Dương Văn Hùng,44,Apache Kafka
+16,Dương Văn Hùng,33,Redis
+16,Dương Văn Hùng,36,Docker
+16,Dương Văn Hùng,37,Kubernetes
+16,Dương Văn Hùng,41,Git
+17,Mai Thị Phương Linh,21,ReactJS
+17,Mai Thị Phương Linh,3,JavaScript
+17,Mai Thị Phương Linh,24,HTML
+17,Mai Thị Phương Linh,25,CSS
+17,Mai Thị Phương Linh,41,Git
+18,Đinh Quang Khải,7,Go
+18,Đinh Quang Khải,60,Microservices
+18,Đinh Quang Khải,33,Redis
+18,Đinh Quang Khải,31,MySQL
+18,Đinh Quang Khải,36,Docker
+18,Đinh Quang Khải,40,Linux
+18,Đinh Quang Khải,41,Git
+19,Đoàn Thảo My,54,Automation Testing
+19,Đoàn Thảo My,55,Selenium
+19,Đoàn Thảo My,1,Java
+19,Đoàn Thảo My,56,Postman
+19,Đoàn Thảo My,39,CI/CD
+19,Đoàn Thảo My,57,JIRA
+19,Đoàn Thảo My,10,SQL
+20,Cao Văn Bách,48,Data Analysis
+20,Cao Văn Bách,10,SQL
+20,Cao Văn Bách,69,Microsoft Excel
+20,Cao Văn Bách,47,Power BI

@@ -22,15 +22,33 @@ public class CvExtractorServiceImpl implements CvExtractorService {
         if (file == null || file.isEmpty()) {
             return "";
         }
+        try (InputStream is = file.getInputStream()) {
+            return extractText(is, file.getOriginalFilename());
+        } catch (Exception e) {
+            log.error("[CV Extractor] Lỗi khi đọc file CV: {}", e.getMessage());
+            return "";
+        }
+    }
 
-        String originalFilename = file.getOriginalFilename();
-        boolean isPdf = (originalFilename != null && originalFilename.toLowerCase().endsWith(".pdf"))
-                || "application/pdf".equalsIgnoreCase(file.getContentType());
+    @Override
+    public String extractText(InputStream inputStream, String originalFilename) {
+        if (inputStream == null) {
+            return "";
+        }
+
+        boolean isPdf = originalFilename != null && originalFilename.toLowerCase().endsWith(".pdf");
 
         // 1. TỐI ƯU SIÊU TỐC: Dùng trực tiếp Apache PDFBox cho định dạng PDF (Nhanh gấp 5-10 lần Apache Tika)
+        byte[] fileBytes = null;
+        try {
+            fileBytes = inputStream.readAllBytes();
+        } catch (Exception e) {
+            log.error("[CV Extractor] Không thể đọc bytes từ luồng tệp: {}", e.getMessage());
+            return "";
+        }
+
         if (isPdf) {
-            try (InputStream inputStream = file.getInputStream();
-                 PDDocument document = PDDocument.load(inputStream)) {
+            try (PDDocument document = PDDocument.load(fileBytes)) {
                 PDFTextStripper stripper = new PDFTextStripper();
                 stripper.setSortByPosition(true);
                 String pdfText = stripper.getText(document);
@@ -44,11 +62,11 @@ public class CvExtractorServiceImpl implements CvExtractorService {
         }
 
         // 2. FALLBACK: Dùng Apache Tika dự phòng cho các định dạng khác hoặc khi PDFBox cần hỗ trợ
-        try (InputStream inputStream = file.getInputStream()) {
-            String rawText = tika.parseToString(inputStream);
+        try {
+            String rawText = tika.parseToString(new java.io.ByteArrayInputStream(fileBytes));
             return normalizeText(rawText);
         } catch (Exception e) {
-            log.error("[CV Extractor] Lỗi khi trích xuất văn bản từ tệp CV: {}", e.getMessage());
+            log.error("[CV Extractor] Lỗi khi trích xuất văn bản từ tệp CV qua Tika: {}", e.getMessage());
             return "";
         }
     }

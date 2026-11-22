@@ -411,9 +411,11 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
 
                     {/* Tóm tắt năng lực */}
                     {candidate.summary && (
-                      <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">
-                        "{candidate.summary}"
-                      </p>
+                      <div className="bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
+                        <div className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-h-32 overflow-y-auto pr-1 thin-scrollbar whitespace-pre-line">
+                          "{candidate.summary}"
+                        </div>
+                      </div>
                     )}
 
                     {/* Danh sách kỹ năng */}

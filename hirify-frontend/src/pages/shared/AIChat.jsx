@@ -287,10 +287,10 @@ export default function AIChat() {
         description={config.description}
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        {/* Khung chat chính */}
-        <section className="card flex h-[680px] min-h-[540px] flex-col overflow-hidden">
-          <div className="flex items-center gap-3 border-b border-slate-100 p-4 sm:px-6">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px] items-start">
+        {/* Khung chat chính cố định chuẩn 1050px (tương ứng chiều dọc 5 đoạn chat + gợi ý câu hỏi + AI hỗ trợ) */}
+        <section className="card flex flex-col overflow-hidden min-h-0 h-[740px] xl:h-[1050px] xl:max-h-[1050px]">
+          <div className="flex shrink-0 items-center gap-3 border-b border-slate-100 p-4 sm:px-6">
             <div className="grid h-11 w-11 place-items-center rounded-xl bg-jade-400 text-white">
               <Bot size={21} />
             </div>
@@ -305,7 +305,7 @@ export default function AIChat() {
 
           <div
             ref={scrollRef}
-            className="min-h-0 flex-1 space-y-5 overflow-y-auto bg-slate-50/60 p-4 sm:p-6"
+            className="min-h-0 flex-1 space-y-5 overflow-y-auto bg-slate-50/60 p-4 sm:p-6 thin-scrollbar"
             aria-live="polite"
           >
             {messages.map((message, index) => (
@@ -376,8 +376,8 @@ export default function AIChat() {
             ))}
           </div>
 
-          {/* Form nhập liệu */}
-          <div className="border-t border-slate-100 bg-white p-4 sm:px-6">
+          {/* Form nhập liệu cố định ở đáy */}
+          <div className="shrink-0 border-t border-slate-100 bg-white p-4 sm:px-6">
             <div className="mb-3 flex flex-wrap gap-2">
               {config.suggestions.slice(0, 2).map((question) => (
                 <button
@@ -393,7 +393,7 @@ export default function AIChat() {
             </div>
 
             <div className="flex items-end gap-3">
-              <div className="relative flex-1">
+              <div className="relative flex-1 flex flex-col justify-end">
                 <textarea
                   value={input}
                   onChange={(event) => setInput(event.target.value)}
@@ -408,7 +408,7 @@ export default function AIChat() {
                   maxLength={2000}
                   rows={2}
                   disabled={sending}
-                  className="input min-h-14 w-full resize-none pb-6 disabled:bg-slate-50 disabled:cursor-not-allowed"
+                  className="input block min-h-14 w-full resize-none pb-6 disabled:bg-slate-50 disabled:cursor-not-allowed"
                 />
                 <span
                   className={`absolute bottom-2 right-3 text-[11px] font-mono select-none ${
@@ -423,7 +423,7 @@ export default function AIChat() {
                 <button
                   type="button"
                   onClick={handleStop}
-                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white transition-colors hover:bg-rose-700"
+                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white shadow-sm transition-colors hover:bg-rose-700 focus:outline-none focus:ring-4 focus:ring-rose-100"
                   aria-label="Dừng phản hồi"
                   title="Dừng phản hồi"
                 >
@@ -434,7 +434,7 @@ export default function AIChat() {
                   type="button"
                   onClick={() => send()}
                   disabled={!input.trim() || input.length > 2000 || sending}
-                  className="btn-primary flex h-14 shrink-0 items-center justify-center gap-2 px-5 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-jade-700 hover:bg-jade-800 text-white shadow-sm transition-all focus:outline-none focus:ring-4 focus:ring-jade-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-jade-700"
                   aria-label="Gửi tin nhắn"
                 >
                   <Send size={19} />
@@ -471,7 +471,7 @@ export default function AIChat() {
               </button>
             </div>
 
-            <div className="mt-3 max-h-[260px] overflow-y-auto space-y-1.5 pr-1">
+            <div className="mt-3 max-h-[260px] overflow-y-auto space-y-1.5 pr-1 thin-scrollbar">
               {loadingSessions ? (
                 <p className="text-xs text-slate-400 py-4 text-center">Đang tải danh sách...</p>
               ) : sessions.length === 0 ? (

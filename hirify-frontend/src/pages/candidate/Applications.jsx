@@ -196,26 +196,28 @@ export default function CandidateApplications() {
             <div className="text-sm space-y-3 text-slate-700">
               <div>
                 <span className="text-xs text-slate-400 block">Doanh nghiệp</span>
-                <p className="font-semibold text-slate-900 text-base">{interviewDetail.companyName}</p>
+                <p className="font-semibold text-slate-900 text-base">{interviewDetail.companyName || 'Doanh nghiệp'}</p>
               </div>
 
               <div>
                 <span className="text-xs text-slate-400 block">Vị trí ứng tuyển</span>
-                <p className="font-medium text-slate-800">{interviewDetail.jobTitle}</p>
+                <p className="font-medium text-slate-800">{interviewDetail.jobTitle || 'Vị trí tuyển dụng'}</p>
               </div>
 
               <div>
                 <span className="text-xs text-slate-400 block mb-1">Thời gian phỏng vấn</span>
                 <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl font-bold text-emerald-900 text-base flex items-center gap-2">
                   <Clock size={16} className="text-emerald-600" />
-                  {new Date(interviewDetail.interviewTime).toLocaleString('vi-VN')}
+                  {interviewDetail.interviewTime
+                    ? new Date(interviewDetail.interviewTime).toLocaleString('vi-VN')
+                    : 'Chưa xác định thời gian'}
                 </div>
               </div>
 
               <div>
                 <span className="text-xs text-slate-400 block mb-1">Hình thức / Địa điểm tham dự</span>
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl break-all text-xs">
-                  {interviewDetail.locationOrLink.startsWith('http') ? (
+                  {interviewDetail.locationOrLink?.startsWith('http') ? (
                     <a
                       href={interviewDetail.locationOrLink}
                       target="_blank"
@@ -225,7 +227,9 @@ export default function CandidateApplications() {
                       <Video size={15} /> Vào phòng phỏng vấn trực tuyến
                     </a>
                   ) : (
-                    <span className="font-medium text-slate-800">{interviewDetail.locationOrLink}</span>
+                    <span className="font-medium text-slate-800">
+                      {interviewDetail.locationOrLink || 'Chưa cập nhật địa điểm hoặc link phỏng vấn'}
+                    </span>
                   )}
                 </div>
               </div>

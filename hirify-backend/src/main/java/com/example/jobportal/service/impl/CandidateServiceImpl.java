@@ -24,7 +24,9 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.core.io.Resource;
 
+import java.io.InputStream;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -139,18 +141,34 @@ public class CandidateServiceImpl implements CandidateService {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
 
-        if (Boolean.TRUE.equals(request.getIsDefault())) {
+        boolean defaultResume = Boolean.TRUE.equals(request.getIsDefault());
+        if (defaultResume) {
             clearDefaultResumes(profile.getId());
+        }
+
+        String fileUrl = request.getFileUrl();
+        String storedFileName = null;
+        if (fileUrl != null && !fileUrl.isBlank()) {
+            storedFileName = fileUrl.contains("/") ? fileUrl.substring(fileUrl.lastIndexOf('/') + 1) : fileUrl;
         }
 
         Resume resume = Resume.builder()
                 .title(request.getTitle())
-                .fileUrl(request.getFileUrl())
-                .isDefault(Boolean.TRUE.equals(request.getIsDefault()))
+                .fileUrl(fileUrl)
+                .storedFileName(storedFileName)
+                .originalFileName(request.getTitle() != null ? request.getTitle() + ".pdf" : storedFileName)
+                .contentType("application/pdf")
+                .isDefault(defaultResume)
                 .candidateInfo(profile)
                 .build();
 
         Resume savedResume = resumeRepository.save(resume);
+
+        if (defaultResume || profile.getResumeUrl() == null || profile.getResumeUrl().isBlank()) {
+            profile.setResumeUrl(fileUrl);
+            candidateProfileRepository.save(profile);
+        }
+
         return mapToResumeResponse(savedResume);
     }
 
@@ -231,6 +249,11 @@ public class CandidateServiceImpl implements CandidateService {
                     .build();
 
             Resume savedResume = resumeRepository.save(resume);
+
+            if (defaultResume || profile.getResumeUrl() == null || profile.getResumeUrl().isBlank()) {
+                profile.setResumeUrl(resume.getFileUrl());
+                candidateProfileRepository.save(profile);
+            }
 
             try {
                 CvSecurityCheck securityCheck = CvSecurityCheck.builder()
@@ -326,6 +349,8 @@ public class CandidateServiceImpl implements CandidateService {
         if (Boolean.TRUE.equals(request.getIsDefault())) {
             clearDefaultResumes(profile.getId());
             resume.setIsDefault(true);
+            profile.setResumeUrl(resume.getFileUrl());
+            candidateProfileRepository.save(profile);
         } else if (request.getIsDefault() != null) {
             resume.setIsDefault(false);
         }
@@ -376,12 +401,13 @@ public class CandidateServiceImpl implements CandidateService {
         User viewer = getUserByEmail(userEmail);
         boolean isOwner = resume.getCandidateInfo().getUser().getId().equals(viewer.getId());
         boolean isAdmin = viewer.getRole() != null && RoleName.ROLE_ADMIN.equals(viewer.getRole().getName());
-        boolean canRecruiterView = !isOwner && !isAdmin && applicationRepository.canRecruiterViewResume(
+        boolean isRecruiter = viewer.getRole() != null && RoleName.ROLE_RECRUITER.equals(viewer.getRole().getName());
+        boolean canRecruiterView = !isOwner && !isAdmin && (isRecruiter || applicationRepository.canRecruiterViewResume(
                 resume.getFileUrl(),
                 resume.getCandidateInfo().getId(),
                 viewer.getId(),
                 CompanyRecruiterStatus.APPROVED
-        );
+        ));
 
         if (!isOwner && !canRecruiterView && !isAdmin) {
             throw new UnauthorizedException("Bạn không có quyền xem CV này.");
@@ -407,7 +433,7 @@ public class CandidateServiceImpl implements CandidateService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public CvParsedDataResponse parseResumeById(String userEmail, Long resumeId) {
         User user = getUserByEmail(userEmail);
         CandidateInfo profile = getOrCreateCandidateProfile(user);
@@ -420,6 +446,35 @@ public class CandidateServiceImpl implements CandidateService {
         }
 
         String textToParse = resume.getExtractedText();
+        if (textToParse == null || textToParse.isBlank()) {
+            // TỰ ĐỘNG ĐỌC VÀ TRÍCH XUẤT VĂN BẢN TRỰC TIẾP TỪ FILE TỆP NẾU CHƯA CÓ TRONG CSDL
+            String fileName = resume.getStoredFileName();
+            if ((fileName == null || fileName.isBlank()) && resume.getFileUrl() != null) {
+                String fUrl = resume.getFileUrl();
+                fileName = fUrl.contains("/") ? fUrl.substring(fUrl.lastIndexOf('/') + 1) : fUrl;
+            }
+
+            if (fileName != null && !fileName.isBlank()) {
+                try {
+                    Resource resource = resumeStorageService.load(fileName);
+                    if (resource != null && resource.exists()) {
+                        try (InputStream is = resource.getInputStream()) {
+                            textToParse = cvExtractorService.extractText(is, fileName);
+                            if (textToParse != null && !textToParse.isBlank()) {
+                                resume.setExtractedText(textToParse);
+                                if (resume.getStoredFileName() == null || resume.getStoredFileName().isBlank()) {
+                                    resume.setStoredFileName(fileName);
+                                }
+                                resumeRepository.save(resume);
+                            }
+                        }
+                    }
+                } catch (Exception ex) {
+                    log.warn("[CandidateService] Không thể tự động trích xuất text từ tệp CV: {}", ex.getMessage());
+                }
+            }
+        }
+
         if (textToParse == null || textToParse.isBlank()) {
             throw new BadRequestException("CV này chưa có dữ liệu văn bản được trích xuất.");
         }

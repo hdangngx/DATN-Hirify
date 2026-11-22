@@ -69,6 +69,15 @@ public class ResumeStorageServiceImpl implements ResumeStorageService {
             }
             Resource resource = new UrlResource(filePath.toUri());
             if (!resource.exists() || !resource.isReadable()) {
+                // Kiểm tra các thư mục uploads/resumes dự phòng (chạy từ thư mục gốc hoặc thư mục con)
+                Path fallback1 = Paths.get("uploads", "resumes").toAbsolutePath().resolve(storedFileName).normalize();
+                if (Files.exists(fallback1) && Files.isReadable(fallback1)) {
+                    return new UrlResource(fallback1.toUri());
+                }
+                Path fallback2 = Paths.get("hirify-backend", "uploads", "resumes").toAbsolutePath().resolve(storedFileName).normalize();
+                if (Files.exists(fallback2) && Files.isReadable(fallback2)) {
+                    return new UrlResource(fallback2.toUri());
+                }
                 throw new ResourceNotFoundException("CV", "file", storedFileName);
             }
             return resource;

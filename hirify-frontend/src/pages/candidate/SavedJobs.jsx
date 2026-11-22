@@ -2,6 +2,7 @@ import { Bookmark } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
 import JobCard from '../../components/JobCard'
+import Pagination from '../../components/Pagination'
 import publicJobService from '../../services/publicJobService'
 import savedJobsApi from '../../services/savedJobsApi'
 
@@ -9,6 +10,8 @@ export default function SavedJobs() {
   const [jobs, setJobs] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [page, setPage] = useState(0)
+  const PAGE_SIZE = 6
 
   useEffect(() => {
     loadJobs()
@@ -55,10 +58,23 @@ export default function SavedJobs() {
       {loading ? (
         <div className="card p-8 text-muted">Đang tải việc làm đã lưu...</div>
       ) : jobs.length > 0 ? (
-        <div className="grid gap-5 xl:grid-cols-2">
-          {jobs.map((job) => (
-            <JobCard key={job.id} job={job} isSaved={true} />
-          ))}
+        <div className="space-y-6">
+          <div className="grid gap-5 xl:grid-cols-2">
+            {jobs.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((job) => (
+              <JobCard key={job.id} job={job} isSaved={true} />
+            ))}
+          </div>
+          {jobs.length > PAGE_SIZE && (
+            <div className="overflow-hidden rounded-xl border border-slate-200">
+              <Pagination
+                page={page}
+                totalPages={Math.ceil(jobs.length / PAGE_SIZE)}
+                totalElements={jobs.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setPage}
+              />
+            </div>
+          )}
         </div>
       ) : (
         <div className="card p-12 text-center">

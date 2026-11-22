@@ -118,9 +118,11 @@ export default function NotificationDropdown() {
                 tabIndex={0}
                 onClick={() => openNotification(item)}
                 onKeyDown={(event) => handleNotificationKeyDown(event, item)}
-                className={`flex w-full gap-3 border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50 ${item.isRead ? 'bg-white' : 'bg-emerald-50'}`}
+                className={`flex items-start w-full gap-3 border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50 ${item.isRead ? 'bg-white' : 'bg-emerald-50'}`}
               >
-                <span className="mt-0.5 rounded-lg bg-white p-2 text-jade-700 shadow-sm"><Icon size={16} /></span>
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-jade-700 shadow-sm border border-slate-100">
+                  <Icon size={16} />
+                </span>
                 <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-ink">{item.title}</span><span className="mt-1 block text-xs leading-5 text-slate-600">{item.content}</span><span className="mt-1 block text-[11px] text-muted">{relativeTime(item.createdAt)}</span></span>
                 {!item.isRead && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-emerald-500" />}
                 <button
@@ -130,7 +132,7 @@ export default function NotificationDropdown() {
                   disabled={deletingId === item.id}
                   onClick={(event) => deleteNotification(event, item)}
                   onKeyDown={(event) => event.stopPropagation()}
-                  className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:cursor-wait disabled:opacity-50"
+                  className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:cursor-wait disabled:opacity-50"
                 >
                   <Trash2 size={16} />
                 </button>
