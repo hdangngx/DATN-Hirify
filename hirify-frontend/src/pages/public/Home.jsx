@@ -11,6 +11,8 @@ import {
   PenTool,
   UsersRound,
   Layers3,
+  Pause,
+  Play,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -45,10 +47,34 @@ export default function Home() {
   const [companies, setCompanies] = useState([])
   const [stats, setStats] = useState(emptyStats)
   const [loading, setLoading] = useState(true)
+  const [motionAllowed, setMotionAllowed] = useState(false)
+  const [effectEnabled, setEffectEnabled] = useState(true)
+  const [EmeraldBackground, setEmeraldBackground] = useState(null)
 
   useEffect(() => {
     loadHomeData()
   }, [])
+
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const syncPreference = () => setMotionAllowed(!preference.matches)
+    syncPreference()
+    preference.addEventListener('change', syncPreference)
+    return () => preference.removeEventListener('change', syncPreference)
+  }, [])
+
+  useEffect(() => {
+    if (!motionAllowed || !effectEnabled) return undefined
+    let active = true
+    import('../../components/graphics/EmeraldHorizonBackground')
+      .then(({ default: Background }) => {
+        if (active) setEmeraldBackground(() => Background)
+      })
+      .catch(() => {
+        // The CSS background is retained if the optional effect chunk fails.
+      })
+    return () => { active = false }
+  }, [motionAllowed, effectEnabled])
 
   async function loadHomeData() {
     try {
@@ -116,6 +142,9 @@ export default function Home() {
   return (
     <div className="job-market market-home">
       <section className="market-hero">
+        <div className="market-hero-visual" aria-hidden="true">
+          {motionAllowed && effectEnabled && EmeraldBackground && <EmeraldBackground />}
+        </div>
         <div className="container-page market-hero-grid">
           <div className="market-hero-copy" data-enter>
             <p className="market-kicker"><span /> Tuyển dụng tại Việt Nam</p>
@@ -172,6 +201,18 @@ export default function Home() {
             </div>
           </div>
         </div>
+        {motionAllowed && (
+          <button
+            type="button"
+            className="market-hero-effect-toggle"
+            onClick={() => setEffectEnabled((enabled) => !enabled)}
+            aria-label={effectEnabled ? 'Tắt hiệu ứng nền chuyển động' : 'Bật hiệu ứng nền chuyển động'}
+            title={effectEnabled ? 'Tắt hiệu ứng nền chuyển động' : 'Bật hiệu ứng nền chuyển động'}
+          >
+            {effectEnabled ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+            <span>{effectEnabled ? 'Tạm dừng hiệu ứng' : 'Bật hiệu ứng'}</span>
+          </button>
+        )}
       </section>
 
       {/* Ngành nghề nổi bật */}
