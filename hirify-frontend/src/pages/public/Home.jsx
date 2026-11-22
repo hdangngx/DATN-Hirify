@@ -108,9 +108,9 @@ export default function Home() {
 
   return (
     <>
-      <section className="overflow-hidden bg-[#eef1eb]">
+      <section className="bg-[#eef1eb]">
         <div className="container-page py-14 sm:py-18 lg:py-20">
-          <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1.12fr)_minmax(420px,.88fr)] lg:gap-14 xl:gap-20">
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,.88fr)] lg:gap-14 xl:gap-20">
             <div>
               <p className="mb-4 text-base font-semibold text-jade-700">
                 Nền tảng tuyển dụng dành cho thị trường Việt Nam
@@ -126,27 +126,35 @@ export default function Home() {
               </p>
               <form
                 onSubmit={submit}
-                className="mt-8 grid gap-3 rounded-xl border border-[#dce2d8] bg-white p-3 shadow-[0_12px_35px_rgba(40,50,38,0.07)] md:grid-cols-[minmax(0,1.5fr)_minmax(210px,.55fr)_auto]"
+                className="mt-8 grid grid-cols-1 gap-3 rounded-xl border border-[#dce2d8] bg-white p-3 shadow-[0_12px_35px_rgba(40,50,38,0.07)] sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto]"
               >
-                <label className="flex min-h-14 items-center gap-3 rounded-lg bg-[#f8f9f7] px-4">
-                  <Search size={18} className="shrink-0 text-jade-700" />
-                  <input
-                    value={keyword}
-                    onChange={(event) => setKeyword(event.target.value)}
-                    className="w-full bg-transparent text-base outline-none placeholder:text-[#929b90]"
-                    placeholder="Vị trí, kỹ năng hoặc công ty"
-                  />
-                </label>
-                <label className="flex min-h-14 items-center gap-3 rounded-lg bg-[#f8f9f7] px-4">
-                  <MapPin size={18} className="shrink-0 text-jade-700" />
-                  <input
-                    value={location}
-                    onChange={(event) => setLocation(event.target.value)}
-                    className="w-full bg-transparent text-base outline-none placeholder:text-[#929b90]"
-                    placeholder="Địa điểm"
-                  />
-                </label>
-                <button className="btn-primary min-h-14 px-6">
+                <div className="flex min-h-14 min-w-0 items-center gap-3 rounded-lg bg-[#f8f9f7] px-4 py-2">
+                  <Search size={18} className="shrink-0 text-jade-700" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <label htmlFor="home-keyword" className="block text-sm font-semibold text-ink">Từ khóa</label>
+                    <input
+                      id="home-keyword"
+                      value={keyword}
+                      onChange={(event) => setKeyword(event.target.value)}
+                      className="w-full min-w-0 rounded-sm bg-transparent text-base placeholder:text-muted"
+                      placeholder="Vị trí, kỹ năng hoặc công ty"
+                    />
+                  </div>
+                </div>
+                <div className="flex min-h-14 min-w-0 items-center gap-3 rounded-lg bg-[#f8f9f7] px-4 py-2">
+                  <MapPin size={18} className="shrink-0 text-jade-700" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <label htmlFor="home-location" className="block text-sm font-semibold text-ink">Địa điểm</label>
+                    <input
+                      id="home-location"
+                      value={location}
+                      onChange={(event) => setLocation(event.target.value)}
+                      className="w-full min-w-0 rounded-sm bg-transparent text-base placeholder:text-muted"
+                      placeholder="Ví dụ: Hà Nội"
+                    />
+                  </div>
+                </div>
+                <button className="btn-primary min-h-14 px-6 sm:col-span-2 lg:col-span-1">
                   Tìm việc
                   <ArrowRight size={16} />
                 </button>
@@ -243,7 +251,7 @@ export default function Home() {
               Chọn lĩnh vực bạn quan tâm để xem các vị trí phù hợp đang được tuyển dụng.
             </p>
           </div>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {categoryOptions.map((category) => (
               <Link
                 viewTransition
@@ -277,7 +285,7 @@ export default function Home() {
               Xem tất cả →
             </Link>
           </div>
-          <div className="mt-8 grid gap-5 lg:grid-cols-2">
+          <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-2">
             {jobs.map((job) => (
               <JobCard key={job.id} job={job} />
             ))}
@@ -290,7 +298,7 @@ export default function Home() {
 
       {/* Doanh nghiệp nổi bật */}
       <section className="bg-white py-18 sm:py-20">
-        <div className="container-page grid gap-12 lg:grid-cols-[minmax(320px,.62fr)_minmax(0,1.38fr)] lg:items-start xl:gap-16">
+        <div className="container-page grid grid-cols-1 gap-12 lg:grid-cols-[minmax(320px,.62fr)_minmax(0,1.38fr)] lg:items-start xl:gap-16">
           <div>
             <p className="text-base font-semibold text-jade-700">Doanh nghiệp nổi bật</p>
             <h2 className="section-title mt-2">Những nơi đang tìm kiếm nhân tài</h2>
@@ -300,7 +308,7 @@ export default function Home() {
               <ArrowRight size={15} />
             </Link>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {companies.map((company) => (
               <Link
                 viewTransition
@@ -327,7 +335,7 @@ export default function Home() {
                     </p>
                   </div>
                 </div>
-                <div className="mt-5 flex items-center justify-between gap-4 border-t border-[#edf0eb] pt-4 text-base text-muted">
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[#edf0eb] pt-4 text-base text-muted">
                   <span className="truncate">{company.address || 'Chưa cập nhật địa điểm'}</span>
                   <span className="shrink-0 font-semibold text-jade-700">
                     {company.openJobs ?? 0} vị trí mở
@@ -345,7 +353,7 @@ export default function Home() {
       {/* AI Assistant Banner */}
       <section className="bg-[#eef1eb] py-18 sm:py-20">
         <div className="container-page">
-          <div className="soft-surface grid gap-8 p-7 sm:p-9 lg:grid-cols-[1.15fr_.85fr] lg:items-center lg:p-10">
+          <div className="soft-surface grid grid-cols-1 gap-8 p-5 sm:p-9 lg:grid-cols-[1.15fr_.85fr] lg:items-center lg:p-10">
             <div>
               <div className="flex items-center gap-2 text-base font-semibold text-jade-700">
                 <Sparkles size={17} />

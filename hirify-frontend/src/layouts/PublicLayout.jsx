@@ -32,7 +32,7 @@ export default function PublicLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="public-layout min-h-screen bg-canvas">
       <header className="sticky top-0 z-40 border-b border-[#e1e5de] bg-white/96 backdrop-blur-md">
         <div className="container-page grid h-[84px] grid-cols-[1fr_auto_1fr] items-center gap-6 xl:gap-10">
           <div className="justify-self-start"><Logo /></div>

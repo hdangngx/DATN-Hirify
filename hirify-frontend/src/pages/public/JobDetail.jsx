@@ -224,6 +224,21 @@ export default function JobDetail() {
   const company = typeof job.company === 'object' ? job.company : null
   const companyName = getCompanyName(job)
   const companyId = company?.id || job.companyId
+  const applicationsClosed = Boolean(job.status && job.status !== 'PUBLISHED')
+
+  function renderApplyButton(className) {
+    return (
+      <button
+        type="button"
+        onClick={openApplyModal}
+        className={`btn-primary w-full ${className}`}
+        disabled={applicationsClosed}
+      >
+        Ứng tuyển ngay
+        <ArrowRight size={18} aria-hidden="true" />
+      </button>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-canvas pb-20">
@@ -253,7 +268,7 @@ export default function JobDetail() {
                   </div>
                 )}
                 <div className="min-w-0">
-                  <h1 className="max-w-4xl text-3xl font-semibold leading-tight tracking-[-0.035em] text-ink sm:text-4xl">
+                  <h1 className="max-w-4xl [overflow-wrap:anywhere] text-3xl font-semibold leading-tight tracking-[-0.035em] text-ink sm:text-4xl">
                     {job.title}
                   </h1>
                   {companyId ? (
@@ -291,11 +306,19 @@ export default function JobDetail() {
               </button>
             </div>
           </div>
+          <div className="mt-5 lg:hidden">
+            {renderApplyButton('sm:w-auto')}
+            {applicationsClosed && (
+              <p className="mt-3 text-sm text-[#9a5548]">
+                Tin tuyển dụng này hiện không nhận hồ sơ.
+              </p>
+            )}
+          </div>
         </div>
       </section>
 
-      <div className="container-page grid gap-8 py-10 lg:grid-cols-[minmax(0,1fr)_360px] xl:gap-10">
-        <main>
+      <div className="container-page grid grid-cols-1 gap-8 py-10 lg:grid-cols-[minmax(0,1fr)_360px] xl:gap-10">
+        <section aria-label="Thông tin việc làm" className="min-w-0">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Info
               icon={WalletCards}
@@ -351,7 +374,7 @@ export default function JobDetail() {
               </Section>
             )}
           </div>
-        </main>
+        </section>
 
         <aside>
           <div className="card sticky top-28 p-6">
@@ -362,20 +385,14 @@ export default function JobDetail() {
             <p className="mt-3 text-base leading-7 text-muted">
               Gửi CV của bạn trực tiếp tới nhà tuyển dụng trên Hirify.
             </p>
-            <button
-              type="button"
-              onClick={openApplyModal}
-              className="btn-primary mt-6 w-full"
-              disabled={job.status && job.status !== 'PUBLISHED'}
-            >
-              Ứng tuyển ngay
-              <ArrowRight size={18} />
-            </button>
-            {job.status && job.status !== 'PUBLISHED' && (
-              <p className="mt-3 text-sm text-[#9a5548]">
-                Tin tuyển dụng này hiện không nhận hồ sơ.
-              </p>
-            )}
+            <div className="hidden lg:block">
+              {renderApplyButton('mt-6')}
+              {applicationsClosed && (
+                <p className="mt-3 text-sm text-[#9a5548]">
+                  Tin tuyển dụng này hiện không nhận hồ sơ.
+                </p>
+              )}
+            </div>
 
             <div className="my-6 border-t border-[#e4e8e1]" />
             <Meta label="Công ty" value={companyName} />
