@@ -23,7 +23,7 @@ export default function Pagination({
   const changePage = (nextPage) => {
     if (nextPage < 0 || nextPage >= safeTotalPages || nextPage === safePage || !onPageChange) return
     onPageChange(nextPage)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({ top: 0 })
   }
 
   if (safeTotalPages === 0) return null

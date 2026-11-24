@@ -5,6 +5,7 @@ import Logo from '../components/Logo'
 import { useAuth } from '../context/AuthContext'
 import NotificationDropdown from '../components/NotificationDropdown'
 import './public-market.css'
+import './public-redesign.css'
 
 const navItems = [
   { to: '/', label: 'Trang chủ', end: true },
@@ -34,7 +35,7 @@ export default function PublicLayout() {
   }
 
   return (
-    <div className="public-layout min-h-screen bg-canvas">
+    <div className="public-layout public-redesign min-h-screen bg-canvas">
       <a href="#public-content" className="market-skip">Đến nội dung chính</a>
       <header
         className="market-header"

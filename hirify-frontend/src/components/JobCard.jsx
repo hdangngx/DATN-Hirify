@@ -34,6 +34,7 @@ const JobCard = ({
   onApply,
   showMatchDetails = true,
   compact = false,
+  presentation = 'default',
 }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -167,6 +168,20 @@ const JobCard = ({
     return 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300';
   };
 
+  // The public presentation is opt-in; Candidate cards retain their existing UI and matching controls.
+  if (presentation === 'editorial') return (
+    <article className="hx-job-card">
+      <div className="hx-job-brand"><span className="hx-company-monogram">{companyLogo ? <img src={companyLogo} alt="" loading="lazy" /> : <Building2 size={23} aria-hidden="true" />}</span><span>{companyName}</span>
+        <button type="button" onClick={handleSaveClick} disabled={saving} aria-pressed={isSaved} aria-label={isSaved ? `Bỏ lưu ${title}` : `Lưu ${title}`} className="hx-save">{isSaved ? <BookmarkCheck size={20} /> : <Bookmark size={20} />}</button>
+      </div>
+      <h3><Link viewTransition to={`/jobs/${id}`}>{title}</Link></h3>
+      <div className="hx-job-salary"><span>{formatSalary()}</span><small>Mức lương</small></div>
+      <ul className="hx-job-facts"><li><MapPin size={15} aria-hidden="true" />{location}</li><li><Briefcase size={15} aria-hidden="true" />{jobType}</li><li><Award size={15} aria-hidden="true" />{level}</li></ul>
+      {skillsList.length > 0 && <div className="hx-job-skills">{skillsList.slice(0, 4).map((skill, i) => <span key={i}>{skill}</span>)}{skillsList.length > 4 && <span>+{skillsList.length - 4}</span>}</div>}
+      <div className="hx-job-footer"><span><Clock size={14} aria-hidden="true" />{job.createdAt ? new Date(job.createdAt).toLocaleDateString('vi-VN') : 'Đang tuyển'}</span><Link viewTransition to={`/jobs/${id}`}>Xem việc làm <ArrowUpRight size={17} aria-hidden="true" /></Link></div>
+    </article>
+  );
+
   return (
     <div
       className={`market-job-card group relative bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 dark:hover:border-emerald-500/50 hover:shadow-xl hover:shadow-emerald-950/5 transition-all duration-300 overflow-hidden ${
@@ -196,6 +211,9 @@ const JobCard = ({
 
         {/* Action Button: Save Job */}
         <button
+          type="button"
+          aria-label="Lưu việc làm"
+          aria-pressed={isSaved}
           onClick={handleSaveClick}
           disabled={saving}
           title={isSaved ? 'Bỏ lưu việc làm' : 'Lưu việc làm'}
