@@ -49,13 +49,13 @@ public class CvParsingServiceImpl implements CvParsingService {
     );
 
     // GIỮ NGUYÊN 100% DANH SÁCH MODEL THEO HỆ THỐNG
-    @Value("${ai.gemini.api-key:}")
+    @Value("${app.ai.gemini.api-key:${ai.gemini.api-key:}}")
     private String apiKey;
 
-    @Value("${ai.gemini.model:gemini-3.5-flash-lite}")
+    @Value("${app.ai.gemini.model:${ai.gemini.model:gemini-3.5-flash-lite}}")
     private String primaryModel;
 
-    @Value("${ai.gemini.fallback-models:gemini-3.8-flash,gemini-3.6-flash,gemini-3.1-flash-lite}")
+    @Value("${app.ai.gemini.fallback-models:${ai.gemini.fallback-models:gemini-3.8-flash,gemini-3.6-flash,gemini-3.1-flash-lite}}")
     private String fallbackModelsStr;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
