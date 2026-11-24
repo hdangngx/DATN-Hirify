@@ -36,16 +36,16 @@ public class ChatRateLimiterServiceImpl implements ChatRateLimiterService {
     @Autowired(required = false)
     private StringRedisTemplate redisTemplate;
 
-    @Value("${app.rate-limit.chat.enabled:true}")
+    @Value("${app.ai.rate-limit.chat.enabled:${app.rate-limit.chat.enabled:true}}")
     private boolean enabled = true;
 
-    @Value("${app.rate-limit.chat.user-max-requests:10}")
+    @Value("${app.ai.rate-limit.chat.user-max-requests:${app.rate-limit.chat.user-max-requests:10}}")
     private int userMaxRequests = 10;
 
-    @Value("${app.rate-limit.chat.ip-max-requests:20}")
+    @Value("${app.ai.rate-limit.chat.ip-max-requests:${app.rate-limit.chat.ip-max-requests:20}}")
     private int ipMaxRequests = 20;
 
-    @Value("${app.rate-limit.chat.window-seconds:60}")
+    @Value("${app.ai.rate-limit.chat.window-seconds:${app.rate-limit.chat.window-seconds:60}}")
     private int windowSeconds = 60;
 
     // Bộ nhớ dự phòng In-Memory khi Redis không khả dụng

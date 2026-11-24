@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
   servlet:
     encoding:
       charset: UTF-8
@@ -56,11 +56,13 @@ app:
     secret: ${JWT_SECRET:9a2f8c4e7b1d3f6a8c0e2b4d6f8a1c3e5b7d9f0a2c4e6b8d0e2f4a6c8b0d2e4f}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
 
-  # BỔ SUNG: Cấu hình thời gian hết hạn (TTL) và số lần thử sai cho OTP
+  # BỔ SUNG: Cấu hình thời gian hết hạn (TTL) và số lần thử sai cho OTP & Reset Token
   otp:
     expiration-ms: ${OTP_EXPIRATION_MS:180000} # 3 phút (180.000 ms)
     resend-cooldown-ms: ${OTP_RESEND_COOLDOWN_MS:60000} # 60 giây
     max-attempts: ${OTP_MAX_ATTEMPTS:5}        # Giới hạn 5 lần nhập sai
+  reset-token:
+    expiration-ms: ${RESET_TOKEN_EXPIRATION_MS:600000} # 10 phút (600.000 ms)
 
   ai:
     matching:
@@ -83,6 +85,19 @@ app:
         user-max-requests: ${CHAT_RATE_LIMIT_USER_MAX:10}
         ip-max-requests: ${CHAT_RATE_LIMIT_IP_MAX:20}
         window-seconds: ${CHAT_RATE_LIMIT_WINDOW_SECONDS:60}
+    executor:
+      stream:
+        core-size: ${AI_EXECUTOR_STREAM_CORE_SIZE:8}
+        max-size: ${AI_EXECUTOR_STREAM_MAX_SIZE:32}
+        queue-capacity: ${AI_EXECUTOR_STREAM_QUEUE_CAPACITY:64}
+      matching:
+        core-size: ${AI_EXECUTOR_MATCHING_CORE_SIZE:4}
+        max-size: ${AI_EXECUTOR_MATCHING_MAX_SIZE:16}
+        queue-capacity: ${AI_EXECUTOR_MATCHING_QUEUE_CAPACITY:100}
+      cv-parsing:
+        core-size: ${AI_EXECUTOR_CV_PARSING_CORE_SIZE:2}
+        max-size: ${AI_EXECUTOR_CV_PARSING_MAX_SIZE:8}
+        queue-capacity: ${AI_EXECUTOR_CV_PARSING_QUEUE_CAPACITY:50}
 
 springdoc:
   api-docs:

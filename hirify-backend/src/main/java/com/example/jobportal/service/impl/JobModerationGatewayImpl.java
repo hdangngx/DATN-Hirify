@@ -21,16 +21,16 @@ import java.util.Objects;
 @SuppressWarnings("null")
 public class JobModerationGatewayImpl implements JobModerationGateway {
 
-    @Value("${ml.moderation.enabled:false}")
+    @Value("${app.ai.moderation.enabled:${ml.moderation.enabled:false}}")
     private boolean enabled;
 
-    @Value("${ml.moderation.base-url:http://127.0.0.1:8091}")
+    @Value("${app.ai.moderation.base-url:${ml.moderation.base-url:http://127.0.0.1:8091}}")
     private String baseUrl;
 
-    @Value("${ml.moderation.api-key:}")
+    @Value("${app.ai.moderation.api-key:${ml.moderation.api-key:}}")
     private String apiKey;
 
-    @Value("${ml.moderation.timeout-ms:2000}")
+    @Value("${app.ai.moderation.timeout-ms:${ml.moderation.timeout-ms:2000}}")
     private int timeoutMs;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -39,7 +39,7 @@ public class JobModerationGatewayImpl implements JobModerationGateway {
     public ModerationDecision checkJob(String jobText) {
         // 1. Kiểm tra Feature Flag bật/tắt (Mục 6.1)
         if (!enabled) {
-            log.debug("[JobModerationGateway] ML Moderation đang tắt theo cấu hình (ml.moderation.enabled=false).");
+            log.debug("[JobModerationGateway] ML Moderation đang tắt theo cấu hình (app.ai.moderation.enabled=false).");
             return ModerationDecision.unavailable("Service ML nội bộ đang tắt");
         }
 
