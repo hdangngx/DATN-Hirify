@@ -242,7 +242,7 @@ export default function JobDetail() {
   }
 
   return (
-    <div className="job-market market-detail min-h-screen pb-20">
+    <div className="job-market market-detail min-h-screen pb-6 lg:pb-20">
       <section className="market-detail-banner">
         <div className="container-page market-detail-heading" data-enter>
           <Link
@@ -295,6 +295,7 @@ export default function JobDetail() {
                 type="button"
                 onClick={toggleSaved}
                 disabled={saving}
+                aria-pressed={saved}
                 className={saved ? 'btn-primary' : 'btn-secondary'}
               >
                 <Bookmark size={18} fill={saved ? 'currentColor' : 'none'} />
@@ -307,14 +308,9 @@ export default function JobDetail() {
               </button>
             </div>
           </div>
-          <div className="mt-5 lg:hidden">
-            {renderApplyButton('sm:w-auto')}
-            {applicationsClosed && (
-              <p className="mt-3 text-sm text-[#9a5548]">
-                Tin tuyển dụng này hiện không nhận hồ sơ.
-              </p>
-            )}
-          </div>
+          {applicationsClosed && (
+            <p className="market-mobile-closed lg:hidden">Tin tuyển dụng này hiện không nhận hồ sơ.</p>
+          )}
         </div>
       </section>
 
@@ -343,25 +339,26 @@ export default function JobDetail() {
             />
           </div>
 
-          <div className="mt-8 space-y-5">
-            <Section title="Mô tả công việc">
+          <nav className="hx-detail-nav" aria-label="Nội dung việc làm"><a href="#job-description">Mô tả</a>{requirementItems.length > 0 && <a href="#job-requirements">Yêu cầu</a>}{benefitItems.length > 0 && <a href="#job-benefits">Quyền lợi</a>}{skills.length > 0 && <a href="#job-skills">Kỹ năng</a>}</nav>
+          <div>
+            <Section id="job-description" title="Mô tả công việc">
               <TextContent value={job.description} />
             </Section>
 
             {requirementItems.length > 0 && (
-              <Section title="Yêu cầu ứng viên">
+              <Section id="job-requirements" title="Yêu cầu ứng viên">
                 <BulletList items={requirementItems} />
               </Section>
             )}
 
             {benefitItems.length > 0 && (
-              <Section title="Quyền lợi">
+              <Section id="job-benefits" title="Quyền lợi">
                 <BulletList items={benefitItems} />
               </Section>
             )}
 
             {skills.length > 0 && (
-              <Section title="Kỹ năng liên quan">
+              <Section id="job-skills" title="Kỹ năng liên quan">
                 <div className="flex flex-wrap gap-2.5">
                   {skills.map((skill) => (
                     <span
@@ -400,6 +397,7 @@ export default function JobDetail() {
               {job.jobType && <Meta label="Hình thức" value={jobLabel(jobTypes, job.jobType)} />}
               {job.level && <Meta label="Cấp bậc" value={job.level} />}
             </div>
+            <p className="hx-apply-note"><FileText size={16} aria-hidden="true" />Chọn CV và thêm lời nhắn trước khi gửi hồ sơ.</p>
           </div>
         </aside>
       </div>
@@ -418,15 +416,25 @@ export default function JobDetail() {
             </div>
             <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
               {relatedJobs.map((item) => (
-                <JobCard key={item.id} job={item} />
+                <JobCard presentation="editorial" key={item.id} job={item} />
               ))}
             </div>
           </div>
         </section>
       )}
 
+      {!applicationsClosed && (
+        <div className="market-mobile-apply lg:hidden">
+          <div className="container-page">
+            <span className="hx-mobile-salary">{formatSalary(job.minSalary, job.maxSalary)}</span>
+            {renderApplyButton('')}
+          </div>
+        </div>
+      )}
+
       {/* Modal Ứng tuyển */}
       <Modal
+        animated
         open={applyOpen}
         onClose={() => {
           if (applying) return
@@ -583,9 +591,9 @@ function Info({ icon: Icon, label, value }) {
   )
 }
 
-function Section({ title, children }) {
+function Section({ id, title, children }) {
   return (
-    <section className="card market-detail-section">
+    <section id={id} className="card market-detail-section">
       <h2 className="market-detail-section-title">{title}</h2>
       <div className="market-detail-section-body">{children}</div>
     </section>

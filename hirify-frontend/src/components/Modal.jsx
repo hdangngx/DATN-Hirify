@@ -1,17 +1,27 @@
 import { X } from 'lucide-react'
 import { useId, useLayoutEffect, useRef } from 'react'
+import { closeAnimatedDialog } from '../utils/publicMotion'
 
-export default function Modal({ open, ...props }) {
-  return open ? <OpenModal {...props} /> : null
+export default function Modal({ open, animated = false, ...props }) {
+  return animated ? <OpenModal {...props} open={open} animated /> : open ? <OpenModal {...props} /> : null
 }
 
-function OpenModal({ onClose, title, children, footer }) {
+function OpenModal({ onClose, title, children, footer, open = true, animated = false }) {
   const dialog = useRef(null)
   const titleId = useId()
 
   useLayoutEffect(() => {
     const element = dialog.current
-    element.showModal()
+    if (open) {
+      element.removeAttribute('data-closing')
+      if (!element.open) element.showModal()
+    } else if (element.open) {
+      closeAnimatedDialog(element)
+    }
+  }, [open])
+
+  useLayoutEffect(() => {
+    const element = dialog.current
     return () => element.close()
   }, [])
 
@@ -19,7 +29,7 @@ function OpenModal({ onClose, title, children, footer }) {
     <dialog
       ref={dialog}
       aria-labelledby={titleId}
-      className="market-dialog"
+      className={`market-dialog ${animated ? 'hx-animated-dialog' : ''}`}
       onCancel={(event) => {
         event.preventDefault()
         onClose()
