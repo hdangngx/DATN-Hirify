@@ -1,36 +1,44 @@
 import {
+  ArrowRight,
   Bot,
+  BriefcaseBusiness,
+  Check,
+  Code2,
+  Compass,
+  Copy,
+  FileText,
+  Menu,
+  MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Search,
   Send,
   Sparkles,
-  UserRound,
-  LoaderCircle,
   Square,
-  MessageSquare,
   Trash2,
-  Plus,
-  Clock,
-  Copy,
-  Check,
+  X,
 } from 'lucide-react'
-import { useEffect, useRef, useState, useCallback } from 'react'
-import PageHeader from '../../components/PageHeader'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import AIMarkdown from '../../components/AIMarkdown'
 import { useAuth } from '../../context/AuthContext'
 import chatApi from '../../services/chatApi'
-import AIMarkdown from '../../components/AIMarkdown'
+import './ai-chat-p25b.css'
 
 const configs = {
   candidate: {
     eyebrow: 'Career Assistant',
     title: 'Trợ lý nghề nghiệp của bạn',
     description: 'Tư vấn CV, kỹ năng, phỏng vấn và định hướng nghề nghiệp cùng Hirify AI.',
-    name: 'Hirify Career Assistant',
+    name: 'Hirify Career AI',
+    roleLabel: 'Ứng viên',
     welcome: (name) =>
       `Chào ${name || 'bạn'}! Mình là trợ lý nghề nghiệp của Hirify. Bạn muốn được tư vấn về CV, kỹ năng, phỏng vấn hay định hướng công việc?`,
     suggestions: [
-      'Hướng dẫn viết CV cho sinh viên IT',
-      'Cần kỹ năng gì để trở thành Java Backend Developer?',
-      'Gợi ý lộ trình học Spring Boot',
-      'Cách chuẩn bị cho buổi phỏng vấn đầu tiên',
+      { text: 'Hướng dẫn viết CV cho sinh viên IT', icon: FileText },
+      { text: 'Cần kỹ năng gì để trở thành Java Backend Developer?', icon: Code2 },
+      { text: 'Gợi ý lộ trình học Spring Boot', icon: Compass },
+      { text: 'Cách chuẩn bị cho buổi phỏng vấn đầu tiên', icon: BriefcaseBusiness },
     ],
     features: ['Tư vấn CV', 'Định hướng nghề nghiệp', 'Phát triển kỹ năng', 'Chuẩn bị phỏng vấn'],
   },
@@ -38,17 +46,65 @@ const configs = {
     eyebrow: 'Recruitment Assistant',
     title: 'Trợ lý tuyển dụng của bạn',
     description: 'Hỗ trợ xây dựng tin tuyển dụng, phỏng vấn và quản lý quy trình tuyển dụng.',
-    name: 'Hirify Recruitment Assistant',
+    name: 'Hirify Recruitment AI',
+    roleLabel: 'Nhà tuyển dụng',
     welcome: (name) =>
       `Chào ${name || 'bạn'}! Mình là trợ lý tuyển dụng của Hirify. Mình có thể giúp bạn viết JD, lên kế hoạch tuyển dụng hoặc chuẩn bị câu hỏi phỏng vấn.`,
     suggestions: [
-      'Viết JD tuyển dụng Java Backend Developer',
-      'Gợi ý câu hỏi phỏng vấn lập trình viên',
-      'Cách đánh giá ứng viên phù hợp',
-      'Viết email mời ứng viên phỏng vấn',
+      { text: 'Viết JD tuyển dụng Java Backend Developer', icon: FileText },
+      { text: 'Gợi ý câu hỏi phỏng vấn lập trình viên', icon: Code2 },
+      { text: 'Cách đánh giá ứng viên phù hợp', icon: Compass },
+      { text: 'Viết email mời ứng viên phỏng vấn', icon: BriefcaseBusiness },
     ],
     features: ['Soạn mô tả công việc', 'Tư vấn tuyển dụng', 'Câu hỏi phỏng vấn', 'Quy trình tuyển dụng'],
   },
+}
+
+function AiIdentityEmblem({ size = 64 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 72 72"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="36" cy="36" r="34" fill="#18251d" />
+      <g className="p25b-aura-ring">
+        <circle cx="36" cy="36" r="31" stroke="#4b7f54" strokeWidth="1" opacity="0.45" />
+      </g>
+      <g className="p25b-orbit-slow">
+        <circle
+          cx="36"
+          cy="36"
+          r="25"
+          stroke="#6ab878"
+          strokeWidth="1.2"
+          strokeDasharray="7 6"
+          opacity="0.7"
+        />
+        <circle cx="36" cy="11" r="2.8" fill="#9de0aa" />
+      </g>
+      <g className="p25b-orbit-rev">
+        <circle
+          cx="36"
+          cy="36"
+          r="17.5"
+          stroke="#9de0aa"
+          strokeWidth="1"
+          strokeDasharray="3 5"
+          opacity="0.48"
+        />
+      </g>
+      <g className="p25b-core-beat">
+        <rect x="26" y="26" width="20" height="20" rx="6.5" fill="#3f6d47" />
+        <path
+          d="M36 29.5L37.6 34.4L42.5 36L37.6 37.6L36 42.5L34.4 37.6L29.5 36L34.4 34.4L36 29.5Z"
+          fill="#f4f8f3"
+        />
+      </g>
+    </svg>
+  )
 }
 
 export default function AIChat() {
@@ -62,20 +118,62 @@ export default function AIChat() {
   const [sessions, setSessions] = useState([])
   const [currentSessionId, setCurrentSessionId] = useState(null)
   const [loadingSessions, setLoadingSessions] = useState(true)
-
-  // State tiện ích Copy
+  const [sessionError, setSessionError] = useState('')
+  const [sessionSearch, setSessionSearch] = useState('')
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
+  const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false)
   const [copiedIndex, setCopiedIndex] = useState(null)
 
   const scrollRef = useRef(null)
+  const composerRef = useRef(null)
   const abortControllerRef = useRef(null)
   const isSendingRef = useRef(false)
 
+  const composerId = useId()
+  const sessionSearchId = useId()
+
+  // Sync visualViewport height on iPhone Safari when soft keyboard opens/closes
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const updateViewportHeight = () => {
+      document.documentElement.style.setProperty('--p25b-vvh', `${vv.height}px`)
+    }
+    updateViewportHeight()
+    vv.addEventListener('resize', updateViewportHeight)
+    vv.addEventListener('scroll', updateViewportHeight)
+    return () => {
+      vv.removeEventListener('resize', updateViewportHeight)
+      vv.removeEventListener('scroll', updateViewportHeight)
+      document.documentElement.style.removeProperty('--p25b-vvh')
+    }
+  }, [])
+
+  // Auto-resize composer textarea cleanly
+  useEffect(() => {
+    const el = composerRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`
+  }, [input])
+
+  // Auto-scroll stream on new messages (keep top visible on welcome screen)
   useEffect(() => {
     const element = scrollRef.current
-    if (element) {
-      element.scrollTop = element.scrollHeight
-    }
+    if (!element) return
+    const hasUserMessage = messages.some((m) => m.role === 'user')
+    element.scrollTop = hasUserMessage ? element.scrollHeight : 0
   }, [messages, sending])
+
+  // Close mobile drawer on Escape
+  useEffect(() => {
+    if (!mobileDrawerOpen) return
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileDrawerOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [mobileDrawerOpen])
 
   const formatBackendMessages = useCallback((rawMessages) => {
     if (!Array.isArray(rawMessages) || rawMessages.length === 0) return []
@@ -87,44 +185,53 @@ export default function AIChat() {
     }))
   }, [])
 
-  const loadSessions = useCallback(async (autoSelectLatest = false) => {
-    try {
-      setLoadingSessions(true)
-      const data = await chatApi.getSessions(0, 50)
-      const sessionList = data?.content || (Array.isArray(data) ? data : [])
-      setSessions(sessionList)
+  const loadSessions = useCallback(
+    async (autoSelectLatest = false) => {
+      try {
+        setLoadingSessions(true)
+        setSessionError('')
+        const data = await chatApi.getSessions(0, 50)
+        const sessionList = data?.content || (Array.isArray(data) ? data : [])
+        setSessions(sessionList)
 
-      if (autoSelectLatest && sessionList.length > 0) {
-        const latestSession = sessionList[0]
-        setCurrentSessionId(latestSession.id)
-        const detail = await chatApi.getSessionDetail(latestSession.id)
-        const parsedMsgs = formatBackendMessages(detail?.messages)
-        if (parsedMsgs.length > 0) {
-          setMessages(parsedMsgs)
-        } else {
+        if (autoSelectLatest && sessionList.length > 0) {
+          const latestSession = sessionList[0]
+          setCurrentSessionId(latestSession.id)
+          const detail = await chatApi.getSessionDetail(latestSession.id)
+          const parsedMsgs = formatBackendMessages(detail?.messages)
+          if (parsedMsgs.length > 0) {
+            setMessages(parsedMsgs)
+          } else {
+            setMessages([{ role: 'assistant', text: config.welcome(user?.name) }])
+          }
+        } else if (autoSelectLatest && sessionList.length === 0) {
           setMessages([{ role: 'assistant', text: config.welcome(user?.name) }])
         }
-      } else if (autoSelectLatest && sessionList.length === 0) {
-        setMessages([{ role: 'assistant', text: config.welcome(user?.name) }])
+      } catch (err) {
+        console.error('Lỗi khi tải danh sách phiên trò chuyện:', err)
+        setSessionError('Không thể tải lịch sử trò chuyện.')
+        if (autoSelectLatest) {
+          setMessages([{ role: 'assistant', text: config.welcome(user?.name) }])
+        }
+      } finally {
+        setLoadingSessions(false)
       }
-    } catch (err) {
-      console.error('Lỗi khi tải danh sách phiên trò chuyện:', err)
-      if (autoSelectLatest) {
-        setMessages([{ role: 'assistant', text: config.welcome(user?.name) }])
-      }
-    } finally {
-      setLoadingSessions(false)
-    }
-  }, [config, formatBackendMessages, user?.name])
+    },
+    [config, formatBackendMessages, user?.name]
+  )
 
   useEffect(() => {
     loadSessions(true)
   }, [loadSessions])
 
   const handleSelectSession = async (sessionId) => {
-    if (isSendingRef.current || sending || currentSessionId === sessionId) return
+    if (isSendingRef.current || sending || currentSessionId === sessionId) {
+      setMobileDrawerOpen(false)
+      return
+    }
     try {
       setCurrentSessionId(sessionId)
+      setMobileDrawerOpen(false)
       const detail = await chatApi.getSessionDetail(sessionId)
       const parsedMsgs = formatBackendMessages(detail?.messages)
       if (parsedMsgs.length > 0) {
@@ -142,6 +249,7 @@ export default function AIChat() {
     setCurrentSessionId(null)
     setMessages([{ role: 'assistant', text: config.welcome(user?.name) }])
     setInput('')
+    setMobileDrawerOpen(false)
   }
 
   const handleDeleteSession = async (e, sessionId) => {
@@ -168,7 +276,6 @@ export default function AIChat() {
     setSending(false)
   }
 
-  // Tiện ích sao chép câu trả lời
   const handleCopy = (text, index) => {
     if (!text) return
     navigator.clipboard.writeText(text).then(() => {
@@ -201,7 +308,6 @@ export default function AIChat() {
         onMeta: (newSessionId) => {
           if (newSessionId && !currentSessionId) {
             setCurrentSessionId(newSessionId)
-            // 👉 Cập nhật danh sách lịch sử bên phải NGAY LẬP TỨC khi phiên vừa được tạo
             loadSessions(false)
           }
         },
@@ -250,7 +356,6 @@ export default function AIChat() {
               return next
             })
           }
-          // 👉 ĐƯA NÚT VỀ GỬI VÀ LOAD LẠI TIÊU ĐỀ PHIÊN TỨC THÌ
           isSendingRef.current = false
           setSending(false)
           loadSessions(false)
@@ -279,279 +384,403 @@ export default function AIChat() {
     }
   }
 
+  const handleFormSubmit = (event) => {
+    event.preventDefault()
+    if (!sending && input.trim() && input.length <= 2000) {
+      send()
+    }
+  }
+
+  // IME-safe Enter-to-submit
+  const handleComposerKeyDown = (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault()
+      if (event.nativeEvent?.isComposing || event.keyCode === 229) {
+        return
+      }
+      if (!sending && input.trim() && input.length <= 2000) {
+        send()
+      }
+    }
+  }
+
+  const filteredSessions = useMemo(() => {
+    const q = sessionSearch.trim().toLowerCase()
+    if (!q) return sessions
+    return sessions.filter((s) => (s.title || 'Đoạn hội thoại').toLowerCase().includes(q))
+  }, [sessions, sessionSearch])
+
+  const activeSession = sessions.find((s) => s.id === currentSessionId)
+  const hasConversation = messages.some((m) => m.role === 'user')
+
   return (
-    <div>
-      <PageHeader
-        eyebrow={config.eyebrow}
-        title={config.title}
-        description={config.description}
+    <div className={`p25b-chat ${desktopSidebarCollapsed ? 'is-sidebar-collapsed' : ''}`}>
+      {/* Mobile Drawer Backdrop */}
+      <div
+        className={`p25b-sidebar-backdrop ${mobileDrawerOpen ? 'is-open' : ''}`}
+        onClick={() => setMobileDrawerOpen(false)}
+        aria-hidden="true"
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px] items-start">
-        {/* Khung chat chính cố định chuẩn 1050px (tương ứng chiều dọc 5 đoạn chat + gợi ý câu hỏi + AI hỗ trợ) */}
-        <section className="card flex flex-col overflow-hidden min-h-0 h-[740px] xl:h-[1050px] xl:max-h-[1050px]">
-          <div className="flex shrink-0 items-center gap-3 border-b border-slate-100 p-4 sm:px-6">
-            <div className="grid h-11 w-11 place-items-center rounded-xl bg-jade-400 text-white">
-              <Bot size={21} />
+      {/* ══════════════ LEFT CONVERSATION SIDEBAR ══════════════ */}
+      <aside
+        className={`p25b-sidebar ${mobileDrawerOpen ? 'is-open' : ''}`}
+        aria-label="Lịch sử trò chuyện"
+      >
+        <div className="p25b-sidebar-head">
+          <div className="p25b-brand-row">
+            <div className="p25b-brand-id">
+              <AiIdentityEmblem size={36} />
+              <div>
+                <h2 className="p25b-brand-title">{config.name}</h2>
+                <span className="p25b-role-chip">{config.roleLabel}</span>
+              </div>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-base font-semibold text-ink">{config.name}</p>
-              <p className="text-sm text-jade-700">Trợ lý AI · Gemini Stream</p>
-            </div>
-            <span className="hidden rounded-full bg-jade-50 px-3 py-1.5 text-xs font-semibold text-jade-800 sm:block">
-              {role === 'recruiter' ? 'Recruiter' : 'Candidate'}
-            </span>
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(false)}
+              className="p25b-sidebar-close"
+              aria-label="Đóng lịch sử trò chuyện"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
           </div>
 
-          <div
-            ref={scrollRef}
-            className="min-h-0 flex-1 space-y-5 overflow-y-auto bg-slate-50/60 p-4 sm:p-6 thin-scrollbar"
-            aria-live="polite"
+          <button
+            type="button"
+            onClick={handleNewChat}
+            disabled={sending}
+            className="p25b-new-btn"
           >
-            {messages.map((message, index) => (
-              <div
-                key={index}
-                className={`flex items-start gap-3 ${message.role === 'user' ? 'justify-end' : ''}`}
-              >
-                {message.role === 'assistant' && (
-                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-jade-400 text-white">
-                    <Bot size={17} />
-                  </div>
-                )}
-                <div className={`max-w-[85%] ${message.role === 'user' ? 'items-end' : 'items-start'} flex flex-col`}>
-                  <div
-                    className={`w-full break-words rounded-2xl px-4 py-3 text-base leading-7 ${
-                      message.role === 'user'
-                        ? 'rounded-tr-md bg-slate-950 text-white whitespace-pre-wrap'
-                        : message.error
-                        ? 'rounded-tl-md border border-red-200 bg-red-50 text-red-700 whitespace-pre-wrap'
-                        : 'rounded-tl-md border border-slate-200 bg-white text-slate-700 shadow-xs'
-                    }`}
+            <Plus size={16} aria-hidden="true" />
+            Cuộc trò chuyện mới
+          </button>
+
+          <search className="p25b-sidebar-search">
+            <label htmlFor={sessionSearchId} className="sr-only">
+              Tìm kiếm cuộc trò chuyện
+            </label>
+            <Search size={14} className="p25b-sidebar-search-icon" aria-hidden="true" />
+            <input
+              id={sessionSearchId}
+              type="search"
+              value={sessionSearch}
+              onChange={(e) => setSessionSearch(e.target.value)}
+              placeholder="Tìm lịch sử..."
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="p25b-sidebar-search-input"
+            />
+          </search>
+        </div>
+
+        <div className="p25b-sessions-scroll thin-scrollbar">
+          <div className="p25b-sessions-label">Lịch sử ({filteredSessions.length})</div>
+
+          {loadingSessions ? (
+            <div style={{ padding: '6px 8px', display: 'grid', gap: 8 }}>
+              {[...Array(5)].map((_, i) => (
+                <div
+                  key={i}
+                  className="p25b-skel-pulse"
+                  style={{
+                    height: 36,
+                    borderRadius: 9,
+                    background: 'rgba(255,255,255,0.08)',
+                  }}
+                />
+              ))}
+            </div>
+          ) : sessionError ? (
+            <p style={{ fontSize: '0.75rem', color: '#f3b2ad', padding: '12px 10px', margin: 0 }}>
+              {sessionError}
+            </p>
+          ) : filteredSessions.length === 0 ? (
+            <p style={{ fontSize: '0.75rem', color: '#8ca891', padding: '14px 10px', margin: 0 }}>
+              {sessions.length === 0
+                ? 'Chưa có phiên trò chuyện nào.'
+                : 'Không tìm thấy phiên phù hợp.'}
+            </p>
+          ) : (
+            filteredSessions.map((sess) => {
+              const isActive = currentSessionId === sess.id
+              return (
+                <div
+                  key={sess.id}
+                  className={`p25b-session-row ${isActive ? 'is-active' : ''}`}
+                >
+                  <button
+                    type="button"
+                    disabled={sending}
+                    onClick={() => handleSelectSession(sess.id)}
+                    className="p25b-session-btn"
+                    title={sess.title || 'Đoạn hội thoại'}
                   >
-                    {message.role === 'assistant' && !message.error ? (
-                      message.text ? (
-                        <AIMarkdown content={message.text} />
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 text-sm text-slate-400 animate-pulse">
-                          <LoaderCircle size={14} className="animate-spin text-jade-600" />
-                          Đang chuẩn bị câu trả lời...
-                        </span>
-                      )
-                    ) : (
-                      message.text
-                    )}
-                  </div>
-
-                  {/* Thanh công cụ Copy & Feedback dưới mỗi câu trả lời AI (Mục 6.1) */}
-                  {message.role === 'assistant' && !message.error && message.text && (
-                    <div className="mt-1.5 flex items-center gap-1 text-slate-400 pl-1">
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(message.text, index)}
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs hover:bg-slate-200/60 hover:text-slate-700 transition"
-                        title="Sao chép nội dung"
-                      >
-                        {copiedIndex === index ? (
-                          <>
-                            <Check size={13} className="text-emerald-600" />
-                            <span className="text-emerald-600 font-medium">Đã chép</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={13} />
-                            <span>Sao chép</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  )}
+                    <MessageSquare
+                      size={14}
+                      aria-hidden="true"
+                      style={{ flexShrink: 0, opacity: 0.8 }}
+                    />
+                    <span className="p25b-session-title">
+                      {sess.title || 'Đoạn hội thoại'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={sending}
+                    onClick={(e) => handleDeleteSession(e, sess.id)}
+                    className="p25b-session-del"
+                    aria-label={`Xóa ${sess.title || 'phiên trò chuyện'}`}
+                    title="Xóa phiên trò chuyện"
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                  </button>
                 </div>
+              )
+            })
+          )}
+        </div>
 
-                {message.role === 'user' && (
-                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-200 text-slate-600">
-                    <UserRound size={17} />
-                  </div>
-                )}
-              </div>
+        <div className="p25b-sidebar-foot">
+          <div className="p25b-features-list" aria-label="Khả năng hỗ trợ">
+            {config.features.map((feature) => (
+              <span key={feature} className="p25b-feature-pill">
+                {feature}
+              </span>
             ))}
           </div>
+        </div>
+      </aside>
 
-          {/* Form nhập liệu cố định ở đáy */}
-          <div className="shrink-0 border-t border-slate-100 bg-white p-4 sm:px-6">
-            <div className="mb-3 flex flex-wrap gap-2">
-              {config.suggestions.slice(0, 2).map((question) => (
-                <button
-                  key={question}
-                  type="button"
-                  disabled={sending}
-                  onClick={() => send(question)}
-                  className="rounded-full bg-slate-100 px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-jade-100 hover:text-jade-900 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {question}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-end gap-3">
-              <div className="relative flex-1 flex flex-col justify-end">
-                <textarea
-                  value={input}
-                  onChange={(event) => setInput(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' && !event.shiftKey) {
-                      event.preventDefault()
-                      if (!sending && input.trim()) send()
-                    }
-                  }}
-                  placeholder={sending ? 'AI đang stream phản hồi...' : 'Nhập câu hỏi của bạn...'}
-                  aria-label="Nội dung tin nhắn"
-                  maxLength={2000}
-                  rows={2}
-                  disabled={sending}
-                  className="input block min-h-14 w-full resize-none pb-6 disabled:bg-slate-50 disabled:cursor-not-allowed"
-                />
-                <span
-                  className={`absolute bottom-2 right-3 text-[11px] font-mono select-none ${
-                    input.length >= 1900 ? 'text-rose-600 font-bold' : 'text-slate-400'
-                  }`}
-                >
-                  {input.length}/2000
-                </span>
-              </div>
-
-              {sending ? (
-                <button
-                  type="button"
-                  onClick={handleStop}
-                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white shadow-sm transition-colors hover:bg-rose-700 focus:outline-none focus:ring-4 focus:ring-rose-100"
-                  aria-label="Dừng phản hồi"
-                  title="Dừng phản hồi"
-                >
-                  <Square size={16} fill="currentColor" />
-                </button>
+      {/* ══════════════ MAIN CHAT STAGE ══════════════ */}
+      <section className="p25b-stage" aria-label="Không gian hội thoại AI">
+        <header className="p25b-topbar">
+          <div className="p25b-topbar-left">
+            <button
+              type="button"
+              onClick={() => setDesktopSidebarCollapsed((v) => !v)}
+              className="p25b-icon-trigger p25b-desktop-toggle-btn"
+              aria-label={desktopSidebarCollapsed ? 'Mở thanh lịch sử' : 'Thu gọn thanh lịch sử'}
+              title={desktopSidebarCollapsed ? 'Mở lịch sử' : 'Thu gọn lịch sử'}
+            >
+              {desktopSidebarCollapsed ? (
+                <PanelLeftOpen size={17} aria-hidden="true" />
               ) : (
-                <button
-                  type="button"
-                  onClick={() => send()}
-                  disabled={!input.trim() || input.length > 2000 || sending}
-                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-jade-700 hover:bg-jade-800 text-white shadow-sm transition-all focus:outline-none focus:ring-4 focus:ring-jade-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-jade-700"
-                  aria-label="Gửi tin nhắn"
-                >
-                  <Send size={19} />
-                </button>
+                <PanelLeftClose size={17} aria-hidden="true" />
               )}
-            </div>
+            </button>
 
-            <div className="mt-3 flex items-center justify-between text-xs text-slate-400">
-              <p>Enter để gửi · Shift + Enter để xuống dòng.</p>
-              {input.length > 1800 && (
-                <p className="text-amber-700 font-medium">Sắp đạt giới hạn 2000 ký tự</p>
-              )}
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(true)}
+              className="p25b-icon-trigger p25b-mobile-drawer-btn"
+              aria-label="Mở lịch sử trò chuyện"
+            >
+              <Menu size={18} aria-hidden="true" />
+            </button>
+
+            <div style={{ minWidth: 0 }}>
+              <h1 className="p25b-topbar-title">
+                {activeSession?.title || config.title}
+              </h1>
+              <div className="p25b-topbar-status">
+                <span className={`p25b-status-dot ${sending ? 'is-busy' : ''}`} aria-hidden="true" />
+                <span>{sending ? 'Gemini đang phản hồi...' : 'Gemini Stream'}</span>
+              </div>
             </div>
           </div>
-        </section>
 
-        {/* Sidebar Bên phải */}
-        <aside className="space-y-5">
-          {/* Lịch sử trò chuyện */}
-          <div className="card p-5">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <Clock size={18} className="text-jade-700" />
-                <h3 className="text-base font-bold text-ink">Lịch sử trò chuyện</h3>
+          <button
+            type="button"
+            onClick={handleNewChat}
+            disabled={sending}
+            className="p25b-topbar-new"
+          >
+            <Plus size={16} aria-hidden="true" />
+            <span>Mới</span>
+          </button>
+        </header>
+
+        {/* Scrollable Conversation Area */}
+        <div
+          ref={scrollRef}
+          className="p25b-stream thin-scrollbar"
+          aria-live="polite"
+        >
+          {!hasConversation ? (
+            <div className="p25b-welcome-canvas p25b-msg-enter">
+              <AiIdentityEmblem size={68} />
+              <div className="p25b-welcome-badge">
+                <Sparkles size={13} aria-hidden="true" />
+                <span>{config.name} · {config.roleLabel}</span>
               </div>
-              <button
-                type="button"
-                onClick={handleNewChat}
-                disabled={sending}
-                className="inline-flex items-center gap-1 rounded-lg bg-jade-50 hover:bg-jade-100 px-2.5 py-1 text-xs font-semibold text-jade-800 border border-jade-200 transition shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-                title="Tạo đoạn chat mới"
-              >
-                <Plus size={14} /> Mới
-              </button>
-            </div>
+              <h2 className="p25b-welcome-heading">{config.title}</h2>
+              <p className="p25b-welcome-copy">
+                {messages[0]?.text || config.welcome(user?.name)}
+              </p>
 
-            <div className="mt-3 max-h-[260px] overflow-y-auto space-y-1.5 pr-1 thin-scrollbar">
-              {loadingSessions ? (
-                <p className="text-xs text-slate-400 py-4 text-center">Đang tải danh sách...</p>
-              ) : sessions.length === 0 ? (
-                <p className="text-xs text-slate-400 py-4 text-center">Chưa có phiên trò chuyện nào.</p>
-              ) : (
-                sessions.map((sess) => {
-                  const isActive = currentSessionId === sess.id
+              <div className="p25b-prompts-grid" role="group" aria-label="Gợi ý câu hỏi">
+                {config.suggestions.map((item, idx) => {
+                  const Icon = item.icon
                   return (
+                    <button
+                      key={item.text}
+                      type="button"
+                      disabled={sending}
+                      onClick={() => send(item.text)}
+                      className={`p25b-prompt-card p25b-welcome-stagger p25b-welcome-stagger-${idx + 1}`}
+                    >
+                      <span className="p25b-prompt-lead">
+                        <span className="p25b-prompt-icon" aria-hidden="true">
+                          <Icon size={15} />
+                        </span>
+                        <span>{item.text}</span>
+                      </span>
+                      <span className="p25b-prompt-arrow" aria-hidden="true">
+                        <ArrowRight size={14} />
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="p25b-stream-inner">
+              {messages.map((message, index) => (
+                <div
+                  key={message.id ?? `msg-${index}`}
+                  className={`p25b-msg-row p25b-msg-enter ${message.role === 'user' ? 'is-user' : ''}`}
+                >
+                  {message.role === 'assistant' && (
+                    <div className="p25b-msg-avatar" aria-hidden="true">
+                      <Bot size={16} />
+                    </div>
+                  )}
+
+                  <div className="p25b-msg-col">
                     <div
-                      key={sess.id}
-                      onClick={() => handleSelectSession(sess.id)}
-                      className={`group flex items-center justify-between gap-2 p-2.5 rounded-xl text-xs transition border ${
-                        sending ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
-                      } ${
-                        isActive
-                          ? 'bg-jade-50 border-jade-300 text-jade-900 font-semibold shadow-xs'
-                          : 'border-transparent hover:bg-slate-100 text-slate-700'
+                      className={`p25b-bubble ${
+                        message.role === 'user'
+                          ? 'is-user'
+                          : message.error
+                          ? 'is-error'
+                          : 'is-ai'
                       }`}
                     >
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <MessageSquare
-                          size={15}
-                          className={`shrink-0 ${isActive ? 'text-jade-700' : 'text-slate-400'}`}
-                        />
-                        <span className="truncate" title={sess.title}>
-                          {sess.title || 'Đoạn hội thoại'}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={sending}
-                        onClick={(e) => handleDeleteSession(e, sess.id)}
-                        className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition shrink-0 disabled:opacity-40"
-                        title="Xóa phiên trò chuyện"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                      {message.role === 'assistant' && !message.error ? (
+                        message.text ? (
+                          <AIMarkdown content={message.text} />
+                        ) : (
+                          <div
+                            className="p25b-typing"
+                            role="status"
+                            aria-label="AI đang soạn câu trả lời"
+                          >
+                            <span className="p25b-typing-dots" aria-hidden="true">
+                              <span className="p25b-typing-dot" />
+                              <span className="p25b-typing-dot" />
+                              <span className="p25b-typing-dot" />
+                            </span>
+                            <span>Đang chuẩn bị câu trả lời...</span>
+                          </div>
+                        )
+                      ) : (
+                        message.text
+                      )}
                     </div>
-                  )
-                })
-              )}
-            </div>
-          </div>
 
-          {/* Gợi ý câu hỏi */}
-          <div className="rounded-xl bg-slate-950 p-5 text-white">
-            <Sparkles size={23} className="text-jade-400" />
-            <h3 className="mt-4 text-lg font-semibold">Gợi ý câu hỏi</h3>
-            <p className="mt-2 text-sm leading-6 text-slate-400">
-              Bắt đầu cuộc trò chuyện với một chủ đề phù hợp.
-            </p>
-            <div className="mt-5 grid gap-2">
-              {config.suggestions.map((question) => (
-                <button
-                  key={question}
-                  type="button"
-                  onClick={() => send(question)}
-                  disabled={sending}
-                  className="rounded-xl bg-slate-900 px-4 py-3 text-left text-sm leading-6 text-slate-200 transition-colors hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {question}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Tính năng AI hỗ trợ */}
-          <div className="card p-5">
-            <h3 className="text-lg font-semibold text-ink">AI có thể hỗ trợ</h3>
-            <div className="mt-4 space-y-3">
-              {config.features.map((feature) => (
-                <div key={feature} className="flex items-center gap-2.5 text-sm text-slate-600">
-                  <span className="h-1.5 w-1.5 rounded-full bg-jade-600"></span>
-                  <span>{feature}</span>
+                    {message.role === 'assistant' && !message.error && message.text && (
+                      <div className="p25b-msg-tools">
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(message.text, index)}
+                          className={`p25b-copy-btn ${copiedIndex === index ? 'is-copied' : ''}`}
+                          title="Sao chép nội dung"
+                        >
+                          {copiedIndex === index ? (
+                            <>
+                              <Check size={13} aria-hidden="true" />
+                              <span>Đã chép</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={13} aria-hidden="true" />
+                              <span>Sao chép</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
+          )}
+        </div>
+
+        {/* Modern Floating Message Composer */}
+        <div className="p25b-composer-dock">
+          <div className="p25b-composer-shell">
+            <form onSubmit={handleFormSubmit} className="p25b-composer-card">
+              <div className="p25b-composer-input-row">
+                <label htmlFor={composerId} className="sr-only">
+                  Nội dung tin nhắn gửi tới {config.name}
+                </label>
+                <textarea
+                  id={composerId}
+                  ref={composerRef}
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                  onKeyDown={handleComposerKeyDown}
+                  placeholder={sending ? 'AI đang stream phản hồi...' : 'Nhắn cho Hirify AI...'}
+                  maxLength={2000}
+                  rows={1}
+                  disabled={sending}
+                  className="p25b-textarea"
+                />
+
+                {sending ? (
+                  <button
+                    type="button"
+                    onClick={handleStop}
+                    className="p25b-stop-btn"
+                    aria-label="Dừng phản hồi"
+                    title="Dừng phản hồi"
+                  >
+                    <Square size={15} fill="currentColor" aria-hidden="true" />
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={!input.trim() || input.length > 2000 || sending}
+                    className="p25b-send-btn"
+                    aria-label="Gửi tin nhắn"
+                    title="Gửi tin nhắn"
+                  >
+                    <Send size={17} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              <div className={`p25b-composer-footer ${input.length === 0 ? 'is-minimal' : ''}`}>
+                <span className="p25b-kbd-hint">Enter để gửi · Shift + Enter để xuống dòng</span>
+                {input.length > 0 && (
+                  <span
+                    className="p25b-char-count"
+                    style={{
+                      color: input.length >= 1900 ? '#b4332a' : undefined,
+                      fontWeight: input.length >= 1900 ? 700 : undefined,
+                    }}
+                  >
+                    {input.length}/2000
+                  </span>
+                )}
+              </div>
+            </form>
           </div>
-        </aside>
-      </div>
+        </div>
+      </section>
     </div>
   )
 }
