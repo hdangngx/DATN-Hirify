@@ -1,16 +1,21 @@
+import { Info, Search, Tags, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { useEffect, useState } from 'react'
+import EmptyState from '../../components/EmptyState'
 import PageHeader from '../../components/PageHeader'
 import adminApi from '../../services/adminApi'
+import './admin-p26c.css'
 
 export default function AdminCategories() {
   const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [keyword, setKeyword] = useState('')
 
   useEffect(() => {
     let active = true
-    adminApi.getCategories()
+    adminApi
+      .getCategories()
       .then((data) => {
         if (active) setCategories(Array.isArray(data) ? data : [])
       })
@@ -20,56 +25,153 @@ export default function AdminCategories() {
       .finally(() => {
         if (active) setLoading(false)
       })
-    return () => { active = false }
+    return () => {
+      active = false
+    }
   }, [])
 
+  const filtered = useMemo(() => {
+    const q = keyword.trim().toLowerCase()
+    if (!q) return categories
+    return categories.filter(
+      (c) =>
+        (c.label || '').toLowerCase().includes(q) || (c.code || '').toLowerCase().includes(q)
+    )
+  }, [categories, keyword])
+
+  const maxJobs = useMemo(
+    () => Math.max(1, ...categories.map((c) => Number(c.publishedJobs || 0))),
+    [categories]
+  )
+
   return (
-    <div className="admin-page workspace-page">
+    <div className="admin-page p26c-admin workspace-page">
       <PageHeader
-        eyebrow="Quản trị hệ thống"
+        eyebrow="Danh mục hệ thống"
         title="Danh mục ngành nghề"
-        description="Xem danh mục ngành nghề và số tin tuyển dụng đang đăng."
+        description="Theo dõi cơ cấu ngành nghề và số tin tuyển dụng đang hoạt động."
+        action={
+          <Link to="/admin/skills" viewTransition className="btn-secondary">
+            Quản lý kỹ năng
+          </Link>
+        }
       />
 
-      <p className="admin-feedback" data-kind="note">
-        Danh mục ngành nghề chỉ để xem. <Link className="font-semibold underline" to="/admin/skills">Quản lý kỹ năng</Link>
-      </p>
+      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#d6e2d2] bg-[#f1f5ee] px-4 py-3 text-sm text-[#2f4533]">
+        <Info size={16} className="shrink-0 text-[#2f5235]" aria-hidden="true" />
+        <span>
+          Danh mục ngành nghề được đồng bộ từ cấu hình hệ thống (chế độ chỉ đọc).{' '}
+          <Link className="font-semibold underline" to="/admin/skills">
+            Chuyển sang quản lý kỹ năng
+          </Link>
+        </span>
+      </div>
 
-      {error && <div className="admin-feedback" role="alert">{error}</div>}
+      {error && (
+        <div className="admin-feedback" role="alert">
+          {error}
+        </div>
+      )}
 
-      <div className="card admin-table-frame overflow-hidden">
+      <div className="p26c-toolbar p26c-enter p26c-enter-1">
+        <search className="p26c-search-box max-w-md">
+          <label htmlFor="admin-category-search" className="sr-only">
+            Tìm ngành nghề
+          </label>
+          <Search size={15} className="p26c-search-icon" aria-hidden="true" />
+          <input
+            id="admin-category-search"
+            type="search"
+            className="input p26c-search-input"
+            placeholder="Tìm theo mã hoặc tên ngành..."
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+          />
+          {keyword && (
+            <button
+              type="button"
+              onClick={() => setKeyword('')}
+              aria-label="Xóa từ khóa"
+              className="p26c-search-clear"
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          )}
+        </search>
+
+        {!loading && (
+          <span className="admin-result-count">
+            {filtered.length.toLocaleString('vi-VN')} ngành nghề
+          </span>
+        )}
+      </div>
+
+      <div className="p26c-panel admin-table-frame p26c-enter p26c-enter-2">
         {loading ? (
-          <div className="admin-state" role="status">Đang tải ngành nghề...</div>
-        ) : categories.length === 0 ? (
-          <div className="p-8 text-center text-slate-500">
-            {error ? 'Không thể hiển thị dữ liệu ngành nghề.' : 'Chưa có danh mục ngành nghề.'}
+          <div className="space-y-3 p-5" role="status">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="p26c-skel h-11 w-full" />
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="p-6">
+            <EmptyState
+              title="Chưa có danh mục phù hợp"
+              description={
+                error
+                  ? 'Không thể hiển thị dữ liệu ngành nghề.'
+                  : 'Thử thay đổi từ khóa tìm kiếm.'
+              }
+            />
           </div>
         ) : (
           <>
             <p className="admin-table-hint">Cuộn ngang để xem thêm cột và thao tác.</p>
             <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Danh sách ngành nghề">
-              <table role="table" className="admin-table admin-table--categories w-full min-w-[460px] text-left">
-                <thead role="rowgroup" className="border-b bg-slate-50 text-slate-700">
+              <table
+                role="table"
+                className="admin-table admin-table--categories w-full min-w-[480px] text-left"
+              >
+                <thead role="rowgroup">
                   <tr role="row">
-                    <th role="columnheader" scope="col" className="p-4">Mã ngành</th>
-                    <th role="columnheader" scope="col" className="p-4">Tên ngành nghề</th>
-                    <th role="columnheader" scope="col" className="p-4 text-right">Tin đang tuyển</th>
+                    <th role="columnheader" scope="col">Mã ngành</th>
+                    <th role="columnheader" scope="col">Tên ngành nghề</th>
+                    <th role="columnheader" scope="col">Mật độ tin tuyển dụng</th>
+                    <th role="columnheader" scope="col" className="text-right">Tin đang tuyển</th>
                   </tr>
                 </thead>
-                <tbody role="rowgroup" className="divide-y text-slate-600">
-                  {categories.map((item) => (
-                    <tr role="row" key={item.code}>
-                      <td role="cell" className="p-4 font-mono text-xs">
-                        <span className="admin-cell-label" aria-hidden="true">Mã ngành</span>
-                        <div>{item.code}</div>
-                      </td>
-                      <th role="rowheader" scope="row" data-primary className="p-4 font-semibold text-ink">{item.label}</th>
-                      <td role="cell" className="p-4 text-right">
-                        <span className="admin-cell-label" aria-hidden="true">Tin đang tuyển</span>
-                        <div>{item.publishedJobs}</div>
-                      </td>
-                    </tr>
-                  ))}
+                <tbody role="rowgroup">
+                  {filtered.map((item, index) => {
+                    const count = Number(item.publishedJobs || 0)
+                    const pct = Math.round((count / maxJobs) * 100)
+                    return (
+                      <tr role="row" key={item.code || item.id || index}>
+                        <td role="cell" className="font-mono text-xs text-muted">
+                          <span className="admin-cell-label" aria-hidden="true">Mã ngành</span>
+                          <div>{item.code}</div>
+                        </td>
+                        <th role="rowheader" scope="row" data-primary>
+                          <span className="inline-flex items-center gap-2 font-semibold text-ink">
+                            <Tags size={14} className="text-jade-700" aria-hidden="true" />
+                            {item.label}
+                          </span>
+                        </th>
+                        <td role="cell">
+                          <span className="admin-cell-label" aria-hidden="true">Mật độ</span>
+                          <div className="p26c-trust-track" aria-hidden="true">
+                            <div
+                              className="p26c-trust-fill is-safe"
+                              style={{ width: `${Math.max(count > 0 ? 6 : 0, pct)}%` }}
+                            />
+                          </div>
+                        </td>
+                        <td role="cell" className="text-right font-semibold tabular-nums">
+                          <span className="admin-cell-label" aria-hidden="true">Tin đang tuyển</span>
+                          <div>{count.toLocaleString('vi-VN')}</div>
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>

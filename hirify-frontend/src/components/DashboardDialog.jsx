@@ -40,13 +40,24 @@ export function DashboardFormDialog({ open, onClose, title, children, footer, re
 
   return (
     <DashboardDialog labelledBy={titleId} onClose={onClose} returnFocus={returnFocus} dismissOnBackdrop>
-      <div className="w-lg border border-[#cfd4ca] bg-[#fffefa]">
-        <div className="flex items-center justify-between gap-3 border-b border-[#d9ddd4] px-4 py-4 sm:px-6">
-          <h3 id={titleId} className="display-font text-xl font-semibold text-ink">{title}</h3>
-          <button type="button" aria-label="Đóng" onClick={onClose} className="grid h-9 w-9 shrink-0 place-items-center text-muted hover:bg-jade-100 hover:text-ink"><X size={18} /></button>
+      <div className="w-lg overflow-hidden rounded-2xl border border-[#dce4d8] bg-[#ffffff]">
+        <div className="flex items-center justify-between gap-3 border-b border-[#e5ebe1] bg-[#fafaf6] px-5 py-4 sm:px-6">
+          <h3 id={titleId} className="text-lg font-bold tracking-[-0.02em] text-ink">{title}</h3>
+          <button
+            type="button"
+            aria-label="Đóng"
+            onClick={onClose}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-[#e4ede0] hover:text-ink"
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
         </div>
-        <div className="p-4 sm:p-6">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-3 border-t border-[#d9ddd4] px-4 py-4 sm:px-6">{footer}</div>}
+        <div className="p-5 sm:p-6">{children}</div>
+        {footer && (
+          <div className="flex flex-wrap justify-end gap-2.5 border-t border-[#e5ebe1] bg-[#fafaf6] px-5 py-3.5 sm:px-6">
+            {footer}
+          </div>
+        )}
       </div>
     </DashboardDialog>
   )

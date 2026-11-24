@@ -39,6 +39,7 @@ import './dashboard.css'
 import './workspace.css'
 import './admin.css'
 import './workspace-shell-p26a.css'
+import './workspace-components-p26b.css'
 
 const navGroupsByRole = {
   candidate: [
