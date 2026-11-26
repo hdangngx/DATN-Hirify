@@ -20,6 +20,8 @@ public interface JobService {
             JobCreateRequest request
     );
 
+    JobResponse getCompanyJob(String email, Long companyId, Long jobId);
+
     JobResponse closeJob(
             String recruiterEmail,
             Long companyId,

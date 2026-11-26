@@ -266,7 +266,7 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "email", userEmail));
         CandidateInfo candidateInfo = candidateProfileRepository.findByUserId(user.getId())
                 .orElseGet(() -> CandidateInfo.builder().user(user).skills(new HashSet<>()).build());
-        Job job = jobRepository.findById(jobId)
+        Job job = jobRepository.findByIdAndStatus(jobId, JobStatus.PUBLISHED)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
 
         String cacheKey = buildDynamicCacheKey(candidateInfo, job) + "_detail";
