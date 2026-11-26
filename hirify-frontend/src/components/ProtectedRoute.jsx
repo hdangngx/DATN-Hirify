@@ -1,5 +1,6 @@
 import { Navigate, useLocation } from 'react-router'
 import { useAuth } from '../context/AuthContext'
+import { getDashboardPath } from '../utils/authRoutes'
 
 export default function ProtectedRoute({ role, children }) {
   const { user, isAuthenticated, isAuthLoading } = useAuth()
@@ -14,16 +15,11 @@ export default function ProtectedRoute({ role, children }) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search + location.hash }} />
   }
 
   if (role && user?.role !== role) {
-    const home =
-      user?.role === 'admin' ? '/admin' :
-      user?.role === 'recruiter' ? '/recruiter' :
-      '/candidate'
-
-    return <Navigate to={home} replace />
+    return <Navigate to={getDashboardPath(user?.role)} replace />
   }
 
   return children

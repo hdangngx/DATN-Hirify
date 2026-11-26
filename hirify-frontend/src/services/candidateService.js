@@ -31,7 +31,9 @@ export const candidateService = {
 
   getMyResumes: async () => {
     const response = await api.get('/candidate/resumes');
-    return unwrap(response) || [];
+    const resumes = unwrap(response);
+    if (!Array.isArray(resumes)) throw new Error('Phản hồi danh sách CV không hợp lệ.');
+    return resumes;
   },
 
   uploadResume: async (fileOrFormData, title, isDefault = false) => {

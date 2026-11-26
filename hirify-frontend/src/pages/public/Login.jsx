@@ -1,6 +1,6 @@
 import { ArrowRight, LoaderCircle, LockKeyhole, Mail } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import AuthShell, { AuthFormError, AuthTextField } from './AuthShell'
 import { useAuth } from '../../context/AuthContext'
 
@@ -14,8 +14,6 @@ export default function Login() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const { login } = useAuth()
-  const navigate = useNavigate()
-  const location = useLocation()
 
   const emailError = !email.trim()
     ? 'Vui lòng nhập email.'
@@ -32,10 +30,8 @@ export default function Login() {
 
     setLoading(true)
     try {
-      const user = await login(email.trim(), password)
-      const destination =
-        user.role === 'admin' ? '/admin' : user.role === 'recruiter' ? '/recruiter' : '/candidate'
-      navigate(location.state?.from || destination, { replace: true, viewTransition: true })
+      // GuestRoute handles navigation after AuthProvider verifies the user.
+      await login(email.trim(), password)
     } catch (err) {
       setError(err?.response?.data?.message || err?.message || 'Email hoặc mật khẩu không chính xác.')
     } finally {

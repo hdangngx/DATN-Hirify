@@ -64,6 +64,9 @@ function ProfileSkeleton() {
 
 export default function CandidateProfile() {
   const [profile, setProfile] = useState(null)
+  const [resumes, setResumes] = useState([])
+  const [loadError, setLoadError] = useState('')
+  const loadRequest = useRef(0)
   const [skills, setSkills] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -97,6 +100,7 @@ export default function CandidateProfile() {
 
   useEffect(() => {
     fetchData()
+    return () => { loadRequest.current++ }
   }, [])
 
   function syncFormFromProfile(data) {
@@ -113,25 +117,26 @@ export default function CandidateProfile() {
   }
 
   async function fetchData() {
+    const id = ++loadRequest.current
+    setLoading(true)
+    setLoadError('')
     try {
-      setLoading(true)
-      const [profileData, skillsData] = await Promise.all([
+      const [profileData, skillsData, resumeList] = await Promise.all([
         candidateApi.getProfile(),
         candidateApi.getSkills(),
+        candidateApi.getMyResumes(),
       ])
-
-      if (profileData) {
-        setProfile(profileData)
-        syncFormFromProfile(profileData)
-      }
+      if (id !== loadRequest.current) return
+      if (!profileData) throw new Error('Không nhận được hồ sơ ứng viên.')
+      setProfile(profileData)
+      syncFormFromProfile(profileData)
       setSkills(Array.isArray(skillsData) ? skillsData : [])
+      setResumes(resumeList)
     } catch (err) {
-      setMessage({
-        type: 'error',
-        text: err?.response?.data?.message || 'Không thể tải thông tin hồ sơ cá nhân.',
-      })
+      if (id !== loadRequest.current) return
+      setLoadError(err?.response?.data?.message || err.message || 'Không thể tải thông tin hồ sơ cá nhân.')
     } finally {
-      setLoading(false)
+      if (id === loadRequest.current) setLoading(false)
     }
   }
 
@@ -206,9 +211,9 @@ export default function CandidateProfile() {
     ]
   )
 
-  const completion = getProfileCompletion(liveProfileSnapshot)
+  const completion = getProfileCompletion(liveProfileSnapshot, resumes)
 
-  const checklistItems = getProfileChecklist(liveProfileSnapshot)
+  const checklistItems = getProfileChecklist(liveProfileSnapshot, resumes)
 
   const handleSave = async (e) => {
     e.preventDefault()
@@ -252,6 +257,12 @@ export default function CandidateProfile() {
 
   if (loading) {
     return <ProfileSkeleton />
+  }
+  if (loadError) {
+    return <div className="workspace-page card p-5 space-y-3" role="alert">
+      <p>{loadError}</p>
+      <button className="btn-secondary" onClick={fetchData}>Thử lại</button>
+    </div>
   }
 
   const initials = getInitials(fullName)
