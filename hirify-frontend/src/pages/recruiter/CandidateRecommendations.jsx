@@ -314,7 +314,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
             onChange={(e) => setMinMatchScore(Number(e.target.value))}
             className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-semibold focus:outline-none"
           >
-            <option value={0}>Tất cả ({totalElements})</option>
+            <option value={0}>Tất cả trên trang</option>
             <option value={80}>≥ 80% (Xuất sắc)</option>
             <option value={70}>≥ 70% (Tốt)</option>
             <option value={50}>≥ 50% (Trung bình)</option>
@@ -322,6 +322,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
         </div>
       </div>
 
+      <p className="text-xs text-muted" role="status">Bộ lọc áp dụng cho trang hiện tại. {!loading && !error && `${filteredCandidates.length}/${candidates.length} kết quả trên trang.`}</p>
       {/* Thông báo lỗi nếu có */}
       {error && (
         <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-sm flex items-center gap-3">
@@ -338,11 +339,11 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
             Hirify AI đang đối soát kỹ năng và số năm kinh nghiệm...
           </p>
         </div>
-      ) : filteredCandidates.length === 0 ? (
+      ) : error ? null : filteredCandidates.length === 0 ? (
         <div className="py-16 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8">
           <UserCheck className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
           <h3 className="text-base font-bold text-slate-900 dark:text-white">
-            Chưa tìm thấy ứng viên phù hợp
+            Không có ứng viên phù hợp trên trang này
           </h3>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
             Thử giảm mức điểm khớp tối thiểu hoặc chọn bài đăng tuyển dụng khác để xem gợi ý.
@@ -479,10 +480,10 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
                       <div>
                         <div className="flex justify-between font-medium mb-1 text-slate-600 dark:text-slate-400">
                           <span>Mức lương (10%)</span>
-                          <span className="font-bold text-slate-900 dark:text-white">{Math.round(item.salaryMatchScore || 100)}%</span>
+                          <span className="font-bold text-slate-900 dark:text-white">{item.salaryMatchScore == null ? 'Chưa có dữ liệu' : `${Math.round(item.salaryMatchScore)}%`}</span>
                         </div>
                         <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                          <div className="h-full bg-jade-600 rounded-full" style={{ width: `${item.salaryMatchScore || 100}%` }}></div>
+                          <div className="h-full bg-jade-600 rounded-full" style={{ width: `${item.salaryMatchScore ?? 0}%` }}></div>
                         </div>
                       </div>
 
@@ -544,7 +545,8 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
 
       <Pagination
         page={page}
-        totalPages={totalPages}
+        showInfo={false}
+         totalPages={totalPages}
         totalElements={totalElements}
         pageSize={10}
         onPageChange={setPage}

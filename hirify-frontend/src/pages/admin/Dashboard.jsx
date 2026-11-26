@@ -56,6 +56,7 @@ export default function AdminDashboard() {
   const [pendingJobsCount, setPendingJobsCount] = useState(null)
   const [pendingCompaniesCount, setPendingCompaniesCount] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [activeSegment, setActiveSegment] = useState(null)
 
   useEffect(() => {
@@ -65,13 +66,14 @@ export default function AdminDashboard() {
   async function loadDashboardData() {
     try {
       setLoading(true)
+      setError('')
       const [statsData, usersData, jobsData, pendingJobsData, pendingCompaniesRes] =
         await Promise.all([
-          adminApi.getDashboardStats().catch(() => null),
-          adminApi.getUsers({ page: 0, size: 5 }).catch(() => null),
-          adminApi.getJobs({ page: 0, size: 5 }).catch(() => null),
-          adminApi.getJobs({ page: 0, size: 5, status: 'PENDING_APPROVAL' }).catch(() => null),
-          adminApi.getCompanies({ page: 0, size: 1, status: 'PENDING' }).catch(() => null),
+          adminApi.getDashboardStats(),
+          adminApi.getUsers({ page: 0, size: 5 }),
+          adminApi.getJobs({ page: 0, size: 5 }),
+          adminApi.getJobs({ page: 0, size: 5, status: 'PENDING_APPROVAL' }),
+          adminApi.getCompanies({ page: 0, size: 1, status: 'PENDING' }),
         ])
 
       setStats(statsData)
@@ -109,6 +111,8 @@ export default function AdminDashboard() {
           : pendingCompaniesRes?.data?.data || pendingCompaniesRes?.data
       const pCompTotal = compPayload?.totalElements ?? compPayload?.page?.totalElements
       setPendingCompaniesCount(pCompTotal != null ? Number(pCompTotal) : null)
+    } catch (err) {
+      setError(err?.response?.data?.message || err.message || 'Không thể tải số liệu quản trị.')
     } finally {
       setLoading(false)
     }
@@ -134,6 +138,8 @@ export default function AdminDashboard() {
       pct: total > 0 ? Math.round((item.count / total) * 100) : 0,
     }))
   }, [stats])
+
+  if (error && !loading) return <div className="workspace-page space-y-4"><PageHeader title="Tổng quan hệ thống" /><div role="alert" className="card p-5">{error}</div><button className="btn-secondary" onClick={loadDashboardData}>Thử lại</button></div>
 
   return (
     <div className="admin-page p26c-admin workspace-page">
