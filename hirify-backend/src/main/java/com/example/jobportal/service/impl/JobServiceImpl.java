@@ -7,6 +7,7 @@ import com.example.jobportal.dto.response.JobResponse;
 import com.example.jobportal.dto.response.SkillResponse;
 import com.example.jobportal.entity.*;
 import com.example.jobportal.exception.BadRequestException;
+import com.example.jobportal.exception.JobRejectedException;
 import com.example.jobportal.exception.ResourceNotFoundException;
 import com.example.jobportal.exception.UnauthorizedException;
 import com.example.jobportal.repository.CompanyRecruiterRepository;
@@ -28,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -67,8 +69,8 @@ public class JobServiceImpl implements JobService {
         return membership;
     }
 
-    private Job requireCompanyJob(Long companyId, Long jobId) {
-        Job job = jobRepository.findById(jobId)
+    private Job requireCompanyJob(Long companyId, Long jobId, Optional<Job> result) {
+        Job job = result
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
 
         if (job.getCompany() == null || !job.getCompany().getId().equals(companyId)) {
@@ -79,73 +81,16 @@ public class JobServiceImpl implements JobService {
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = JobRejectedException.class)
     public JobResponse createJob(String recruiterEmail, Long companyId, JobCreateRequest request) {
         CompanyRecruiter membership = requireCompanyMembership(recruiterEmail, companyId);
         Company company = membership.getCompany();
 
         Set<Skill> skills = resolveSkills(request.getSkillIds());
 
-        // 1. KIỂM DUYỆT NỘI DUNG TỰ ĐỘNG BẰNG AI / SECURITY SCANNER (HEURISTICS)
-        String fullJobContent = (request.getTitle() != null ? request.getTitle() : "") + "\n"
-                + (request.getDescription() != null ? request.getDescription() : "") + "\n"
-                + (request.getRequirements() != null ? request.getRequirements() : "") + "\n"
-                + (request.getBenefits() != null ? request.getBenefits() : "");
+        var scanResult = assess(request);
 
-        SecurityTransformerScannerService.SecurityResult scanResult =
-                securityScannerService.scanContent(fullJobContent, null);
-
-        // 2. KẾT NỐI MỞ RỘNG VỚI MODULE ML NỘI BỘ (Mục 6.1)
-        if (jobModerationGateway != null) {
-            JobModerationGateway.ModerationDecision mlDecision = jobModerationGateway.checkJob(fullJobContent);
-            if (mlDecision.available() && "SCAM".equalsIgnoreCase(mlDecision.label())
-                    && mlDecision.confidence() != null && mlDecision.confidence() >= 0.80) {
-                scanResult = new SecurityTransformerScannerService.SecurityResult(
-                        SecurityRiskLevel.MALICIOUS,
-                        mlDecision.confidence(),
-                        "Phát hiện tin tuyển dụng lừa đảo từ mô hình ML (" + mlDecision.modelVersion() + ")"
-                );
-            } else if (mlDecision.available() && "SUSPICIOUS".equalsIgnoreCase(mlDecision.label())) {
-                if (scanResult.riskLevel() == SecurityRiskLevel.SAFE) {
-                    scanResult = new SecurityTransformerScannerService.SecurityResult(
-                            SecurityRiskLevel.SUSPICIOUS,
-                            mlDecision.confidence() != null ? mlDecision.confidence() : 0.60,
-                            "Nội dung bị gắn cờ nghi vấn bởi mô hình ML (" + mlDecision.modelVersion() + "). Chờ Admin duyệt."
-                    );
-                }
-            }
-            // Nếu ML báo HTTP 503 hoặc chưa khởi động -> Giữ nguyên scanResult của Heuristics Scanner an toàn
-        }
-
-        // 3. PHÂN CẤP XỬ LÝ VI PHẠM TỰ ĐỘNG
-        if (scanResult.riskLevel() == SecurityRiskLevel.MALICIOUS) {
-            // Lưu vết tin tuyển dụng với trạng thái REJECTED trước khi báo lỗi về client
-            Job rejectedJob = Job.builder()
-                    .title(request.getTitle())
-                    .description(request.getDescription())
-                    .requirements(request.getRequirements())
-                    .benefits(request.getBenefits())
-                    .level(request.getLevel())
-                    .location(request.getLocation())
-                    .category(request.getCategory())
-                    .jobType(request.getJobType() != null ? request.getJobType() : JobType.FULL_TIME)
-                    .minSalary(request.getMinSalary())
-                    .maxSalary(request.getMaxSalary())
-                    .deadline(request.getDeadline())
-                    .status(JobStatus.REJECTED)
-                    .company(company)
-                    .skills(skills)
-                    .build();
-
-            jobRepository.save(rejectedJob);
-
-            throw new BadRequestException("Tạo bài đăng thất bại: Bài đăng bị hệ thống từ chối tự động do vi phạm tiêu chuẩn an toàn ("
-                    + scanResult.details() + ")");
-        }
-
-        // Với trường hợp SAFE hoặc SUSPICIOUS: Chuyển về trạng thái PENDING_APPROVAL để Admin phê duyệt/kiểm tra thủ công
-        JobStatus initialStatus = JobStatus.PENDING_APPROVAL;
-
+        boolean rejected = scanResult.riskLevel() == SecurityRiskLevel.MALICIOUS;
         Job job = Job.builder()
                 .title(request.getTitle())
                 .description(request.getDescription())
@@ -158,57 +103,33 @@ public class JobServiceImpl implements JobService {
                 .minSalary(request.getMinSalary())
                 .maxSalary(request.getMaxSalary())
                 .deadline(request.getDeadline())
-                .status(initialStatus)
+                .status(rejected ? JobStatus.REJECTED : JobStatus.PENDING_APPROVAL)
                 .company(company)
                 .skills(skills)
                 .build();
 
         Job savedJob = jobRepository.save(job);
+        if (rejected) {
+            throw new JobRejectedException("Tạo bài đăng thất bại: Bài đăng bị hệ thống từ chối tự động do vi phạm tiêu chuẩn an toàn ("
+                    + scanResult.details() + ")");
+        }
         return mapToJobResponse(savedJob);
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = JobRejectedException.class)
     public JobResponse updateJob(String recruiterEmail, Long companyId, Long jobId, JobCreateRequest request) {
         requireCompanyMembership(recruiterEmail, companyId);
-        Job job = requireCompanyJob(companyId, jobId);
+        Job job = requireCompanyJob(companyId, jobId, jobRepository.findForUpdate(jobId));
 
-        // 1. KIỂM DUYỆT NỘI DUNG TỰ ĐỘNG KHI CẬP NHẬT TIN
-        String fullJobContent = (request.getTitle() != null ? request.getTitle() : "") + "\n"
-                + (request.getDescription() != null ? request.getDescription() : "") + "\n"
-                + (request.getRequirements() != null ? request.getRequirements() : "") + "\n"
-                + (request.getBenefits() != null ? request.getBenefits() : "");
-
-        SecurityTransformerScannerService.SecurityResult scanResult =
-                securityScannerService.scanContent(fullJobContent, null);
-
-        // 2. KẾT NỐI MỞ RỘNG VỚI MODULE ML NỘI BỘ (Mục 6.1)
-        if (jobModerationGateway != null) {
-            JobModerationGateway.ModerationDecision mlDecision = jobModerationGateway.checkJob(fullJobContent);
-            if (mlDecision.available() && "SCAM".equalsIgnoreCase(mlDecision.label())
-                    && mlDecision.confidence() != null && mlDecision.confidence() >= 0.80) {
-                scanResult = new SecurityTransformerScannerService.SecurityResult(
-                        SecurityRiskLevel.MALICIOUS,
-                        mlDecision.confidence(),
-                        "Phát hiện tin tuyển dụng lừa đảo từ mô hình ML (" + mlDecision.modelVersion() + ")"
-                );
-            } else if (mlDecision.available() && "SUSPICIOUS".equalsIgnoreCase(mlDecision.label())) {
-                if (scanResult.riskLevel() == SecurityRiskLevel.SAFE) {
-                    scanResult = new SecurityTransformerScannerService.SecurityResult(
-                            SecurityRiskLevel.SUSPICIOUS,
-                            mlDecision.confidence() != null ? mlDecision.confidence() : 0.60,
-                            "Nội dung bị gắn cờ nghi vấn bởi mô hình ML (" + mlDecision.modelVersion() + "). Chờ Admin duyệt."
-                    );
-                }
-            }
-        }
+        var scanResult = assess(request);
 
         if (scanResult.riskLevel() == SecurityRiskLevel.MALICIOUS) {
             // Chuyển bài đăng gốc sang REJECTED và lưu lại
             job.setStatus(JobStatus.REJECTED);
             jobRepository.save(job);
 
-            throw new BadRequestException("Cập nhật bài đăng thất bại: Bài đăng bị tự động từ chối do chứa nội dung độc hại ("
+            throw new JobRejectedException("Cập nhật bài đăng thất bại: Bài đăng bị tự động từ chối do chứa nội dung độc hại ("
                     + scanResult.details() + ")");
         }
 
@@ -244,13 +165,22 @@ public class JobServiceImpl implements JobService {
     @Override
     @Transactional
     public JobResponse publishJob(String recruiterEmail, Long companyId, Long jobId) {
-        return changeJobStatus(recruiterEmail, companyId, jobId, JobStatus.PUBLISHED);
+        return changeJobStatus(recruiterEmail, companyId, jobId, JobStatus.PENDING_APPROVAL);
     }
 
     private JobResponse changeJobStatus(String recruiterEmail, Long companyId, Long jobId, JobStatus status) {
         requireCompanyMembership(recruiterEmail, companyId);
-        Job job = requireCompanyJob(companyId, jobId);
+        Job job = requireCompanyJob(companyId, jobId, jobRepository.findForUpdate(jobId));
 
+        boolean valid = switch (status) {
+            case CLOSED -> job.getStatus() == JobStatus.PUBLISHED || job.getStatus() == JobStatus.DRAFT
+                    || job.getStatus() == JobStatus.PENDING_APPROVAL;
+            case PENDING_APPROVAL -> job.getStatus() == JobStatus.CLOSED;
+            default -> false;
+        };
+        if (!valid) {
+            throw new BadRequestException("Không thể chuyển trạng thái từ " + job.getStatus() + " sang " + status);
+        }
         job.setStatus(status);
         Job updatedJob = jobRepository.save(job);
         return mapToJobResponse(updatedJob);
@@ -321,9 +251,50 @@ public class JobServiceImpl implements JobService {
     @Override
     @Transactional(readOnly = true)
     public JobResponse getJobById(Long id) {
-        Job job = jobRepository.findById(id)
+        Job job = jobRepository.findByIdAndStatus(id, JobStatus.PUBLISHED)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", id));
         return mapToJobResponse(job);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public JobResponse getCompanyJob(String email, Long companyId, Long jobId) {
+        requireCompanyMembership(email, companyId);
+        return mapToJobResponse(requireCompanyJob(companyId, jobId, jobRepository.findById(jobId)));
+    }
+
+    private SecurityTransformerScannerService.SecurityResult assess(JobCreateRequest request) {
+        String fullJobContent = (request.getTitle() != null ? request.getTitle() : "") + "\n"
+                + (request.getDescription() != null ? request.getDescription() : "") + "\n"
+                + (request.getRequirements() != null ? request.getRequirements() : "") + "\n"
+                + (request.getBenefits() != null ? request.getBenefits() : "");
+
+        SecurityTransformerScannerService.SecurityResult scanResult =
+                securityScannerService.scanContent(fullJobContent, null);
+
+        // 2. KẾT NỐI MỞ RỘNG VỚI MODULE ML NỘI BỘ (Mục 6.1)
+        if (jobModerationGateway != null) {
+            JobModerationGateway.ModerationDecision mlDecision = jobModerationGateway.checkJob(fullJobContent);
+            if (mlDecision.available() && "SCAM".equalsIgnoreCase(mlDecision.label())
+                    && mlDecision.confidence() != null && mlDecision.confidence() >= 0.80) {
+                scanResult = new SecurityTransformerScannerService.SecurityResult(
+                        SecurityRiskLevel.MALICIOUS,
+                        mlDecision.confidence(),
+                        "Phát hiện tin tuyển dụng lừa đảo từ mô hình ML (" + mlDecision.modelVersion() + ")"
+                );
+            } else if (mlDecision.available() && "SUSPICIOUS".equalsIgnoreCase(mlDecision.label())) {
+                if (scanResult.riskLevel() == SecurityRiskLevel.SAFE) {
+                    scanResult = new SecurityTransformerScannerService.SecurityResult(
+                            SecurityRiskLevel.SUSPICIOUS,
+                            mlDecision.confidence() != null ? mlDecision.confidence() : 0.60,
+                            "Nội dung bị gắn cờ nghi vấn bởi mô hình ML (" + mlDecision.modelVersion() + "). Chờ Admin duyệt."
+                    );
+                }
+            }
+            // Nếu ML báo HTTP 503 hoặc chưa khởi động -> Giữ nguyên scanResult của Heuristics Scanner an toàn
+        }
+
+        return scanResult;
     }
 
     private Set<Skill> resolveSkills(Set<Long> skillIds) {

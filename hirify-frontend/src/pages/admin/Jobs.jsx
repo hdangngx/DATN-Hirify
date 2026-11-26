@@ -390,7 +390,7 @@ export default function AdminJobs() {
                               <Eye size={16} aria-hidden="true" />
                               <span className="admin-action-label" aria-hidden="true">Chi tiết</span>
                             </button>
-                            {j.status !== 'PUBLISHED' && (
+                            {j.status === 'PENDING_APPROVAL' && (
                               <button
                                 type="button"
                                 onClick={() => handleApprove(j.id)}
@@ -404,7 +404,7 @@ export default function AdminJobs() {
                                 <span className="admin-action-label" aria-hidden="true">Phê duyệt</span>
                               </button>
                             )}
-                            {j.status !== 'REJECTED' && (
+                            {j.status === 'PENDING_APPROVAL' && (
                               <button
                                 type="button"
                                 onClick={() => openRejectModal(j.id)}
@@ -531,7 +531,7 @@ export default function AdminJobs() {
               >
                 Đóng
               </button>
-              {selectedJob.status !== 'REJECTED' && (
+              {selectedJob.status === 'PENDING_APPROVAL' && (
                 <button
                   type="button"
                   onClick={() => openRejectModal(selectedJob.id)}
@@ -541,7 +541,7 @@ export default function AdminJobs() {
                   Từ chối
                 </button>
               )}
-              {selectedJob.status !== 'PUBLISHED' && (
+              {selectedJob.status === 'PENDING_APPROVAL' && (
                 <button
                   type="button"
                   onClick={() => handleApprove(selectedJob.id)}

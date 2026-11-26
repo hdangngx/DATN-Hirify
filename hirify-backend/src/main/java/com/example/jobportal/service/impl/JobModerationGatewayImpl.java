@@ -82,7 +82,14 @@ public class JobModerationGatewayImpl implements JobModerationGateway {
             // 3. Giải mã cấu trúc JSON từ FastAPI (PredictResponse)
             JsonNode root = objectMapper.readTree(responseBody);
             String label = root.path("label").asText("");
-            double confidence = root.path("confidence").asDouble(0.0);
+            JsonNode confidenceNode = root.path("confidence");
+            double confidence = confidenceNode.doubleValue();
+            label = label.toUpperCase(java.util.Locale.ROOT);
+            if (!java.util.Set.of("SAFE", "SUSPICIOUS", "SCAM").contains(label)
+                    || !confidenceNode.isNumber() || !Double.isFinite(confidence)
+                    || confidence < 0 || confidence > 1) {
+                return ModerationDecision.unavailable("Nhãn hoặc độ tin cậy từ ML service không hợp lệ");
+            }
             String modelVersion = root.path("model_version").asText("unknown");
 
             Map<String, Double> scores = new HashMap<>();
@@ -93,13 +100,9 @@ public class JobModerationGatewayImpl implements JobModerationGateway {
                 });
             }
 
-            if (label.isBlank()) {
-                return ModerationDecision.unavailable("Dữ liệu nhãn từ ML service không hợp lệ");
-            }
-
             log.info("[JobModerationGateway] Phân loại thành công bởi {}: label={}, confidence={}",
                     modelVersion, label, confidence);
-            return ModerationDecision.success(label.toUpperCase(), confidence, scores, modelVersion);
+            return ModerationDecision.success(label, confidence, scores, modelVersion);
 
         } catch (RestClientResponseException ex) {
             int statusCode = ex.getStatusCode().value();

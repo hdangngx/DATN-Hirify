@@ -1,5 +1,5 @@
 import StatusBadge from '../../components/StatusBadge'
-import { Briefcase, Plus, Power, PowerOff, Trash2 } from 'lucide-react'
+import { Briefcase, Plus, Power, PowerOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageHeader from '../../components/PageHeader'
@@ -57,10 +57,10 @@ export default function RecruiterJobs() {
       setActionId(jobId)
       setError('')
       setSuccess('')
-      await recruiterApi.closeJob(companyId, jobId)
+      const updated = await recruiterApi.closeJob(companyId, jobId)
       setSuccess('Đã đóng tin tuyển dụng thành công.')
       setJobs((prev) =>
-        prev.map((j) => (j.id === jobId ? { ...j, status: 'CLOSED' } : j))
+        prev.map((j) => (j.id === jobId ? { ...j, status: updated.status } : j))
       )
     } catch (err) {
       setError(err?.response?.data?.message || 'Không thể đóng tin tuyển dụng.')
@@ -76,10 +76,10 @@ export default function RecruiterJobs() {
       setActionId(jobId)
       setError('')
       setSuccess('')
-      await recruiterApi.publishJob(companyId, jobId)
-      setSuccess('Đã mở lại bài đăng tuyển dụng thành công.')
+      const updated = await recruiterApi.publishJob(companyId, jobId)
+      setSuccess('Đã gửi lại bài đăng tuyển dụng để kiểm duyệt.')
       setJobs((prev) =>
-        prev.map((j) => (j.id === jobId ? { ...j, status: 'PUBLISHED' } : j))
+        prev.map((j) => (j.id === jobId ? { ...j, status: updated.status } : j))
       )
     } catch (err) {
       setError(err?.response?.data?.message || 'Không thể mở lại tin tuyển dụng.')
@@ -91,16 +91,16 @@ export default function RecruiterJobs() {
   // Xóa tin tuyển dụng
   const handleDeleteJob = async (jobId) => {
     if (!companyId) return
-    if (!window.confirm('Bạn có chắc chắn muốn xóa bài đăng tuyển dụng này không?')) return
+    if (!window.confirm('Bạn có chắc chắn muốn đóng bài đăng tuyển dụng này không?')) return
     try {
       setActionId(jobId)
       setError('')
       setSuccess('')
       await recruiterApi.deleteJob(companyId, jobId)
-      setSuccess('Đã xóa tin tuyển dụng thành công.')
-      setJobs((prev) => prev.filter((j) => j.id !== jobId))
+      setSuccess('Đã đóng tin tuyển dụng thành công.')
+      await initCompanyAndJobs()
     } catch (err) {
-      setError(err?.response?.data?.message || err.message || 'Không thể xóa tin tuyển dụng.')
+      setError(err?.response?.data?.message || err.message || 'Không thể đóng tin tuyển dụng.')
     } finally {
       setActionId(null)
     }
@@ -194,16 +194,17 @@ export default function RecruiterJobs() {
                           </button>
                         )}
 
-                        {/* Thêm nút Xóa bài đăng */}
-                        <button
-                          type="button"
-                          disabled={actionId === job.id}
-                          onClick={() => handleDeleteJob(job.id)}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-rose-600 hover:underline disabled:opacity-50"
-                          title="Xóa tin đăng"
-                        >
-                          <Trash2 size={13} /> Xóa
-                        </button>
+                        {['DRAFT', 'PENDING_APPROVAL'].includes(job.status) && (
+                          <button
+                            type="button"
+                            disabled={actionId === job.id}
+                            onClick={() => handleDeleteJob(job.id)}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-rose-600 hover:underline disabled:opacity-50"
+                            title="Đóng tin đăng"
+                          >
+                            <PowerOff size={13} /> Đóng tin
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}

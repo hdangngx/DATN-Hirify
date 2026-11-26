@@ -52,9 +52,14 @@ function getMinDeadlineDate() {
 export default function RecruiterJobForm() {
   const { company: selectedCompany } = useCompany()
   const { id } = useParams()
+  return <CompanyJobForm key={`${selectedCompany?.companyId}:${id}`} selectedCompany={selectedCompany} id={id} />
+}
+
+function CompanyJobForm({ selectedCompany, id }) {
   const navigate = useNavigate()
   const editing = Boolean(id)
-  const [company, setCompany] = useState(null)
+  const company = selectedCompany
+  const [loadError, setLoadError] = useState('')
 
   const [form, setForm] = useState(emptyForm)
   const [loading, setLoading] = useState(true)
@@ -72,14 +77,13 @@ export default function RecruiterJobForm() {
     try {
       setLoading(true)
       setError('')
-      setCompany(selectedCompany)
       if (!selectedCompany) return
 
       if (editing) {
-        const job = await jobService.getJobById(Number(id))
+        const job = await jobService.getCompanyJob(selectedCompany.companyId, Number(id))
         const jobCompanyId = job?.company?.id || job?.companyId
         if (jobCompanyId && jobCompanyId !== selectedCompany.companyId) {
-          setError('Tin tuyển dụng này không thuộc công ty đang được chọn.')
+          setLoadError('Tin tuyển dụng này không thuộc công ty đang được chọn.')
           return
         }
         setForm({
@@ -97,7 +101,7 @@ export default function RecruiterJobForm() {
         })
       }
     } catch (err) {
-      setError(getErrorMessage(err))
+      setLoadError(getErrorMessage(err))
     } finally {
       setLoading(false)
     }
@@ -145,7 +149,6 @@ export default function RecruiterJobForm() {
         minSalary: form.minSalary === '' ? null : Number(form.minSalary),
         maxSalary: form.maxSalary === '' ? null : Number(form.maxSalary),
         deadline: form.deadline || null,
-        skillIds: [],
       }
 
       if (editing) {
@@ -166,6 +169,8 @@ export default function RecruiterJobForm() {
   if (loading) {
     return <div className="card p-8 text-muted">Đang tải dữ liệu...</div>
   }
+
+  if (loadError) return <div role="alert" className="card p-8">{loadError}</div>
 
   if (!company) {
     return (
