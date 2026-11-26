@@ -408,14 +408,14 @@ export default function AdminDashboard() {
                           job.trustScore != null ? `Nghi vấn (${job.trustScore}%)` : 'Nghi vấn'
                         }
                       />
-                    ) : (
+                    ) : job.riskLevel === 'SAFE' ? (
                       <StatusBadge
                         tone="positive"
                         label={
                           job.trustScore != null ? `An toàn (${job.trustScore}%)` : 'An toàn'
                         }
                       />
-                    )}
+                    ) : <StatusBadge tone="neutral" label="Chưa đánh giá" />}
                   </li>
                 ))}
               </ul>

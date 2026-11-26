@@ -64,7 +64,7 @@ export default function CandidateRecommendations() {
           level: job.level || 'Junior',
           deadline: job.deadline,
           skills: job.skills || [],
-          matchScore: item.matchScore ?? 0,
+          matchScore: item.matchScore ?? null,
           reasons: item.reasons || item.matchReasons || [],
           skillMatchScore: item.skillMatchScore ?? 0,
           locationMatchScore: item.locationMatchScore ?? 0,
@@ -98,7 +98,7 @@ export default function CandidateRecommendations() {
       item.companyName.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCategory = selectedCategory === 'ALL' || item.category === selectedCategory;
     const matchesJobType = selectedJobType === 'ALL' || item.jobType === selectedJobType;
-    const matchesScore = item.matchScore >= minMatchScore;
+    const matchesScore = minMatchScore === 0 || (item.matchScore != null && item.matchScore >= minMatchScore);
     return matchesSearch && matchesCategory && matchesJobType && matchesScore;
   });
 
@@ -233,7 +233,7 @@ export default function CandidateRecommendations() {
                     </div>
                     <div className={`workspace-match-score px-2.5 py-1 rounded-full text-xs font-bold border shrink-0 flex items-center gap-1 ${getScoreColor(item.matchScore)}`}>
                       <Sparkles className="w-3 h-3" />
-                      <span>Khớp {item.matchScore}%</span>
+                      <span>{item.matchScore == null ? 'Chưa đánh giá' : `Khớp ${item.matchScore}%`}</span>
                     </div>
                   </div>
 
@@ -314,7 +314,7 @@ export default function CandidateRecommendations() {
             <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 mb-6 space-y-3">
               <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                 <span className="text-sm font-medium text-slate-700">Tổng điểm phù hợp:</span>
-                <span className="text-base font-bold text-emerald-700">{selectedJob.matchScore}%</span>
+                <span className="text-base font-bold text-emerald-700">{selectedJob.matchScore == null ? 'Chưa đánh giá' : `${selectedJob.matchScore}%`}</span>
               </div>
 
               {/* Grid 5 tiêu chí trọng số: Kỹ năng (50%), Địa điểm (20%), Vị trí (15%), Lương (10%), KN (5%) */}
