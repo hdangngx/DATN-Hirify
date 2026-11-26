@@ -20,7 +20,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import candidateApi from '../../services/candidateApi'
-import { getProfileCompletion } from '../../utils/candidateData'
+import { getProfileChecklist, getProfileCompletion } from '../../utils/candidateData'
 import './profile-p25a.css'
 
 const SKILL_CATEGORIES = [
@@ -186,11 +186,11 @@ export default function CandidateProfile() {
       headline,
       desiredPosition,
       summary,
-      experienceYears: experienceYears !== '' ? Number(experienceYears) : null,
+      experienceYears,
       location,
       phoneNumber,
       portfolioUrl,
-      skills: selectedSkills,
+      skills: selectedSkillIds,
     }),
     [
       profile,
@@ -202,34 +202,13 @@ export default function CandidateProfile() {
       location,
       phoneNumber,
       portfolioUrl,
-      selectedSkills,
+      selectedSkillIds,
     ]
   )
 
   const completion = getProfileCompletion(liveProfileSnapshot)
 
-  const checklistItems = useMemo(
-    () => [
-      { label: 'Tiêu đề nghề nghiệp', done: Boolean(headline?.trim()) },
-      { label: 'Giới thiệu bản thân', done: Boolean(summary?.trim()) },
-      { label: 'Kinh nghiệm', done: experienceYears !== '' && experienceYears !== null },
-      { label: 'Địa điểm', done: Boolean(location?.trim()) },
-      { label: 'Số điện thoại', done: Boolean(phoneNumber?.trim()) },
-      { label: 'Portfolio / GitHub', done: Boolean(portfolioUrl?.trim()) },
-      { label: 'Kỹ năng', done: selectedSkillIds.length > 0 },
-      { label: 'CV đính kèm', done: Boolean(profile?.resumeUrl) },
-    ],
-    [
-      headline,
-      summary,
-      experienceYears,
-      location,
-      phoneNumber,
-      portfolioUrl,
-      selectedSkillIds.length,
-      profile?.resumeUrl,
-    ]
-  )
+  const checklistItems = getProfileChecklist(liveProfileSnapshot)
 
   const handleSave = async (e) => {
     e.preventDefault()

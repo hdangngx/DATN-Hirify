@@ -17,7 +17,7 @@ import StatusBadge from '../../components/StatusBadge'
 import candidateApi from '../../services/candidateApi'
 import applicationApi from '../../services/applicationApi'
 import { candidateService } from '../../services/candidateService'
-import { getProfileCompletion } from '../../utils/candidateData'
+import { getProfileChecklist, getProfileCompletion } from '../../utils/candidateData'
 import savedJobsApi from '../../services/savedJobsApi'
 import { readPage } from '../../utils/dataIntegrity'
 import './dashboard-p25a.css'
@@ -178,12 +178,9 @@ export default function CandidateDashboard() {
   const recent       = applications.slice(0, 5)
   const strongMatches = recommendations.filter((j) => (j.matchScore || 0) >= 50).length
   const firstName    = profile?.fullName?.split(' ').at(-1) || profile?.fullName || 'bạn'
-  const missing = [
-    !profile?.headline  && 'Tiêu đề nghề nghiệp',
-    !profile?.summary   && 'Giới thiệu bản thân',
-    !profile?.location  && 'Địa điểm',
-    !(profile?.skills?.length) && 'Kỹ năng',
-  ].filter(Boolean)
+  const missing = getProfileChecklist(profile)
+    .filter(item => !item.done)
+    .map(item => item.label)
 
   /* ─── Quick action definitions ─── */
   const actions = [
@@ -417,7 +414,7 @@ export default function CandidateDashboard() {
 
             <p className="p25a-profile-desc">
               {missing.length
-                ? `Bổ sung ${missing.slice(0, 2).join(', ').toLowerCase()} để AI khớp chính xác hơn.`
+                ? `Bổ sung ${missing.slice(0, 2).join(', ').toLowerCase()} để hoàn thiện hồ sơ.`
                 : 'Hồ sơ của bạn đã đầy đủ. Hãy xem gợi ý AI.'}
             </p>
 
