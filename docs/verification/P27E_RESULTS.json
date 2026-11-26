@@ -1,0 +1,402 @@
+{
+  "date": "2026-11-27",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "branch": "feature/p27e-e2e-verification",
+  "base": "026da8942e5a5e55226198cfb5e0e6f7a116cff9",
+  "previousRunDirectory": "/var/folders/4f/zk0_rqvn5x7dpn64wvwn6zvr0000gn/T/hirify-p27e.9QN2IN",
+  "e2eStats": {
+    "startTime": "2026-11-26T17:22:38.378Z",
+    "duration": 61740.48,
+    "expected": 12,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "e2eTests": [
+    {
+      "title": "AUTH-01 registration OTP, cooldown, attempt limit, expiry and role escalation",
+      "file": "functional.spec.js",
+      "line": 18,
+      "status": "passed",
+      "durationMs": 184,
+      "steps": []
+    },
+    {
+      "title": "AUTH-02 login errors, refresh, reset password, logout and locked account",
+      "file": "functional.spec.js",
+      "line": 37,
+      "status": "passed",
+      "durationMs": 648,
+      "steps": []
+    },
+    {
+      "title": "SEC-01 anonymous, role and company ownership boundaries",
+      "file": "functional.spec.js",
+      "line": 63,
+      "status": "passed",
+      "durationMs": 71,
+      "steps": []
+    },
+    {
+      "title": "CV-00 first CV read on PostgreSQL stays read-only and returns an empty list",
+      "file": "functional.spec.js",
+      "line": 81,
+      "status": "passed",
+      "durationMs": 221,
+      "steps": []
+    },
+    {
+      "title": "ERR-01 Redis timeout returns 503 and registration recovers without partial user",
+      "file": "functional.spec.js",
+      "line": 87,
+      "status": "passed",
+      "durationMs": 3696,
+      "steps": []
+    },
+    {
+      "title": "COMP-01 company pending, approval, HR join, rejection and removal",
+      "file": "functional.spec.js",
+      "line": 101,
+      "status": "passed",
+      "durationMs": 194,
+      "steps": []
+    },
+    {
+      "title": "FLOW-01 moderation → CV → save → apply → process → interview → notifications",
+      "file": "functional.spec.js",
+      "line": 122,
+      "status": "passed",
+      "durationMs": 797,
+      "steps": [
+        {
+          "title": "JOB-01 create pending; public/save/apply/publish blocked before approval",
+          "durationMs": 285,
+          "status": "passed"
+        },
+        {
+          "title": "CV-01 persisted PDF bytes and owner isolation; invalid upload rejected",
+          "durationMs": 51,
+          "status": "passed"
+        },
+        {
+          "title": "JOB-02 admin rejects; rejected job invisible and cannot self-publish",
+          "durationMs": 137,
+          "status": "passed"
+        },
+        {
+          "title": "JOB-03 admin approves and candidate saves/unsaves",
+          "durationMs": 43,
+          "status": "passed"
+        },
+        {
+          "title": "APP-01 foreign CV rejected; real application and duplicate prevention",
+          "durationMs": 72,
+          "status": "passed"
+        },
+        {
+          "title": "INT-01 future interview, candidate visibility and cross-user privacy",
+          "durationMs": 98,
+          "status": "passed"
+        },
+        {
+          "title": "NOTIF-01 generated notifications, owner-only read/delete and local SMTP",
+          "durationMs": 63,
+          "status": "passed"
+        },
+        {
+          "title": "JOB-04 editing published job re-enters moderation and removes public visibility",
+          "durationMs": 45,
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "title": "AI-01 missing provider configuration, deterministic matching, real ML 503 gateway",
+      "file": "functional.spec.js",
+      "line": 209,
+      "status": "passed",
+      "durationMs": 157,
+      "steps": []
+    },
+    {
+      "title": "UI-01 real browser login and route guards for Candidate, Recruiter and Admin",
+      "file": "functional.spec.js",
+      "line": 239,
+      "status": "passed",
+      "durationMs": 2930,
+      "steps": []
+    },
+    {
+      "title": "UI-02 API failure is visible, without fake successful data",
+      "file": "functional.spec.js",
+      "line": 265,
+      "status": "passed",
+      "durationMs": 681,
+      "steps": []
+    },
+    {
+      "title": "UI-03 recruiter posts, admin approves, candidate uploads/saves/applies, recruiter processes",
+      "file": "functional.spec.js",
+      "line": 273,
+      "status": "passed",
+      "durationMs": 5273,
+      "steps": []
+    },
+    {
+      "title": "AI-LIVE real Gemini Chat, CV Parsing and Matching compared with no-key control",
+      "file": "live-ai.spec.js",
+      "line": 5,
+      "status": "passed",
+      "durationMs": 43776,
+      "steps": [
+        {
+          "title": "LIVE-CHAT response persisted, no config/fallback warning",
+          "durationMs": 4747,
+          "status": "passed"
+        },
+        {
+          "title": "LIVE-CV provider parses synthetic PDF text",
+          "durationMs": 26812,
+          "status": "passed"
+        },
+        {
+          "title": "LIVE-STREAM SSE completes and persists the assistant response",
+          "durationMs": 4764,
+          "status": "passed"
+        },
+        {
+          "title": "LIVE-MATCH compare real enrichment with identical deterministic baseline",
+          "durationMs": 6723,
+          "status": "passed"
+        }
+      ]
+    }
+  ],
+  "geminiEvidence": {
+    "chat": {
+      "reply": "Chào bạn, với tư cách là trợ lý nghề nghiệp Hirify AI, tôi xin chia sẻ 2 mẹo phỏng vấn ngắn gọn và trọng tâm dành cho Java Developer:\n\n1. **Nắm vững cốt lõi OOP và Spring Framework:** Nhà tuyển dụng thường tập trung vào các nguyên lý hướng đối tượng, cách quản lý Bean trong Spring Boot, cơ chế Dependency Injection và xử lý ngoại lệ. Hãy chuẩn bị các ví dụ thực tế từ dự án 2 năm kinh nghiệm của bạn để minh họa.\n2. **Chuẩn bị sẵn sàng bài toán tối ưu hóa và multithreading:** Các câu hỏi về tối ưu hiệu năng (performance tuning), Garbage Collection, và lập trình đa luồng (Concurrency) rất hay xuất hiện. Hãy hệ thống lại các lỗi bạn từng gặp và cách bạn đã giải quyết chúng.\n\nChúc bạn chuẩn bị tốt và tự tin chinh phục nhà tuyển dụng!",
+      "persisted": true
+    },
+    "cvParsing": {
+      "fullName": "P27E Test Candidate",
+      "email": null,
+      "phoneNumber": null,
+      "location": null,
+      "desiredPosition": "Java Developer",
+      "headline": "Java Spring Boot PostgreSQL React Developer",
+      "summary": "Software developer with 2 years of experience specializing in Java, Spring Boot, PostgreSQL, and React. Proficient in building full-stack web applications.",
+      "experienceYears": 2,
+      "extractedSkills": [
+        "Java",
+        "Spring Boot",
+        "PostgreSQL",
+        "React"
+      ],
+      "skills": [
+        "Java",
+        "Spring Boot",
+        "PostgreSQL",
+        "React"
+      ],
+      "suggestedCategory": "INFORMATION_TECHNOLOGY",
+      "education": null,
+      "workExperience": "2 years of experience in software development focusing on Java ecosystem and React frontend."
+    },
+    "stream": {
+      "completed": true,
+      "persisted": true
+    },
+    "matching": {
+      "baseline": {
+        "job": {
+          "id": 6,
+          "title": "P27E Live AI Java Engineer",
+          "description": "Develop Java and Spring Boot services with PostgreSQL. Work with our engineering team.",
+          "requirements": "Java, Spring Boot, PostgreSQL, React. Two years of experience.",
+          "benefits": "Annual leave and training.",
+          "level": null,
+          "location": "Hà Nội",
+          "category": "INFORMATION_TECHNOLOGY",
+          "jobType": "FULL_TIME",
+          "minSalary": 15000000,
+          "maxSalary": 25000000,
+          "status": "PUBLISHED",
+          "deadline": "2026-12-26",
+          "company": {
+            "id": 3,
+            "name": "P27E Live AI Company",
+            "logoUrl": null,
+            "website": null,
+            "address": "Hà Nội",
+            "description": "Isolated verification company",
+            "companySize": null
+          },
+          "skills": [],
+          "createdAt": "2026-11-27T00:22:56.898059",
+          "updatedAt": "2026-11-27T00:22:56.906029",
+          "riskLevel": null,
+          "trustScore": null,
+          "aiWarning": null
+        },
+        "matchScore": 60,
+        "skillMatchScore": 30,
+        "locationMatchScore": 100,
+        "titleCategoryMatchScore": 72.5,
+        "salaryMatchScore": 100,
+        "experienceMatchScore": 80,
+        "reasons": [
+          "Hồ sơ chưa cập nhật kỹ năng. Hãy bổ sung kỹ năng chuyên môn để AI so khớp chính xác hơn.",
+          "Địa điểm làm việc phù hợp tại Hà Nội",
+          "Chứa các từ khóa chuyên môn tương đồng với vị trí ứng tuyển",
+          "Mức lương minh bạch và cạnh tranh (15 - 25 triệu VNĐ)",
+          "Kinh nghiệm (2 năm) tương thích với tiêu chuẩn chung của bài đăng"
+        ]
+      },
+      "enriched": {
+        "job": {
+          "id": 6,
+          "title": "P27E Live AI Java Engineer",
+          "description": "Develop Java and Spring Boot services with PostgreSQL. Work with our engineering team.",
+          "requirements": "Java, Spring Boot, PostgreSQL, React. Two years of experience.",
+          "benefits": "Annual leave and training.",
+          "level": null,
+          "location": "Hà Nội",
+          "category": "INFORMATION_TECHNOLOGY",
+          "jobType": "FULL_TIME",
+          "minSalary": 15000000,
+          "maxSalary": 25000000,
+          "status": "PUBLISHED",
+          "deadline": "2026-12-26",
+          "company": {
+            "id": 3,
+            "name": "P27E Live AI Company",
+            "logoUrl": null,
+            "website": null,
+            "address": "Hà Nội",
+            "description": "Isolated verification company",
+            "companySize": null
+          },
+          "skills": [],
+          "createdAt": "2026-11-27T00:22:56.898059",
+          "updatedAt": "2026-11-27T00:22:56.906029",
+          "riskLevel": null,
+          "trustScore": null,
+          "aiWarning": null
+        },
+        "matchScore": 69,
+        "skillMatchScore": 52.5,
+        "locationMatchScore": 100,
+        "titleCategoryMatchScore": 86.25,
+        "salaryMatchScore": 50,
+        "experienceMatchScore": 90,
+        "reasons": [
+          "Hồ sơ chưa cập nhật kỹ năng. Hãy bổ sung kỹ năng chuyên môn để AI so khớp chính xác hơn.",
+          "Địa điểm làm việc phù hợp tại Hà Nội",
+          "Chứa các từ khóa chuyên môn tương đồng với vị trí ứng tuyển",
+          "Mức lương minh bạch và cạnh tranh (15 - 25 triệu VNĐ)",
+          "Kinh nghiệm (2 năm) tương thích với tiêu chuẩn chung của bài đăng",
+          "Ứng viên đáp ứng yêu cầu về kinh nghiệm 2 năm và địa điểm làm việc tại Hà Nội.",
+          "Ứng viên có kỹ năng Java, Spring Boot, PostgreSQL nhưng thiếu kỹ năng React theo yêu cầu công việc.",
+          "Hồ sơ ứng viên chưa cập nhật danh sách kỹ năng đầy đủ và vị trí mong muốn cụ thể."
+        ]
+      }
+    }
+  },
+  "checks": {
+    "mavenCleanTestDev": {
+      "tests": 170,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "log": "/tmp/hirify-p27e-resume-maven.log"
+    },
+    "npmCi": {
+      "status": "PASS",
+      "log": "/tmp/hirify-p27e-resume-npm-ci.log"
+    },
+    "frontendTests": {
+      "tests": 14,
+      "passed": 14,
+      "log": "/tmp/hirify-p27e-resume-frontend-tests.log"
+    },
+    "npmAudit": {
+      "auditReportVersion": 2,
+      "vulnerabilities": {},
+      "metadata": {
+        "vulnerabilities": {
+          "info": 0,
+          "low": 0,
+          "moderate": 0,
+          "high": 0,
+          "critical": 0,
+          "total": 0
+        },
+        "dependencies": {
+          "prod": 134,
+          "dev": 82,
+          "optional": 50,
+          "peer": 2,
+          "peerOptional": 0,
+          "total": 217
+        }
+      }
+    },
+    "productionBuild": {
+      "status": "PASS",
+      "warning": "chunk larger than 500 kB",
+      "log": "/tmp/hirify-p27e-resume-build.log"
+    },
+    "mlUnitTests": {
+      "passed": 9,
+      "log": "/tmp/hirify-p27e-ml-tests.log"
+    }
+  },
+  "sourceSha256": {
+    "hirify-backend/src/main/java/com/example/jobportal/config/SecurityConfig.java": "0388cc2cbfbf4a5439dc23b27abe3f8536cec3422251f2427ed4652e3754efc4",
+    "hirify-backend/src/main/java/com/example/jobportal/controller/AuthController.java": "44e1130f427f426e23b5d251d1df54e830db0cac027578a92ad65f01bbdbca06",
+    "hirify-backend/src/main/java/com/example/jobportal/controller/InterviewController.java": "d8d1f1bdd1ea0f8cb438222559f955152203fa419bda7b875f778f51ce6d8757",
+    "hirify-backend/src/main/java/com/example/jobportal/security/JwtAuthenticationFilter.java": "e80d0f7ef3417b510896e155852785a7677f7e95de40ae549c714047903fe19d",
+    "hirify-backend/src/main/java/com/example/jobportal/service/InterviewService.java": "ab05620e32d440f0c740685b57ead286ad8fcff7790f919eaf5eeda26a21df4d",
+    "hirify-backend/src/main/java/com/example/jobportal/service/impl/CandidateServiceImpl.java": "5ebb9e3f4ca63831410438d1366e77a53dbfafe8d22d4f47023ddd1b9d219e9a",
+    "hirify-backend/src/main/java/com/example/jobportal/service/impl/InterviewServiceImpl.java": "bcae0cf837de737e1e8ac7d3a202bc8f6489f82b2578828f4e61d193e4f3fee9",
+    "hirify-frontend/playwright.config.js": "e2f9325f2ae94a57bbd54c797f484ba179dab0f4e648ed198373ce9a9b3c0af8",
+    "hirify-frontend/e2e/helpers.js": "4a9cef2d08aaf9cb017fb6c395edc88e18bd49132478ad7327e4f57a06db1de6",
+    "hirify-frontend/e2e/functional.spec.js": "15b091ae7419edfe83877ff017d59e192f5f56a98bb1f217bbdfe487e33a6fba",
+    "hirify-frontend/e2e/live-ai.spec.js": "bb3d0828d17203aa90e8ab73259f2b554b749379422af832fbd5a25d49400fb0",
+    "scripts/e2e/run.sh": "f15bf331e477493fe277e0478dcf874f33efa6766020089816aea67774b42e79",
+    "scripts/e2e/smtp_sink.py": "8941931233b7252f5629d4831826a3f3669ae09fb39b68ac489db00c45cc26f7",
+    "scripts/e2e/live_backend.py": "ea785c239c84741552a29239381fbf7d97ad3cafd974adbfbadae66e10ddea1e",
+    "scripts/e2e/README.md": "2644c4c554eaaf686aec323e8f3e78c04109c184d5e611915138d730334519c7"
+  },
+  "cleanupVerification": {
+    "testListeners": {
+      "55437": {
+        "listening": false
+      },
+      "56387": {
+        "listening": false
+      },
+      "18025": {
+        "listening": false
+      },
+      "18087": {
+        "listening": false
+      },
+      "18088": {
+        "listening": false
+      },
+      "18091": {
+        "listening": false
+      },
+      "5178": {
+        "listening": false
+      }
+    },
+    "preservedUserServicePids": [
+      25818,
+      22611,
+      32225
+    ],
+    "action": "read-only inspection; no termination needed"
+  }
+}
