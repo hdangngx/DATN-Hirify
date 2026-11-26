@@ -1,11 +1,12 @@
 import { Briefcase, Users, FileText, UserCheck, Plus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import PageHeader from '../../components/PageHeader'
 import StatCard from '../../components/StatCard'
 import recruiterApi from '../../services/recruiterApi'
 import { useCompany } from '../../context/CompanyContext'
 import applicationApi from '../../services/applicationApi'
+import { collectPages, getRecruiterMetrics } from '../../utils/dataIntegrity'
 
 export default function RecruiterDashboard() {
   const { company: selectedCompany } = useCompany()
@@ -20,63 +21,44 @@ export default function RecruiterDashboard() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  const requestId = useRef(0)
   useEffect(() => {
     loadDashboardData()
+    return () => { requestId.current++ }
   }, [selectedCompany?.companyId])
 
   async function loadDashboardData() {
+    const id = ++requestId.current
+    const isCurrent = () => id === requestId.current
+    setLoading(true)
+    setError('')
+    setCompany(selectedCompany || null)
     try {
-      setLoading(true)
-      setError('')
-      if (!selectedCompany) {
-        setCompany(null)
-        setError('Hãy tạo hoặc chọn công ty trước.')
-        return
-      }
-      setCompany(selectedCompany)
-      const targetCompanyId = selectedCompany.companyId
-      if (!targetCompanyId) {
-        setError('Bạn chưa chọn công ty.')
-        setLoading(false)
-        return
-      }
-
-      // Tải song song danh sách tin tuyển dụng và danh sách đơn ứng tuyển thực tế của công ty
-      const [jobsData, appsData] = await Promise.all([
-        recruiterApi.getCompanyJobs(targetCompanyId, 0, 100).catch(() => null),
-        applicationApi.getCompanyApplications(targetCompanyId, 0, 200).catch(() => null),
+      const companyId = selectedCompany?.companyId
+      if (!companyId) throw new Error('Hãy tạo hoặc chọn công ty trước.')
+      const [jobs, apps] = await Promise.all([
+        collectPages((page, size) => recruiterApi.getCompanyJobs(companyId, page, size), { isCurrent }),
+        collectPages((page, size) => applicationApi.getCompanyApplications(companyId, page, size), { isCurrent }),
       ])
-
-      const jobList = jobsData?.content || (Array.isArray(jobsData) ? jobsData : [])
-      const appList = appsData?.content || (Array.isArray(appsData) ? appsData : [])
-      setRecentApplications(appList.slice(0, 5))
-
-      // Tính toán các chỉ số thực tế
-      const openJobsCount = jobList.filter(j => j.status === 'PUBLISHED' || !j.status).length
-      const pendingCount = appList.filter(a => a.status === 'PENDING' || a.status === 'REVIEWING').length
-      const acceptedCount = appList.filter(a => a.status === 'ACCEPTED').length
-
-      setStats({
-        openJobs: openJobsCount,
-        newCandidates: appList.length,
-        pendingReviews: pendingCount,
-        acceptedCandidates: acceptedCount,
-      })
+      if (!isCurrent()) return
+      setRecentApplications([...apps].sort((a,b) => (Date.parse(b.appliedAt) || 0) - (Date.parse(a.appliedAt) || 0)).slice(0,5))
+      setStats(getRecruiterMetrics(jobs, apps))
     } catch (err) {
-      console.error('Lỗi khi tải Dashboard Recruiter:', err)
-      setError('Không thể lấy dữ liệu bảng điều khiển. Vui lòng kiểm tra lại kết nối.')
+      if (isCurrent()) setError(err?.response?.data?.message || err.message || 'Không thể tải thống kê.')
     } finally {
-      setLoading(false)
+      if (isCurrent()) setLoading(false)
     }
   }
 
-  // Tính tỷ lệ phần trăm cho widget bên phải
-  const totalApps = stats.newCandidates
-  const processedApps = totalApps - stats.pendingReviews
-  const processedPercent = totalApps > 0 ? Math.round((processedApps / totalApps) * 100) : 0
-  const interviewCount = recentApplications.filter(a => a.status === 'INTERVIEW' || a.status === 'ACCEPTED').length
-  const interviewPercent = totalApps > 0 ? Math.round((interviewCount / totalApps) * 100) : 0
-  const acceptedPercent = totalApps > 0 ? Math.round((stats.acceptedCandidates / totalApps) * 100) : 0
+  const { processedPercent, interviewRate: interviewPercent, acceptedPercent } = stats
+
+  if (error && !loading) return (
+    <div className="workspace-page space-y-4">
+      <PageHeader title="Tổng quan tuyển dụng" />
+      <div role="alert" className="card p-5 text-rose-700">{error}</div>
+      <button type="button" className="btn-secondary" onClick={loadDashboardData}>Thử lại</button>
+    </div>
+  )
 
   return (
     <div className="workspace-page workspace-overview space-y-6">
@@ -110,9 +92,9 @@ export default function RecruiterDashboard() {
         />
         <StatCard
           icon={Users}
-          label="Ứng viên mới"
+          label="Tổng hồ sơ"
           value={loading ? '...' : stats.newCandidates}
-          hint="Trong 7 ngày gần nhất"
+          hint="Tất cả hồ sơ đã nhận"
         />
         <StatCard
           icon={FileText}
@@ -174,7 +156,7 @@ export default function RecruiterDashboard() {
                       </td>
                       <td className="py-3 px-2">
                         <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                          {app.status || 'PENDING'}
+                          {app.status || 'Chưa xác định'}
                         </span>
                       </td>
                     </tr>
@@ -194,21 +176,21 @@ export default function RecruiterDashboard() {
           <div className="space-y-4 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-slate-100 pb-2">
               <span className="text-slate-600">Hồ sơ đã xử lý</span>
-              <span className="font-bold text-slate-900">{processedPercent}%</span>
+              <span className="font-bold text-slate-900">{loading ? '...' : `${processedPercent}%`}</span>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-slate-100 pb-2">
-              <span className="text-slate-600">Ứng tuyển → Phỏng vấn</span>
-              <span className="font-bold text-slate-900">{interviewPercent}%</span>
+              <span className="text-slate-600">Đang phỏng vấn / tổng hồ sơ</span>
+              <span className="font-bold text-slate-900">{loading ? '...' : `${interviewPercent}%`}</span>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-slate-100 pb-2">
-              <span className="text-slate-600">Phỏng vấn → Nhận việc</span>
-              <span className="font-bold text-slate-900">{acceptedPercent}%</span>
+              <span className="text-slate-600">Đã nhận / tổng hồ sơ</span>
+              <span className="font-bold text-slate-900">{loading ? '...' : `${acceptedPercent}%`}</span>
             </div>
           </div>
           <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
             <h4 className="text-xs font-bold text-slate-800">Trạng thái hiện tại</h4>
             <p className="mt-1 text-xs text-slate-500">
-              {stats.pendingReviews > 0
+              {loading ? 'Đang tải...' : stats.pendingReviews > 0
                 ? `Đang có ${stats.pendingReviews} hồ sơ cần xét duyệt.`
                 : 'Không có hồ sơ nào đang chờ xử lý.'}
             </p>

@@ -204,7 +204,8 @@
   background: #6ab878;
 }
 
-.p25a-prof-name {
+.p25a-prof-name,
+.p26a-shell .workspace-page .p25a-prof-name {
   margin: 0;
   font-size: clamp(1.45rem, 3.2vw, 2.15rem);
   font-weight: 700;

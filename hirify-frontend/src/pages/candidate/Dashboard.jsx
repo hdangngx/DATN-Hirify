@@ -16,10 +16,10 @@ import { Link } from 'react-router'
 import StatusBadge from '../../components/StatusBadge'
 import candidateApi from '../../services/candidateApi'
 import applicationApi from '../../services/applicationApi'
-import publicJobService from '../../services/publicJobService'
 import { candidateService } from '../../services/candidateService'
-import { buildRecommendations, getProfileCompletion } from '../../utils/candidateData'
+import { getProfileChecklist, getProfileCompletion } from '../../utils/candidateData'
 import savedJobsApi from '../../services/savedJobsApi'
+import { readPage } from '../../utils/dataIntegrity'
 import './dashboard-p25a.css'
 
 /* ─── Helpers ─── */
@@ -109,81 +109,78 @@ export default function CandidateDashboard() {
   const [loading, setLoading]           = useState(true)
   const [error, setError]               = useState('')
 
+  const [applicationTotal, setApplicationTotal] = useState(null)
+  const [recommendationStatus, setRecommendationStatus] = useState('loading')
+  const requestId = useRef(0)
+  const savedRequestId = useRef(0)
+
   useEffect(() => {
     loadData()
-    const handleSaved = () =>
-      savedJobsApi.getIds().then((ids) => setSavedCount(ids.length)).catch(() => setSavedCount(0))
+    const handleSaved = async () => {
+      const id = ++savedRequestId.current
+      try {
+        const ids = await savedJobsApi.getIds()
+        if (id === savedRequestId.current) setSavedCount(ids.length)
+      } catch {
+        if (id === savedRequestId.current) setSavedCount(null)
+      }
+    }
     window.addEventListener('hirify:saved-jobs-changed', handleSaved)
-    return () => window.removeEventListener('hirify:saved-jobs-changed', handleSaved)
+    return () => {
+      requestId.current++
+      savedRequestId.current++
+      window.removeEventListener('hirify:saved-jobs-changed', handleSaved)
+    }
   }, [])
 
   async function loadData() {
+    const id = ++requestId.current
+    const savedId = ++savedRequestId.current
+    setLoading(true)
+    setError('')
+    setRecommendationStatus('loading')
+    setRecommendations([])
     try {
-      setLoading(true)
-      setError('')
-
-      const [profileData, appPage, jobPage] = await Promise.all([
-        candidateApi.getProfile().catch(() => null),
-        applicationApi.getMyApplications(0, 20).catch(() => null),
-        publicJobService.getJobs({ page: 0, size: 100 }).catch(() => null),
+      const [profileData, appPage, savedIds] = await Promise.all([
+        candidateApi.getProfile(), applicationApi.getMyApplications(0, 5), savedJobsApi.getIds(),
       ])
-
+      if (id !== requestId.current) return
+      const result = readPage(appPage)
+      if (!profileData) throw new Error('Không nhận được hồ sơ ứng viên.')
       setProfile(profileData)
-      setApplications(appPage?.content || (Array.isArray(appPage) ? appPage : []))
-      savedJobsApi.getIds().then((ids) => setSavedCount(ids.length)).catch(() => setSavedCount(0))
+      setApplications(result.content)
+      setApplicationTotal(result.totalElements)
+      if (savedId === savedRequestId.current) setSavedCount(savedIds.length)
       setLoading(false)
-
-      // Load AI recommendations without blocking
-      try {
-        const aiRecData = await candidateService.getRecommendedJobs(0, 5)
-        const rawContent =
-          aiRecData?.content ||
-          aiRecData?.data?.content ||
-          (Array.isArray(aiRecData) ? aiRecData : null)
-
-        if (Array.isArray(rawContent) && rawContent.length > 0) {
-          setRecommendations(
-            rawContent
-              .map((item) => ({
-                ...(item.job || {}),
-                matchScore: item.matchScore ?? 0,
-                matchReasons: item.reasons || item.matchReasons || [],
-                skillMatchScore: item.skillMatchScore,
-                locationMatchScore: item.locationMatchScore,
-                experienceMatchScore: item.experienceMatchScore,
-                titleCategoryMatchScore: item.titleCategoryMatchScore,
-              }))
-              .slice(0, 5),
-          )
-        } else {
-          setRecommendations(
-            buildRecommendations(profileData, jobPage?.content || []).slice(0, 5),
-          )
-        }
-      } catch {
-        setRecommendations(
-          buildRecommendations(profileData, jobPage?.content || []).slice(0, 5),
-        )
-      }
     } catch (err) {
-      setError(err?.response?.data?.message || 'Không thể tải dữ liệu tổng quan.')
+      if (id !== requestId.current) return
+      setError(err?.response?.data?.message || err.message || 'Không thể tải dữ liệu tổng quan.')
       setLoading(false)
+      return
+    }
+    try {
+      const result = readPage(await candidateService.getRecommendedJobs(0, 5))
+      if (id !== requestId.current) return
+      setRecommendations(result.content.map(item => ({
+        ...(item.job || {}), matchScore: item.matchScore ?? null, matchReasons: item.reasons || item.matchReasons || [],
+      })))
+      setRecommendationStatus('success')
+    } catch {
+      if (id === requestId.current) setRecommendationStatus('error')
     }
   }
 
   if (loading) return <DashboardSkeleton />
+  if (error) return <div role="alert" className="workspace-page card p-5">{error} <button className="btn-secondary" onClick={loadData}>Thử lại</button></div>
 
   /* ─── Derived state ─── */
   const completion   = getProfileCompletion(profile)
   const recent       = applications.slice(0, 5)
   const strongMatches = recommendations.filter((j) => (j.matchScore || 0) >= 50).length
   const firstName    = profile?.fullName?.split(' ').at(-1) || profile?.fullName || 'bạn'
-  const missing = [
-    !profile?.headline  && 'Tiêu đề nghề nghiệp',
-    !profile?.summary   && 'Giới thiệu bản thân',
-    !profile?.location  && 'Địa điểm',
-    !(profile?.skills?.length) && 'Kỹ năng',
-  ].filter(Boolean)
+  const missing = getProfileChecklist(profile)
+    .filter(item => !item.done)
+    .map(item => item.label)
 
   /* ─── Quick action definitions ─── */
   const actions = [
@@ -209,7 +206,7 @@ export default function CandidateDashboard() {
       bg: '#edf3ea',
       color: '#3c6042',
       label: 'Gợi ý AI',
-      desc: `${strongMatches} việc phù hợp cao`,
+      desc: recommendationStatus === 'success' ? `${strongMatches} trong 5 gợi ý đầu` : 'Xem gợi ý từ hệ thống',
     },
     {
       to: '/candidate/ai',
@@ -247,8 +244,8 @@ export default function CandidateDashboard() {
             <span>{firstName}</span>
           </h1>
           <p className="p25a-welcome-sub">
-            {applications.length > 0
-              ? `Bạn đang theo dõi ${applications.length} đơn ứng tuyển. Hãy tiếp tục hành trình sự nghiệp của bạn.`
+            {applicationTotal > 0
+              ? `Bạn đang theo dõi ${applicationTotal} đơn ứng tuyển. Hãy tiếp tục hành trình sự nghiệp của bạn.`
               : 'Hãy bắt đầu hành trình tìm việc của bạn. Hàng trăm cơ hội đang chờ đón.'}
           </p>
           <div className="p25a-welcome-actions">
@@ -276,7 +273,7 @@ export default function CandidateDashboard() {
           <div className="p25a-stat-icon" aria-hidden="true">
             <FolderKanban size={18} strokeWidth={1.8} />
           </div>
-          <div className="p25a-stat-value">{applications.length}</div>
+          <div className="p25a-stat-value">{applicationTotal ?? '—'}</div>
           <div className="p25a-stat-label">Đã ứng tuyển</div>
           <div className="p25a-stat-hint">Tổng số đơn ứng tuyển</div>
         </article>
@@ -289,7 +286,7 @@ export default function CandidateDashboard() {
           <div className="p25a-stat-icon" aria-hidden="true">
             <Bookmark size={18} strokeWidth={1.8} />
           </div>
-          <div className="p25a-stat-value">{savedCount}</div>
+          <div className="p25a-stat-value">{savedCount ?? '—'}</div>
           <div className="p25a-stat-label">Việc đã lưu</div>
           <div className="p25a-stat-hint">Đồng bộ theo tài khoản</div>
         </article>
@@ -302,9 +299,9 @@ export default function CandidateDashboard() {
           <div className="p25a-stat-icon" aria-hidden="true">
             <Sparkles size={18} strokeWidth={1.8} />
           </div>
-          <div className="p25a-stat-value">{strongMatches}</div>
+          <div className="p25a-stat-value">{recommendationStatus === 'success' ? strongMatches : '—'}</div>
           <div className="p25a-stat-label">Khớp cao &ge; 50%</div>
-          <div className="p25a-stat-hint">Tính từ hồ sơ hiện tại</div>
+          <div className="p25a-stat-hint">Trong tối đa 5 gợi ý đầu</div>
         </article>
 
         <article
@@ -417,7 +414,7 @@ export default function CandidateDashboard() {
 
             <p className="p25a-profile-desc">
               {missing.length
-                ? `Bổ sung ${missing.slice(0, 2).join(', ').toLowerCase()} để AI khớp chính xác hơn.`
+                ? `Bổ sung ${missing.slice(0, 2).join(', ').toLowerCase()} để hoàn thiện hồ sơ.`
                 : 'Hồ sơ của bạn đã đầy đủ. Hãy xem gợi ý AI.'}
             </p>
 
@@ -455,6 +452,8 @@ export default function CandidateDashboard() {
           </section>
 
           {/* AI Recommendations card */}
+          {recommendationStatus !== 'success' && <div role="status" className="p25a-card">{recommendationStatus === 'loading' ? 'Đang tải gợi ý...' : 'Không thể tải gợi ý. Điểm phù hợp chưa có.'} {recommendationStatus === 'error' && <button className="btn-secondary" onClick={loadData}>Thử lại</button>}</div>}
+          {recommendationStatus === 'success' && recommendations.length === 0 && <div className="p25a-card" role="status">Chưa có gợi ý việc làm.</div>}
           {recommendations.length > 0 && (
             <section
               className="p25a-card p25a-rec-card p25a-enter p25a-enter-6"
