@@ -404,7 +404,7 @@ export default function AdminJobs() {
                                 <span className="admin-action-label" aria-hidden="true">Phê duyệt</span>
                               </button>
                             )}
-                            {j.status === 'PENDING_APPROVAL' && (
+                            {['PENDING_APPROVAL', 'PUBLISHED'].includes(j.status) && (
                               <button
                                 type="button"
                                 onClick={() => openRejectModal(j.id)}
@@ -531,7 +531,7 @@ export default function AdminJobs() {
               >
                 Đóng
               </button>
-              {selectedJob.status === 'PENDING_APPROVAL' && (
+              {['PENDING_APPROVAL', 'PUBLISHED'].includes(selectedJob.status) && (
                 <button
                   type="button"
                   onClick={() => openRejectModal(selectedJob.id)}

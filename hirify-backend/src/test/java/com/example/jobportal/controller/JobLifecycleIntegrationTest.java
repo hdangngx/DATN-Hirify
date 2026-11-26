@@ -86,7 +86,8 @@ class JobLifecycleIntegrationTest {
                 long reviewId = job(initial, 1);
                 var review = mvc.perform(patch(prefix + "/jobs/" + reviewId + "/" + action)
                         .header("Authorization", token("admin")));
-                if (initial == JobStatus.PENDING_APPROVAL) {
+                if (initial == JobStatus.PENDING_APPROVAL
+                        || (initial == JobStatus.PUBLISHED && action.equals("reject"))) {
                     review.andExpect(status().isOk()).andExpect(jsonPath("$.data.status")
                             .value(action.equals("approve") ? "PUBLISHED" : "REJECTED"));
                 } else {
