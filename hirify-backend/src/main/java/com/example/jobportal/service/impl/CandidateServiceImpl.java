@@ -323,7 +323,11 @@ public class CandidateServiceImpl implements CandidateService {
     @Transactional(readOnly = true)
     public List<ResumeResponse> getMyResumes(String userEmail) {
         User user = getUserByEmail(userEmail);
-        CandidateInfo profile = getOrCreateCandidateProfile(user);
+        // Reading an empty CV list must not INSERT a profile in a read-only transaction.
+        CandidateInfo profile = candidateProfileRepository.findByUserId(user.getId()).orElse(null);
+        if (profile == null) {
+            return List.of();
+        }
         return resumeRepository.findByCandidateInfoId(profile.getId())
                 .stream()
                 .map(this::mapToResumeResponse)
