@@ -103,6 +103,7 @@ function ProgressRing({ pct }) {
 /* ─── Main Component ─── */
 export default function CandidateDashboard() {
   const [profile, setProfile]           = useState(null)
+  const [resumes, setResumes] = useState([])
   const [applications, setApplications] = useState([])
   const [recommendations, setRecommendations] = useState([])
   const [savedCount, setSavedCount]     = useState(0)
@@ -141,13 +142,15 @@ export default function CandidateDashboard() {
     setRecommendationStatus('loading')
     setRecommendations([])
     try {
-      const [profileData, appPage, savedIds] = await Promise.all([
+      const [profileData, appPage, savedIds, resumeList] = await Promise.all([
         candidateApi.getProfile(), applicationApi.getMyApplications(0, 5), savedJobsApi.getIds(),
+        candidateApi.getMyResumes(),
       ])
       if (id !== requestId.current) return
       const result = readPage(appPage)
       if (!profileData) throw new Error('Không nhận được hồ sơ ứng viên.')
       setProfile(profileData)
+      setResumes(resumeList)
       setApplications(result.content)
       setApplicationTotal(result.totalElements)
       if (savedId === savedRequestId.current) setSavedCount(savedIds.length)
@@ -174,11 +177,11 @@ export default function CandidateDashboard() {
   if (error) return <div role="alert" className="workspace-page card p-5">{error} <button className="btn-secondary" onClick={loadData}>Thử lại</button></div>
 
   /* ─── Derived state ─── */
-  const completion   = getProfileCompletion(profile)
+  const completion   = getProfileCompletion(profile, resumes)
   const recent       = applications.slice(0, 5)
   const strongMatches = recommendations.filter((j) => (j.matchScore || 0) >= 50).length
   const firstName    = profile?.fullName?.split(' ').at(-1) || profile?.fullName || 'bạn'
-  const missing = getProfileChecklist(profile)
+  const missing = getProfileChecklist(profile, resumes)
     .filter(item => !item.done)
     .map(item => item.label)
 
