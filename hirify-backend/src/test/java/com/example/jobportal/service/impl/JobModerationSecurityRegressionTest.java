@@ -301,4 +301,17 @@ class JobModerationSecurityRegressionTest {
         assertThatThrownBy(() -> adminService.approveJob(802L))
                 .isInstanceOf(BadRequestException.class);
     }
+    @ParameterizedTest
+    @EnumSource(value = SecurityRiskLevel.class, names = {"SAFE", "SUSPICIOUS", "MALICIOUS"})
+    @DisplayName("Hybrid bypasses only legacy ML; independent security scanner stays authoritative")
+    void hybridPreservesIndependentSecurityScanner(SecurityRiskLevel risk) {
+        ReflectionTestUtils.setField(jobService, "hybridModerationEnabled", true);
+        var scan = new SecurityTransformerScannerService.SecurityResult(risk, 0.8, "Existing scanner");
+        when(securityScannerService.scanContent(anyString(), isNull())).thenReturn(scan);
+        SecurityTransformerScannerService.SecurityResult result =
+                ReflectionTestUtils.invokeMethod(jobService, "assess", safeRequest());
+        assertThat(result).isSameAs(scan);
+        verify(securityScannerService).scanContent(anyString(), isNull());
+        verifyNoInteractions(jobModerationGateway);
+    }
 }

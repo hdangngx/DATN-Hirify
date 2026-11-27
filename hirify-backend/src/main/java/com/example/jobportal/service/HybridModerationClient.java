@@ -112,6 +112,7 @@ public class HybridModerationClient {
         String signal = string(ml, "review_signal", 80);
         int flagged = nonnegativeInt(ml, "windows_at_or_above_en_threshold");
         require(flagged <= windows, "flagged windows");
+        require((flagged > 0 ? "WINDOW_SIGNAL_FOR_REVIEW" : "NO_WINDOW_SIGNAL").equals(signal), "review signal");
         JsonNode model = ml.path("model_info");
         require(model.path("automated_action_allowed").isBoolean() && !model.path("automated_action_allowed").booleanValue(), "model automation");
         String modelName = string(model, "model", 150);
@@ -119,6 +120,7 @@ public class HybridModerationClient {
         String scoreType = string(model, "score_type", 100);
         require("FacebookAI/xlm-roberta-base".equals(modelName) && SCOPE.equals(scope)
                 && "weighted_softmax_uncalibrated".equals(scoreType), "model contract");
+        require(positiveInt(model, "max_length") == 256, "model window size");
         double threshold = score(model, "threshold_from_english_validation");
         require((score >= threshold) == (flagged > 0), "threshold consistency");
         ModelInfo info = new ModelInfo(modelName, string(model, "base_revision", 100),
