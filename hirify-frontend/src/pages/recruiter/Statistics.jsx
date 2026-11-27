@@ -1,11 +1,12 @@
 import { Briefcase, Users, FileText, UserCheck } from 'lucide-react'
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import PageHeader from '../../components/PageHeader'
 import StatCard from '../../components/StatCard'
 import recruiterApi from '../../services/recruiterApi'
 import { useCompany } from '../../context/CompanyContext'
 import applicationApi from '../../services/applicationApi'
 import CompanyApprovalGuard from '../../components/CompanyApprovalGuard'
+import { collectPages, getRecruiterMetrics } from '../../utils/dataIntegrity'
 
 export default function RecruiterStatistics() {
   const { company: selectedCompany, isApproved, reload } = useCompany()
@@ -25,68 +26,49 @@ export default function RecruiterStatistics() {
     rejected: 0,
   })
 
+  const requestId = useRef(0)
   useEffect(() => {
     loadCompanyStats()
+    return () => { requestId.current++ }
   }, [selectedCompany?.companyId, isApproved])
 
   async function loadCompanyStats() {
-    try {
-      setLoading(true)
-      setError('')
-      if (!isApproved) {
-        setCompany(selectedCompany)
-        setLoading(false)
-        return
-      }
-      if (!selectedCompany) {
-        setCompany(null)
-        setError('Hãy tạo hoặc chọn công ty trước.')
-        return
-      }
-      setCompany(selectedCompany)
-      const targetCompanyId = selectedCompany.companyId
-      if (!targetCompanyId) {
-        setError('Bạn chưa chọn công ty.')
-        setLoading(false)
-        return
-      }
-
-      // Tải tin tuyển dụng và hồ sơ ứng tuyển từ server
-      const [jobsData, appsData] = await Promise.all([
-        recruiterApi.getCompanyJobs(targetCompanyId, 0, 100).catch(() => null),
-        applicationApi.getCompanyApplications(targetCompanyId, 0, 200).catch(() => null),
-      ])
-
-      const jobList = jobsData?.content || (Array.isArray(jobsData) ? jobsData : [])
-      const appList = appsData?.content || (Array.isArray(appsData) ? appsData : [])
-      setApplications(appList)
-
-      const publishedCount = jobList.filter(j => j.status === 'PUBLISHED' || !j.status).length
-      const totalApps = appList.length
-      const pendingCount = appList.filter(a => a.status === 'PENDING').length
-      const reviewingCount = appList.filter(a => a.status === 'REVIEWING').length
-      const interviewCount = appList.filter(a => a.status === 'INTERVIEW').length
-      const acceptedCount = appList.filter(a => a.status === 'ACCEPTED').length
-      const rejectedCount = appList.filter(a => a.status === 'REJECTED').length
-
-      const interviewRateCalc = totalApps > 0 ? Math.round((interviewCount / totalApps) * 100) : 0
-
+    const id = ++requestId.current
+    const isCurrent = () => id === requestId.current
+    setLoading(true)
+    setError('')
+    if (!isApproved) {
+      setCompany(selectedCompany || null)
+      setApplications([])
       setStats({
-        publishedJobs: publishedCount,
-        totalApplications: totalApps,
-        interviewRate: interviewRateCalc,
-        acceptedCandidates: acceptedCount,
-        pending: pendingCount,
-        reviewing: reviewingCount,
-        interview: interviewCount,
-        accepted: acceptedCount,
-        rejected: rejectedCount,
+        publishedJobs: 0,
+        totalApplications: 0,
+        interviewRate: 0,
+        acceptedCandidates: 0,
+        pending: 0,
+        reviewing: 0,
+        interview: 0,
+        accepted: 0,
+        rejected: 0,
       })
-    } catch (err) {
-      console.error('Lỗi khi tải dữ liệu thống kê:', err)
-      setError('Không thể tải dữ liệu thống kê. Vui lòng kiểm tra lại.')
-    } finally {
       setLoading(false)
+      return
+    }
+    setCompany(selectedCompany || null)
+    try {
+      const companyId = selectedCompany?.companyId
+      if (!companyId) throw new Error('Hãy tạo hoặc chọn công ty trước.')
+      const [jobs, apps] = await Promise.all([
+        collectPages((page, size) => recruiterApi.getCompanyJobs(companyId, page, size), { isCurrent }),
+        collectPages((page, size) => applicationApi.getCompanyApplications(companyId, page, size), { isCurrent }),
+      ])
+      if (!isCurrent()) return
+      setApplications(apps)
+      setStats(getRecruiterMetrics(jobs, apps))
+    } catch (err) {
+      if (isCurrent()) setError(err?.response?.data?.message || err.message || 'Không thể tải thống kê.')
+    } finally {
+      if (isCurrent()) setLoading(false)
     }
   }
 
@@ -129,6 +111,14 @@ export default function RecruiterStatistics() {
     }))
   }, [applications])
 
+  if (error && !loading) return (
+    <div className="workspace-page space-y-4">
+      <PageHeader title="Thống kê tuyển dụng" />
+      <div role="alert" className="card p-5 text-rose-700">{error}</div>
+      <button type="button" className="btn-secondary" onClick={loadCompanyStats}>Thử lại</button>
+    </div>
+  )
+
   return (
     <div className="workspace-page space-y-6">
       <PageHeader
@@ -167,7 +157,7 @@ export default function RecruiterStatistics() {
         />
         <StatCard
           icon={FileText}
-          label="Tỷ lệ phỏng vấn"
+          label="Tỷ lệ đang phỏng vấn"
           value={loading ? '...' : `${stats.interviewRate}%`}
           hint="Trên tổng hồ sơ"
         />
@@ -227,27 +217,27 @@ export default function RecruiterStatistics() {
           <div className="space-y-4 text-sm">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <span className="text-slate-600">Chờ xử lý</span>
-              <span className="font-bold text-slate-900">{stats.pending}</span>
+              <span className="font-bold text-slate-900">{loading ? '...' : stats.pending}</span>
             </div>
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <span className="text-slate-600">Đang xem xét</span>
-              <span className="font-bold text-slate-900">{stats.reviewing}</span>
+              <span className="font-bold text-slate-900">{loading ? '...' : stats.reviewing}</span>
             </div>
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <span className="text-slate-600">Phỏng vấn</span>
-              <span className="font-bold text-slate-900">{stats.interview}</span>
+              <span className="font-bold text-slate-900">{loading ? '...' : stats.interview}</span>
             </div>
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <span className="text-slate-600">Đã nhận</span>
-              <span className="font-bold text-slate-900">{stats.accepted}</span>
+              <span className="font-bold text-slate-900">{loading ? '...' : stats.accepted}</span>
             </div>
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <span className="text-slate-600">Từ chối</span>
-              <span className="font-bold text-slate-900">{stats.rejected}</span>
+              <span className="font-bold text-slate-900">{loading ? '...' : stats.rejected}</span>
             </div>
           </div>
           <div className="pt-2 text-center text-xs text-slate-400">
-            {stats.totalApplications === 0 ? 'Chưa có hồ sơ để thống kê.' : 'Dữ liệu được cập nhật tự động.'}
+            {loading ? 'Đang tải...' : stats.totalApplications === 0 ? 'Chưa có hồ sơ để thống kê.' : 'Dữ liệu được cập nhật tự động.'}
           </div>
         </div>
       </div>

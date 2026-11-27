@@ -39,6 +39,11 @@ export const jobService = {
     return unwrap(response);
   },
 
+  getCompanyJob: async (companyId, jobId) => {
+    const response = await api.get(`/recruiter/companies/${companyId}/jobs/${jobId}`);
+    return unwrap(response);
+  },
+
   createJob: async (companyId, jobData) => {
     const response = await api.post(`/recruiter/companies/${companyId}/jobs`, jobData);
     return unwrap(response);

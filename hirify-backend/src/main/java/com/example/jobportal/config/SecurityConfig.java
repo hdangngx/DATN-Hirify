@@ -90,11 +90,19 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/chat/**")
                     .hasAnyAuthority("ROLE_CANDIDATE", "ROLE_RECRUITER", "ROLE_ADMIN", "ADMIN")
 
-                // Candidate
+                // Shared skill catalog is also used by recruiter job forms.
+                .requestMatchers(HttpMethod.GET, "/api/v1/candidate/skills").authenticated()
+
+                // Candidate-only profile, CV, applications and matching workflows.
                 .requestMatchers(
-                    "/api/v1/candidate/saved-jobs",
-                    "/api/v1/candidate/saved-jobs/**"
+                    "/api/v1/candidate/**",
+                    "/api/v1/recommendations/**",
+                    "/api/v1/applications/apply",
+                    "/api/v1/applications/my-applications"
                 ).hasAuthority("ROLE_CANDIDATE")
+
+                .requestMatchers("/api/v1/applications/companies/**")
+                    .hasAuthority("ROLE_RECRUITER")
 
                 // Recruiter
                 .requestMatchers("/api/v1/recruiter/**")

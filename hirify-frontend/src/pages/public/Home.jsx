@@ -81,6 +81,8 @@ export default function Home() {
         )
       }
 
+      else { setJobs([]) }
+
       if (companiesResult.status === 'fulfilled') {
         const compPayload = companiesResult.value
         const compList = Array.isArray(compPayload)
@@ -95,8 +97,12 @@ export default function Home() {
         )
       }
 
+      else { setCompanies([]) }
+
       if (statsResult.status === 'fulfilled') {
         setStats(statsResult.value || emptyStats)
+      } else {
+        setStats(emptyStats)
       }
     } finally {
       setLoading(false)

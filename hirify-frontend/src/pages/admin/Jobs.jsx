@@ -10,13 +10,14 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import DashboardDialog from '../../components/DashboardDialog'
 import EmptyState from '../../components/EmptyState'
 import PageHeader from '../../components/PageHeader'
 import Pagination from '../../components/Pagination'
 import StatusBadge from '../../components/StatusBadge'
 import api from '../../services/api'
+import { collectPages, countRisks, riskLevel, paginate } from '../../utils/dataIntegrity'
 import DeleteDialog from './DeleteDialog'
 import './admin-p26c.css'
 
@@ -29,8 +30,7 @@ export default function AdminJobs() {
   const [statusFilter, setStatusFilter] = useState('PENDING_APPROVAL')
   const [riskFilter, setRiskFilter] = useState('ALL')
   const [page, setPage] = useState(0)
-  const [totalPages, setTotalPages] = useState(1)
-  const [totalElements, setTotalElements] = useState(0)
+  const latestRequest = useRef(0)
 
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [selectedJob, setSelectedJob] = useState(null)
@@ -46,51 +46,28 @@ export default function AdminJobs() {
   }
 
   const fetchJobs = useCallback(async () => {
+    const id = ++latestRequest.current
+    const isCurrent = () => id === latestRequest.current
     setLoading(true)
     setError(null)
+    setJobs([])
     try {
-      const params = {
-        page,
-        size: 10,
-        status: statusFilter,
-      }
-      if (keyword.trim()) params.keyword = keyword.trim()
-
-      const response = await api.get('/admin/jobs', { params })
-      const data = response.data?.data?.content
-        ? response.data.data
-        : response.data?.data?.data || response.data?.data || response.data
-
-      if (data && data.content) {
-        setJobs(data.content)
-        const total = Number(
-          data.totalElements ?? data.page?.totalElements ?? data.content.length
-        )
-        setTotalPages(
-          Number(
-            data.totalPages ??
-              data.page?.totalPages ??
-              (total > 0 ? Math.ceil(total / 10) : 0)
-          )
-        )
-        setTotalElements(total)
-      } else if (Array.isArray(data)) {
-        setJobs(data)
-        setTotalPages(1)
-        setTotalElements(data.length)
-      } else {
-        setJobs([])
-      }
+      const items = await collectPages(async (page, size) => {
+        const params = { page, size, status: statusFilter }
+        if (keyword.trim()) params.keyword = keyword.trim()
+        const response = await api.get('/admin/jobs', { params })
+        return response.data?.data ?? response.data
+      }, { isCurrent })
+      if (isCurrent()) setJobs(items)
     } catch (err) {
-      console.error('Lỗi khi tải danh sách tin tuyển dụng:', err)
-      setError('Không thể tải danh sách bài đăng tuyển dụng.')
+      if (isCurrent()) setError(err?.response?.data?.message || err.message || 'Không thể tải danh sách tin tuyển dụng.')
     } finally {
-      setLoading(false)
+      if (isCurrent()) setLoading(false)
     }
-  }, [page, keyword, statusFilter])
-
+  }, [keyword, statusFilter])
   useEffect(() => {
     fetchJobs()
+    return () => { latestRequest.current++ }
   }, [fetchJobs])
 
   const handleApprove = async (jobId) => {
@@ -160,28 +137,16 @@ export default function AdminJobs() {
     return `${(min / 1000000).toFixed(0)} - ${(max / 1000000).toFixed(0)} triệu VNĐ`
   }
 
-  const riskSummary = useMemo(() => {
-    const counts = { MALICIOUS: 0, SUSPICIOUS: 0, SAFE: 0 }
-    for (const j of jobs) {
-      if (j.riskLevel === 'MALICIOUS') counts.MALICIOUS += 1
-      else if (j.riskLevel === 'SUSPICIOUS') counts.SUSPICIOUS += 1
-      else counts.SAFE += 1
-    }
-    return counts
-  }, [jobs])
-
-  const displayedJobs = useMemo(() => {
-    if (riskFilter === 'ALL') return jobs
-    if (riskFilter === 'SAFE') {
-      return jobs.filter((j) => j.riskLevel !== 'MALICIOUS' && j.riskLevel !== 'SUSPICIOUS')
-    }
-    return jobs.filter((j) => j.riskLevel === riskFilter)
-  }, [jobs, riskFilter])
+  const riskSummary = useMemo(() => countRisks(jobs), [jobs])
+  const filtered = useMemo(() => riskFilter === 'ALL' ? jobs : jobs.filter(j => riskLevel(j) === riskFilter), [jobs, riskFilter])
+  const { content: displayedJobs, totalPages, totalElements, page: safePage } = paginate(filtered, page, 10)
+  useEffect(() => { if (!loading && page !== safePage) setPage(safePage) }, [loading, page, safePage])
 
   const renderRiskCell = (j) => {
     const isMalicious = j.riskLevel === 'MALICIOUS'
     const isSuspicious = j.riskLevel === 'SUSPICIOUS'
-    const score = j.trustScore != null ? Number(j.trustScore) : isMalicious ? 0 : 100
+    if (riskLevel(j) === 'UNKNOWN') return <StatusBadge label="Chưa đánh giá" tone="neutral" />
+    const score = j.trustScore != null ? Number(j.trustScore) : null
     const toneClass = isMalicious
       ? 'is-malicious'
       : isSuspicious
@@ -231,7 +196,7 @@ export default function AdminJobs() {
       <PageHeader
         eyebrow="Kiểm duyệt & An toàn"
         title="Kiểm duyệt tin tuyển dụng"
-        description={`Đánh giá rủi ro nội dung từ AI Scanner và phê duyệt bài đăng · ${totalElements.toLocaleString('vi-VN')} tin`}
+        description={`Đánh giá rủi ro nội dung từ scanner và phê duyệt bài đăng · ${loading || error ? '—' : totalElements.toLocaleString('vi-VN')} tin`}
         action={
           <button
             type="button"
@@ -310,7 +275,7 @@ export default function AdminJobs() {
         >
           <span className="inline-flex items-center gap-2 text-xs font-semibold text-muted">
             <ShieldCheck size={15} className="text-jade-700" aria-hidden="true" />
-            Sàng lọc AI trên trang hiện tại:
+            Sàng lọc scanner trên toàn bộ kết quả tải:
           </span>
           <div className="flex flex-wrap gap-1.5">
             {[
@@ -318,11 +283,12 @@ export default function AdminJobs() {
               { id: 'MALICIOUS', label: `Độc hại (${riskSummary.MALICIOUS})` },
               { id: 'SUSPICIOUS', label: `Nghi vấn (${riskSummary.SUSPICIOUS})` },
               { id: 'SAFE', label: `An toàn (${riskSummary.SAFE})` },
+              { id: 'UNKNOWN', label: `Chưa đánh giá (${riskSummary.UNKNOWN})` },
             ].map((item) => (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setRiskFilter(item.id)}
+                onClick={() => { setRiskFilter(item.id); setPage(0) }}
                 aria-pressed={riskFilter === item.id}
                 className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
                   riskFilter === item.id
@@ -424,7 +390,7 @@ export default function AdminJobs() {
                               <Eye size={16} aria-hidden="true" />
                               <span className="admin-action-label" aria-hidden="true">Chi tiết</span>
                             </button>
-                            {j.status !== 'PUBLISHED' && (
+                            {j.status === 'PENDING_APPROVAL' && (
                               <button
                                 type="button"
                                 onClick={() => handleApprove(j.id)}
@@ -438,7 +404,7 @@ export default function AdminJobs() {
                                 <span className="admin-action-label" aria-hidden="true">Phê duyệt</span>
                               </button>
                             )}
-                            {j.status !== 'REJECTED' && (
+                            {['PENDING_APPROVAL', 'PUBLISHED'].includes(j.status) && (
                               <button
                                 type="button"
                                 onClick={() => openRejectModal(j.id)}
@@ -476,7 +442,7 @@ export default function AdminJobs() {
         )}
 
         <Pagination
-          page={page}
+          page={safePage}
           totalPages={totalPages}
           totalElements={totalElements}
           pageSize={10}
@@ -503,19 +469,7 @@ export default function AdminJobs() {
               <div className="min-w-0">
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <StatusBadge status={selectedJob.status} />
-                  {selectedJob.riskLevel === 'MALICIOUS' ? (
-                    <StatusBadge tone="danger" label="AI: Độc hại" />
-                  ) : selectedJob.riskLevel === 'SUSPICIOUS' ? (
-                    <StatusBadge
-                      tone="warning"
-                      label={`AI: Nghi vấn (${selectedJob.trustScore}%)`}
-                    />
-                  ) : (
-                    <StatusBadge
-                      tone="positive"
-                      label={`AI: An toàn (${selectedJob.trustScore ?? 100}%)`}
-                    />
-                  )}
+                  {renderRiskCell(selectedJob)}
                 </div>
                 <h3 id="admin-job-title" className="text-xl font-bold text-ink">
                   {selectedJob.title}
@@ -577,7 +531,7 @@ export default function AdminJobs() {
               >
                 Đóng
               </button>
-              {selectedJob.status !== 'REJECTED' && (
+              {['PENDING_APPROVAL', 'PUBLISHED'].includes(selectedJob.status) && (
                 <button
                   type="button"
                   onClick={() => openRejectModal(selectedJob.id)}
@@ -587,7 +541,7 @@ export default function AdminJobs() {
                   Từ chối
                 </button>
               )}
-              {selectedJob.status !== 'PUBLISHED' && (
+              {selectedJob.status === 'PENDING_APPROVAL' && (
                 <button
                   type="button"
                   onClick={() => handleApprove(selectedJob.id)}

@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router'
 import ProtectedRoute from './components/ProtectedRoute'
+import GuestRoute from './components/GuestRoute'
 import RouteEffects from './components/RouteEffects'
 import DashboardLayout from './layouts/DashboardLayout'
 import { CompanyProvider } from './context/CompanyContext'
@@ -55,8 +56,8 @@ export default function App() {
         </Route>
 
         {/* Luồng Xác thực (Authentication) */}
-        <Route path="login" element={<Login />} />
-        <Route path="register" element={<Register />} />
+        <Route path="login" element={<GuestRoute><Login /></GuestRoute>} />
+        <Route path="register" element={<GuestRoute><Register /></GuestRoute>} />
         <Route path="verify-registration" element={<VerifyRegistration />} />
         <Route path="forgot-password" element={<ForgotPassword />} />
 

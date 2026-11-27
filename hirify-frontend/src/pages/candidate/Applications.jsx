@@ -1,5 +1,6 @@
 import { FileText, Search, Calendar, Video, Clock, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { collectPages, paginate } from '../../utils/dataIntegrity'
 import { Link } from 'react-router'
 import DashboardDialog from '../../components/DashboardDialog'
 import PageHeader from '../../components/PageHeader'
@@ -16,8 +17,7 @@ export default function CandidateApplications() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [page, setPage] = useState(0)
-  const [totalPages, setTotalPages] = useState(1)
-  const [totalElements, setTotalElements] = useState(0)
+  const latestRequest = useRef(0)
   const pageSize = 10
 
   // State cho Modal xem chi tiết Lịch phỏng vấn
@@ -28,25 +28,27 @@ export default function CandidateApplications() {
 
   useEffect(() => {
     loadApplications()
-  }, [page])
+    return () => { latestRequest.current++ }
+  }, [])
 
   async function loadApplications() {
+    const id = ++latestRequest.current
+    const isCurrent = () => id === latestRequest.current
+    setLoading(true)
+    setError('')
     try {
-      setLoading(true)
-      setError('')
-        const data = await applicationApi.getMyApplications(page, pageSize)
-      setApplications(Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : [])
-        setTotalPages(data?.totalPages || 1)
-        setTotalElements(data?.totalElements || data?.content?.length || (Array.isArray(data) ? data.length : 0))
+      const items = await collectPages((page, size) => applicationApi.getMyApplications(page, size), { isCurrent })
+      if (isCurrent()) setApplications(items)
     } catch (err) {
+      if (!isCurrent()) return
       setApplications([])
-      setError(err?.response?.data?.message || 'Không thể tải hồ sơ đã ứng tuyển.')
+      setError(err?.response?.data?.message || err.message || 'Không thể tải hồ sơ đã ứng tuyển.')
     } finally {
-      setLoading(false)
+      if (isCurrent()) setLoading(false)
     }
   }
 
-  const rows = useMemo(() => {
+  const filtered = useMemo(() => {
     const q = keyword.trim().toLowerCase()
     return applications.filter((app) => {
       const matchesKeyword =
@@ -57,6 +59,8 @@ export default function CandidateApplications() {
       return matchesKeyword && matchesStatus
     })
   }, [applications, keyword, status])
+  const { content: rows, totalPages, totalElements, page: safePage } = paginate(filtered, page, pageSize)
+  useEffect(() => { if (!loading && page !== safePage) setPage(safePage) }, [loading, page, safePage])
 
   const handleOpenResume = async (resumeUrl) => {
     if (!resumeUrl) return
@@ -116,7 +120,7 @@ export default function CandidateApplications() {
         </div>
       </div>
 
-      {error && <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">{error}</div>}
+      {error && <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700" role="alert">{error} <button className="btn-secondary" onClick={loadApplications}>Thử lại</button></div>}
       {loading && <div className="card mt-5 p-8 text-muted">Đang tải hồ sơ...</div>}
 
       {!loading && !error && (
@@ -173,7 +177,7 @@ export default function CandidateApplications() {
             </div>
           )}
           <Pagination
-            page={page}
+            page={safePage}
             totalPages={totalPages}
             totalElements={totalElements}
             pageSize={pageSize}

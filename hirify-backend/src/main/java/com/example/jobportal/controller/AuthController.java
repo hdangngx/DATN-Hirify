@@ -14,6 +14,7 @@ import com.example.jobportal.dto.response.UserResponse;
 import com.example.jobportal.dto.response.VerifyOtpResponse;
 import com.example.jobportal.entity.User;
 import com.example.jobportal.exception.UnauthorizedException;
+import com.example.jobportal.exception.BadRequestException;
 import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.security.JwtTokenProvider;
 import com.example.jobportal.security.UserPrincipal;
@@ -45,7 +46,7 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> authenticateUser(@Valid @RequestBody LoginRequest loginRequest) {
         User user = userRepository.findByEmail(loginRequest.getEmail())
-            .orElseThrow(() -> new RuntimeException("Email không tồn tại!"));
+            .orElseThrow(() -> new BadRequestException("Email hoặc mật khẩu không chính xác!"));
 
         if (!passwordEncoder.matches(loginRequest.getPassword(), user.getPassword())) {
             return ResponseEntity.badRequest().body(

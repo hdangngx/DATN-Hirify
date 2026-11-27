@@ -188,7 +188,7 @@ class JobServiceImplTest {
     void updateJob_Success() {
         when(userRepository.findByEmail("recruiter@hirify.vn")).thenReturn(Optional.of(recruiterUser));
         when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 100L)).thenReturn(Optional.of(membership));
-        when(jobRepository.findById(50L)).thenReturn(Optional.of(sampleJob));
+        when(jobRepository.findForUpdate(50L)).thenReturn(Optional.of(sampleJob));
         when(skillRepository.findAllById(Set.of(5L))).thenReturn(List.of(skillJava));
         when(jobRepository.save(any(Job.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -208,7 +208,7 @@ class JobServiceImplTest {
 
         when(userRepository.findByEmail("recruiter@hirify.vn")).thenReturn(Optional.of(recruiterUser));
         when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 100L)).thenReturn(Optional.of(membership));
-        when(jobRepository.findById(50L)).thenReturn(Optional.of(sampleJob));
+        when(jobRepository.findForUpdate(50L)).thenReturn(Optional.of(sampleJob));
 
         assertThatThrownBy(() -> jobService.updateJob("recruiter@hirify.vn", 100L, 50L, jobRequest))
                 .isInstanceOf(UnauthorizedException.class)
@@ -224,7 +224,7 @@ class JobServiceImplTest {
     void closeJob_Success() {
         when(userRepository.findByEmail("recruiter@hirify.vn")).thenReturn(Optional.of(recruiterUser));
         when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 100L)).thenReturn(Optional.of(membership));
-        when(jobRepository.findById(50L)).thenReturn(Optional.of(sampleJob));
+        when(jobRepository.findForUpdate(50L)).thenReturn(Optional.of(sampleJob));
         when(jobRepository.save(any(Job.class))).thenAnswer(i -> i.getArgument(0));
 
         JobResponse response = jobService.closeJob("recruiter@hirify.vn", 100L, 50L);
@@ -240,13 +240,13 @@ class JobServiceImplTest {
 
         when(userRepository.findByEmail("recruiter@hirify.vn")).thenReturn(Optional.of(recruiterUser));
         when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 100L)).thenReturn(Optional.of(membership));
-        when(jobRepository.findById(50L)).thenReturn(Optional.of(sampleJob));
+        when(jobRepository.findForUpdate(50L)).thenReturn(Optional.of(sampleJob));
         when(jobRepository.save(any(Job.class))).thenAnswer(i -> i.getArgument(0));
 
         JobResponse response = jobService.publishJob("recruiter@hirify.vn", 100L, 50L);
 
         assertThat(response).isNotNull();
-        assertThat(response.getStatus()).isEqualTo(JobStatus.PUBLISHED);
+        assertThat(response.getStatus()).isEqualTo(JobStatus.PENDING_APPROVAL);
     }
 
     // =========================================================================
@@ -256,7 +256,7 @@ class JobServiceImplTest {
     @Test
     @DisplayName("Lấy bài đăng theo ID (getJobById) thành công")
     void getJobById_Success() {
-        when(jobRepository.findById(50L)).thenReturn(Optional.of(sampleJob));
+        when(jobRepository.findByIdAndStatus(50L, JobStatus.PUBLISHED)).thenReturn(Optional.of(sampleJob));
 
         JobResponse response = jobService.getJobById(50L);
 
@@ -268,7 +268,7 @@ class JobServiceImplTest {
     @Test
     @DisplayName("Lấy bài đăng theo ID thất bại khi không tìm thấy công việc")
     void getJobById_NotFound_ThrowsResourceNotFoundException() {
-        when(jobRepository.findById(99L)).thenReturn(Optional.empty());
+        when(jobRepository.findByIdAndStatus(99L, JobStatus.PUBLISHED)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> jobService.getJobById(99L))
                 .isInstanceOf(ResourceNotFoundException.class)

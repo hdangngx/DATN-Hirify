@@ -1,5 +1,5 @@
 import DashboardDialog from '../../components/DashboardDialog'
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Users,
   Sparkles,
@@ -69,6 +69,8 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
   const [selectedCvUrl, setSelectedCvUrl] = useState(null);
   const [showCvModal, setShowCvModal] = useState(false);
 
+  const companyRequest = useRef(0);
+  const candidateRequest = useRef(0);
   // 1. Tải danh sách công ty của Recruiter khi component mount
   useEffect(() => {
     if (!isApproved) {
@@ -90,6 +92,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
       setJobs([]);
       setSelectedJobId('');
     }
+    return () => { companyRequest.current++; };
   }, [selectedCompanyId, isApproved]);
 
   // 3. Tải danh sách ứng viên gợi ý khi bài đăng được chọn
@@ -102,6 +105,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
       setTotalPages(1);
       setTotalElements(0);
     }
+    return () => { candidateRequest.current++; };
   }, [selectedCompanyId, selectedJobId, page, isApproved]);
 
   // Lấy danh sách công ty của Recruiter
@@ -122,14 +126,17 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
 
   // Lấy danh sách bài đăng tuyển dụng của công ty
   const fetchCompanyJobs = async (compCompanyId) => {
+    const id = ++companyRequest.current;
     try {
       const res = await api.get(`/recruiter/companies/${compCompanyId}/jobs`);
+      if (id !== companyRequest.current) return;
       const jobData = res.data?.data?.content || res.data?.data || res.data || [];
       setJobs(jobData);
       if (jobData.length > 0 && !selectedJobId) {
         setSelectedJobId(jobData[0].id);
       }
     } catch (err) {
+      if (id !== companyRequest.current) return;
       console.error('Lỗi khi tải danh sách tin tuyển dụng:', err);
       setError('Không thể tải danh sách bài đăng của công ty.');
     }
@@ -137,6 +144,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
 
   // Lấy danh sách ứng viên gợi ý từ API AI Matching Backend (Chuẩn hóa minh bạch lỗi - Mục 5.1)
   const fetchRecommendedCandidates = async (compCompanyId, jId, pageNum = 0) => {
+    const id = ++candidateRequest.current;
     setLoading(true);
     setError(null);
     try {
@@ -144,6 +152,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
         `/recruiter/companies/${compCompanyId}/jobs/${jId}/recommended-candidates`,
         { params: { page: pageNum, size: 10 } }
       );
+      if (id !== candidateRequest.current) return;
       const responseData = res.data?.data || res.data;
       if (responseData && responseData.content) {
         setCandidates(responseData.content);
@@ -159,6 +168,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
         setTotalElements(0);
       }
     } catch (err) {
+      if (id !== candidateRequest.current) return;
       console.error('Lỗi khi tải danh sách gợi ý ứng viên AI:', err);
       const msg = err.response?.data?.message || err.message || '';
       let friendlyError = 'Không thể lấy dữ liệu gợi ý từ AI. Vui lòng kiểm tra lại sau.';
@@ -178,7 +188,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
       setTotalPages(1);
       setTotalElements(0);
     } finally {
-      setLoading(false);
+      if (id === candidateRequest.current) setLoading(false);
     }
   };
 
@@ -273,7 +283,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
             <Building2 className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <select
               value={selectedCompanyId}
-              onChange={(e) => setSelectedCompanyId(e.target.value)}
+              onChange={(e) => { companyRequest.current++; candidateRequest.current++; setSelectedJobId(''); setJobs([]); setCandidates([]); setPage(0); setError(null); setLoading(false); setSelectedCompanyId(e.target.value); }}
               className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
             >
               {companies.map((c) => (
@@ -337,7 +347,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
             onChange={(e) => setMinMatchScore(Number(e.target.value))}
             className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-semibold focus:outline-none"
           >
-            <option value={0}>Tất cả ({totalElements})</option>
+            <option value={0}>Tất cả trên trang</option>
             <option value={80}>≥ 80% (Xuất sắc)</option>
             <option value={70}>≥ 70% (Tốt)</option>
             <option value={50}>≥ 50% (Trung bình)</option>
@@ -345,6 +355,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
         </div>
       </div>
 
+      <p className="text-xs text-muted" role="status">Bộ lọc áp dụng cho trang hiện tại. {!loading && !error && `${filteredCandidates.length}/${candidates.length} kết quả trên trang.`}</p>
       {/* Thông báo lỗi nếu có */}
       {error && (
         <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-sm flex items-center gap-3">
@@ -361,11 +372,11 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
             Hirify AI đang đối soát kỹ năng và số năm kinh nghiệm...
           </p>
         </div>
-      ) : filteredCandidates.length === 0 ? (
+      ) : error ? null : filteredCandidates.length === 0 ? (
         <div className="py-16 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8">
           <UserCheck className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
           <h3 className="text-base font-bold text-slate-900 dark:text-white">
-            Chưa tìm thấy ứng viên phù hợp
+            Không có ứng viên phù hợp trên trang này
           </h3>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
             Thử giảm mức điểm khớp tối thiểu hoặc chọn bài đăng tuyển dụng khác để xem gợi ý.
@@ -502,10 +513,10 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
                       <div>
                         <div className="flex justify-between font-medium mb-1 text-slate-600 dark:text-slate-400">
                           <span>Mức lương (10%)</span>
-                          <span className="font-bold text-slate-900 dark:text-white">{Math.round(item.salaryMatchScore || 100)}%</span>
+                          <span className="font-bold text-slate-900 dark:text-white">{item.salaryMatchScore == null ? 'Chưa có dữ liệu' : `${Math.round(item.salaryMatchScore)}%`}</span>
                         </div>
                         <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                          <div className="h-full bg-jade-600 rounded-full" style={{ width: `${item.salaryMatchScore || 100}%` }}></div>
+                          <div className="h-full bg-jade-600 rounded-full" style={{ width: `${item.salaryMatchScore ?? 0}%` }}></div>
                         </div>
                       </div>
 
@@ -567,6 +578,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
 
       <Pagination
         page={page}
+        showInfo={false}
         totalPages={totalPages}
         totalElements={totalElements}
         pageSize={10}

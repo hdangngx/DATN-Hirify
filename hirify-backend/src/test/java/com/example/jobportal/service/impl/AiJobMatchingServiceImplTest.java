@@ -103,7 +103,7 @@ class AiJobMatchingServiceImplTest {
     void getJobMatchDetail_Success() {
         when(userRepository.findByEmail("candidate@hirify.vn")).thenReturn(Optional.of(candidateUser));
         when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(candidateInfo));
-        when(jobRepository.findById(300L)).thenReturn(Optional.of(job));
+        when(jobRepository.findByIdAndStatus(300L, JobStatus.PUBLISHED)).thenReturn(Optional.of(job));
 
         JobRecommendationResponse detail = aiJobMatchingService.getJobMatchDetail("candidate@hirify.vn", 300L);
 

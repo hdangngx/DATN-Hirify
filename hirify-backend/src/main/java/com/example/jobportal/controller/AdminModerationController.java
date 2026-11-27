@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 public class AdminModerationController {
     private final AdminService adminService;
 
-    // Lấy danh sách tin tuyển dụng thực sự cần kiểm duyệt (PENDING_APPROVAL / DRAFT)
+    // Lấy danh sách tin tuyển dụng thực sự cần kiểm duyệt (PENDING_APPROVAL)
     @GetMapping("/jobs")
     public ResponseEntity<ApiResponse<Page<JobResponse>>> getModerationJobs(
             @RequestParam(defaultValue = "0") int page,
@@ -32,7 +32,7 @@ public class AdminModerationController {
 
     // Từ chối bài đăng
     @PatchMapping("/jobs/{jobId}/reject")
-    public ResponseEntity<ApiResponse<JobResponse>> rejectJob(@PathVariable Long jobId, @RequestParam String reason) {
+    public ResponseEntity<ApiResponse<JobResponse>> rejectJob(@PathVariable Long jobId, @RequestParam(defaultValue = "") String reason) {
         JobResponse job = adminService.rejectJob(jobId, reason);
         return ResponseEntity.ok(ApiResponse.success("Đã từ chối bài đăng", job));
     }
