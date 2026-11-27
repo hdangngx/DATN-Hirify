@@ -22,6 +22,10 @@
   background: white;
 }
 
+.dashboard-dialog:modal {
+  overscroll-behavior: contain;
+}
+
 .dashboard-dialog > * {
   max-inline-size: 100%;
   overflow-wrap: anywhere;
@@ -30,6 +34,8 @@
 .dashboard-dialog::backdrop {
   background: rgb(0 0 0 / 50%);
   backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .dashboard-drawer {
@@ -41,9 +47,24 @@
   border-radius: 0;
 }
 
+.dashboard-drawer--right {
+  inset: 0 0 0 auto;
+  inline-size: min(48rem, 100vw);
+  max-inline-size: 100vw;
+  border-inline-start: 1px solid var(--hirify-border);
+  overflow: hidden;
+}
+
+.dashboard-drawer--right[open] {
+  display: flex;
+  flex-direction: column;
+}
+
 .dashboard-drawer::backdrop {
   background: rgb(0 0 0 / 35%);
   backdrop-filter: none;
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .dashboard-skip {

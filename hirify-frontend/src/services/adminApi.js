@@ -1,4 +1,4 @@
-import api from './api'
+import api from './api.js'
 
 const adminApi = {
   // ==========================================
@@ -138,6 +138,34 @@ const adminApi = {
   deleteJob: async (jobId) => {
     const response = await api.delete(`/admin/jobs/${jobId}`)
     return response.data
+  },
+
+  // ==========================================
+  // 4.1. KIỂM DUYỆT HYBRID ML (Hybrid Moderation)
+  // ==========================================
+  getHybridModerationJobs: async (params = {}, { signal } = {}) => {
+    const response = await api.get('/admin/moderation/jobs/hybrid', { params, signal })
+    return response.data?.data ?? response.data
+  },
+
+  getHybridModerationSummary: async ({ signal } = {}) => {
+    const response = await api.get('/admin/moderation/jobs/hybrid/summary', { signal })
+    return response.data?.data ?? response.data
+  },
+
+  getHybridModerationJobDetail: async (jobId, { signal } = {}) => {
+    const response = await api.get(`/admin/moderation/jobs/hybrid/${jobId}`, { signal })
+    return response.data?.data ?? response.data
+  },
+
+  getJobHybridModeration: async (jobId, { signal } = {}) => {
+    const response = await api.get(`/admin/moderation/jobs/${jobId}/hybrid`, { signal })
+    return response.data?.data ?? response.data
+  },
+
+  analyzeJobHybridModeration: async (jobId) => {
+    const response = await api.post(`/admin/moderation/jobs/${jobId}/hybrid`)
+    return response.data?.data ?? response.data
   },
 
   // ==========================================

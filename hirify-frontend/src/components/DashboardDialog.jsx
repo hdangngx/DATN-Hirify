@@ -1,7 +1,17 @@
 import { X } from 'lucide-react'
 import { useId, useLayoutEffect, useRef } from 'react'
 
-export default function DashboardDialog({ id, labelledBy, describedBy, onClose, drawer = false, dismissOnBackdrop = drawer, returnFocus, children }) {
+export default function DashboardDialog({
+  id,
+  labelledBy,
+  describedBy,
+  onClose,
+  drawer = false,
+  drawerSide = 'left',
+  dismissOnBackdrop = drawer,
+  returnFocus,
+  children,
+}) {
   const ref = useRef(null)
 
   useLayoutEffect(() => {
@@ -14,13 +24,19 @@ export default function DashboardDialog({ id, labelledBy, describedBy, onClose, 
     }
   }, [returnFocus])
 
+  const drawerClass = drawer
+    ? drawerSide === 'right'
+      ? 'dashboard-dialog dashboard-drawer dashboard-drawer--right'
+      : 'dashboard-dialog dashboard-drawer'
+    : 'dashboard-dialog'
+
   return (
     <dialog
       ref={ref}
       id={id}
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
-      className={drawer ? 'dashboard-dialog dashboard-drawer' : 'dashboard-dialog'}
+      className={drawerClass}
       onCancel={(event) => {
         event.preventDefault()
         onClose()
