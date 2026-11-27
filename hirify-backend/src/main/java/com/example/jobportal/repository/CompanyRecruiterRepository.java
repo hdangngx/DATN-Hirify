@@ -31,4 +31,9 @@ public interface CompanyRecruiterRepository extends JpaRepository<CompanyRecruit
             @Param("companyIds") Collection<Long> companyIds,
             @Param("status") CompanyRecruiterStatus status
     );
+
+    @Query("SELECT cr FROM CompanyRecruiter cr JOIN FETCH cr.recruiter WHERE cr.company.id IN :companyIds")
+    List<CompanyRecruiter> findWithRecruiterByCompanyIds(
+            @Param("companyIds") Collection<Long> companyIds
+    );
 }

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 public class AdminHybridModerationController {
     private final HybridModerationService service;
     private final HybridModerationQueryService queryService;
+    private final com.example.jobportal.service.CompanyVerificationService companyVerificationService;
 
     @GetMapping("/hybrid")
     public ApiResponse<Page<HybridModerationQueryService.JobListItem>> list(
@@ -35,6 +36,18 @@ public class AdminHybridModerationController {
     @GetMapping("/hybrid/{jobId}")
     public ApiResponse<HybridModerationQueryService.JobListItem> detail(@PathVariable Long jobId) {
         return ApiResponse.success(queryService.getJobDetail(jobId));
+    }
+
+    @GetMapping("/{jobId}/company-verification")
+    public ApiResponse<com.example.jobportal.service.CompanyVerificationService.CompanyVerificationResult> companyVerification(
+            @PathVariable Long jobId) {
+        return ApiResponse.success(companyVerificationService.verifyJob(jobId));
+    }
+
+    @PostMapping("/{jobId}/company-verification/refresh")
+    public ApiResponse<com.example.jobportal.service.CompanyVerificationService.CompanyVerificationResult> refreshCompanyVerification(
+            @PathVariable Long jobId) {
+        return ApiResponse.success(companyVerificationService.refreshJobVerification(jobId));
     }
 
     @GetMapping("/{jobId}/hybrid")
