@@ -1,145 +1,174 @@
-import DashboardDialog from '../../components/DashboardDialog'
-import React, { useState, useEffect, useCallback } from 'react';
 import {
-  MessageSquare,
-  Search,
-  Eye,
-  User,
-  Clock,
   Bot,
-  X,
+  Calendar,
+  Clock,
+  Eye,
+  MessageSquare,
   RefreshCw,
-  Calendar
-} from 'lucide-react';
-import PageHeader from '../../components/PageHeader';
-import StatusBadge from '../../components/StatusBadge';
-import { roleLabel } from '../../utils/status';
-import api from '../../services/api';
-import AIMarkdown from '../../components/AIMarkdown';
-import Pagination from '../../components/Pagination';
+  Search,
+  User,
+  X,
+} from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import AIMarkdown from '../../components/AIMarkdown'
+import DashboardDialog from '../../components/DashboardDialog'
+import EmptyState from '../../components/EmptyState'
+import PageHeader from '../../components/PageHeader'
+import Pagination from '../../components/Pagination'
+import StatusBadge from '../../components/StatusBadge'
+import api from '../../services/api'
+import { roleLabel } from '../../utils/status'
+import './admin-p26c.css'
 
 export default function AdminChatLogs() {
-  const [logs, setLogs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [logs, setLogs] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
 
-  // States hỗ trợ tìm kiếm & phân trang
-  const [keyword, setKeyword] = useState('');
-  const [searchInput, setSearchInput] = useState('');
-  const [page, setPage] = useState(0);
-  const [pageSize] = useState(10);
-  const [totalPages, setTotalPages] = useState(0);
-  const [totalElements, setTotalElements] = useState(0);
+  const [keyword, setKeyword] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [page, setPage] = useState(0)
+  const [pageSize] = useState(10)
+  const [totalPages, setTotalPages] = useState(0)
+  const [totalElements, setTotalElements] = useState(0)
 
-  // State xem chi tiết phiên hội thoại (Modal)
-  const [selectedSession, setSelectedSession] = useState(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedSession, setSelectedSession] = useState(null)
+  const [isModalOpen, setIsModalOpen] = useState(false)
 
-  // Gọi API lấy danh sách nhật ký chat từ Backend
   const fetchChatLogs = useCallback(async () => {
     try {
-      setLoading(true);
-      setError(null);
+      setLoading(true)
+      setError(null)
       const response = await api.get('/admin/chat-logs', {
         params: {
           keyword: keyword.trim(),
-          page: page,
+          page,
           size: pageSize,
         },
-      });
+      })
 
       if (response.data && response.data.success) {
         const pageData = response.data.data?.content
           ? response.data.data
-          : response.data.data?.data || response.data.data || {};
-        const total = Number(pageData.totalElements ?? pageData.page?.totalElements ?? pageData.content?.length ?? 0);
-        setLogs(pageData.content || []);
-        setTotalPages(Number(pageData.totalPages ?? pageData.page?.totalPages ?? (total > 0 ? Math.ceil(total / pageSize) : 0)));
-        setTotalElements(total);
+          : response.data.data?.data || response.data.data || {}
+        const total = Number(
+          pageData.totalElements ?? pageData.page?.totalElements ?? pageData.content?.length ?? 0
+        )
+        setLogs(pageData.content || [])
+        setTotalPages(
+          Number(
+            pageData.totalPages ??
+              pageData.page?.totalPages ??
+              (total > 0 ? Math.ceil(total / pageSize) : 0)
+          )
+        )
+        setTotalElements(total)
       } else {
-        setError(response.data?.message || 'Không thể tải nhật ký trò chuyện.');
+        setError(response.data?.message || 'Không thể tải nhật ký trò chuyện.')
       }
     } catch (err) {
-      console.error('Lỗi khi gọi API chat-logs:', err);
+      console.error('Lỗi khi gọi API chat-logs:', err)
       setError(
-        err.response?.data?.message ||
-        'Đã xảy ra lỗi kết nối máy chủ. Vui lòng thử lại sau.'
-      );
+        err.response?.data?.message || 'Đã xảy ra lỗi kết nối máy chủ. Vui lòng thử lại sau.'
+      )
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  }, [keyword, page, pageSize]);
+  }, [keyword, page, pageSize])
 
   useEffect(() => {
-    fetchChatLogs();
-  }, [fetchChatLogs]);
+    fetchChatLogs()
+  }, [fetchChatLogs])
 
   const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    setKeyword(searchInput);
-    setPage(0);
-  };
+    e.preventDefault()
+    setKeyword(searchInput)
+    setPage(0)
+  }
 
   const handleResetSearch = () => {
-    setSearchInput('');
-    setKeyword('');
-    setPage(0);
-  };
+    setSearchInput('')
+    setKeyword('')
+    setPage(0)
+  }
 
   const handleOpenDetail = (session) => {
-    setSelectedSession(session);
-    setIsModalOpen(true);
-  };
+    setSelectedSession(session)
+    setIsModalOpen(true)
+  }
 
   const handleCloseDetail = () => {
-    setSelectedSession(null);
-    setIsModalOpen(false);
-  };
+    setSelectedSession(null)
+    setIsModalOpen(false)
+  }
 
   const formatDate = (dateString) => {
-    if (!dateString) return 'N/A';
+    if (!dateString) return 'N/A'
     try {
-      const date = new Date(dateString);
+      const date = new Date(dateString)
       return new Intl.DateTimeFormat('vi-VN', {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
-      }).format(date);
+      }).format(date)
     } catch {
-      return dateString;
+      return dateString
     }
-  };
-
-
+  }
 
   return (
-    <div className="admin-page workspace-page">
+    <div className="admin-page p26c-admin workspace-page">
       <PageHeader
-        eyebrow="Quản trị hệ thống"
+        eyebrow="Giám sát trợ lý AI"
         title="Nhật ký trợ lý AI"
-        description="Tra cứu các phiên trò chuyện giữa người dùng và trợ lý Hirify."
-        action={<button type="button" onClick={fetchChatLogs} disabled={loading} className="btn-secondary">
-          <RefreshCw size={16} aria-hidden="true" /> Làm mới
-        </button>}
+        description={`Tra cứu các phiên hội thoại giữa người dùng và trợ lý Hirify · ${totalElements.toLocaleString('vi-VN')} phiên`}
+        action={
+          <button
+            type="button"
+            onClick={fetchChatLogs}
+            disabled={loading}
+            className="btn-secondary"
+          >
+            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
+            Làm mới
+          </button>
+        }
       />
 
-      <form onSubmit={handleSearchSubmit} role="search" className="card admin-filterbar">
-          <div className="admin-search">
-            <label className="admin-field-label" htmlFor="chat-log-search">Tìm phiên trò chuyện</label>
-            <span className="relative block">
-              <Search size={16} className="admin-search-icon" aria-hidden="true" />
-              <input id="chat-log-search" className="input" placeholder="Tiêu đề, tên hoặc email" value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)} />
-              {searchInput && (
-                <button type="button" onClick={handleResetSearch} aria-label="Xóa từ khóa" className="admin-icon-action admin-search-clear">
-                  <X size={16} />
-                </button>
-              )}
-            </span>
-          </div>
-        <button type="submit" className="btn-primary">Tìm kiếm</button>
+      <form
+        onSubmit={handleSearchSubmit}
+        role="search"
+        className="p26c-toolbar p26c-enter p26c-enter-1"
+      >
+        <div className="p26c-search-box">
+          <label className="sr-only" htmlFor="chat-log-search">
+            Tìm phiên trò chuyện
+          </label>
+          <Search size={15} className="p26c-search-icon" aria-hidden="true" />
+          <input
+            id="chat-log-search"
+            type="search"
+            className="input p26c-search-input"
+            placeholder="Tiêu đề phiên, tên hoặc email người dùng..."
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+          />
+          {searchInput && (
+            <button
+              type="button"
+              onClick={handleResetSearch}
+              aria-label="Xóa từ khóa"
+              className="p26c-search-clear"
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <button type="submit" className="btn-primary">
+          Tìm kiếm
+        </button>
       </form>
 
       {error && (
@@ -148,90 +177,113 @@ export default function AdminChatLogs() {
         </div>
       )}
 
-      {/* Bảng Nhật ký Chat */}
-      <div className="card admin-table-frame overflow-hidden">
+      <div className="p26c-panel admin-table-frame p26c-enter p26c-enter-2">
         {loading ? (
-          <div className="admin-state" role="status">
-            <RefreshCw className="w-5 h-5 text-jade-700 animate-spin mx-auto mb-3" />
-            <p className="text-sm font-medium">Đang tải nhật ký trò chuyện...</p>
+          <div className="space-y-3 p-5" role="status">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="p26c-skel h-12 w-full" />
+            ))}
           </div>
         ) : logs.length === 0 ? (
-          <div className="admin-state">
-            <MessageSquare className="w-6 h-6 text-muted mx-auto" />
-            <p className="text-base font-semibold text-gray-700 mt-2">Chưa có nhật ký trò chuyện nào</p>
-            <p className="text-sm text-gray-500">
-              {keyword ? 'Không tìm thấy kết quả khớp với từ khóa của bạn.' : 'Chưa có phiên hội thoại AI nào được lưu trữ.'}
-            </p>
+          <div className="p-6">
+            <EmptyState
+              title="Chưa có nhật ký trò chuyện nào"
+              description={
+                keyword
+                  ? 'Không tìm thấy phiên hội thoại khớp với từ khóa của bạn.'
+                  : 'Chưa có phiên hội thoại AI nào được lưu trữ.'
+              }
+            />
           </div>
         ) : (
           <>
             <p className="admin-table-hint">Cuộn ngang để xem thêm cột và thao tác.</p>
             <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Lịch sử trò chuyện">
-              <table role="table" className="admin-table w-full min-w-[650px] text-left">
+              <table role="table" className="admin-table w-full min-w-[680px] text-left">
                 <thead role="rowgroup">
-                  <tr role="row" className="bg-gray-50/80 border-b border-gray-200 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                    <th role="columnheader" scope="col" className="py-3.5 px-4 text-center w-16">ID</th>
-                    <th role="columnheader" scope="col" className="py-3.5 px-4">Người dùng</th>
-                    <th role="columnheader" scope="col" className="py-3.5 px-4">Vai trò</th>
-                    <th role="columnheader" scope="col" className="py-3.5 px-4">Tiêu đề phiên hội thoại</th>
-                    <th role="columnheader" scope="col" className="py-3.5 px-4 text-center">Số tin nhắn</th>
-                    <th role="columnheader" scope="col" className="py-3.5 px-4">Cập nhật lần cuối</th>
-                    <th role="columnheader" scope="col" className="py-3.5 px-4 text-center">Thao tác</th>
+                  <tr role="row">
+                    <th role="columnheader" scope="col">ID</th>
+                    <th role="columnheader" scope="col">Người dùng</th>
+                    <th role="columnheader" scope="col">Vai trò</th>
+                    <th role="columnheader" scope="col">Tiêu đề phiên</th>
+                    <th role="columnheader" scope="col" className="text-center">Tin nhắn</th>
+                    <th role="columnheader" scope="col">Cập nhật</th>
+                    <th role="columnheader" scope="col" className="text-right">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody role="rowgroup" className="divide-y divide-gray-200 text-sm text-gray-700">
+                <tbody role="rowgroup">
                   {logs.map((item) => {
-                    const msgCount = Array.isArray(item.messages) ? item.messages.length : 0;
+                    const msgCount = Array.isArray(item.messages) ? item.messages.length : 0
                     return (
-                      <tr role="row" key={item.id} className="hover:bg-gray-50/80 transition-colors">
-                        <td role="cell" className="py-3.5 px-4 text-center font-mono text-xs text-gray-500">
+                      <tr role="row" key={item.id}>
+                        <td role="cell" className="font-mono text-xs text-muted">
                           <span className="admin-cell-label" aria-hidden="true">ID</span>
                           <div>#{item.id}</div>
                         </td>
-                        <td role="cell" className="py-3.5 px-4">
+                        <td role="cell">
                           <span className="admin-cell-label" aria-hidden="true">Người dùng</span>
-                          <div><div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-full bg-jade-100 text-jade-800 font-semibold flex items-center justify-center text-xs flex-shrink-0">
-                              {item.userFullName ? item.userFullName.charAt(0).toUpperCase() : 'U'}
+                          <div>
+                            <div className="flex items-center gap-3">
+                              <div
+                                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#e4ede0] text-xs font-bold text-[#2f5235]"
+                                aria-hidden="true"
+                              >
+                                {item.userFullName
+                                  ? item.userFullName.charAt(0).toUpperCase()
+                                  : 'U'}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="font-semibold text-ink">
+                                  {item.userFullName || 'Không xác định'}
+                                </div>
+                                <div className="text-xs text-muted">
+                                  {item.userEmail || 'N/A'}
+                                </div>
+                              </div>
                             </div>
-                            <div>
-                              <div className="font-semibold text-gray-900">{item.userFullName || 'Không xác định'}</div>
-                              <div className="text-xs text-gray-500">{item.userEmail || 'N/A'}</div>
-                            </div>
-                          </div></div>
+                          </div>
                         </td>
-                        <td role="cell" className="py-3.5 px-4">
+                        <td role="cell">
                           <span className="admin-cell-label" aria-hidden="true">Vai trò</span>
-                          <div><StatusBadge label={roleLabel(item.userRole || 'ROLE_CANDIDATE')} /></div>
+                          <div>
+                            <StatusBadge label={roleLabel(item.userRole || 'ROLE_CANDIDATE')} />
+                          </div>
                         </td>
-                        <th role="rowheader" scope="row" data-primary className="py-3.5 px-4 font-medium text-gray-900 max-w-xs">
+                        <th role="rowheader" scope="row" data-primary className="max-w-xs font-semibold">
                           {item.title || 'Phiên trò chuyện mới'}
                         </th>
-                        <td role="cell" className="py-3.5 px-4 text-center">
+                        <td role="cell" className="text-center">
                           <span className="admin-cell-label" aria-hidden="true">Tin nhắn</span>
-                          <div><span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700">
-                            {msgCount} tin nhắn
-                          </span></div>
+                          <div>
+                            <span className="inline-flex items-center rounded-full border border-[#dce4d8] bg-[#f6f8f4] px-2.5 py-0.5 text-xs font-semibold text-ink tabular-nums">
+                              {msgCount} tin
+                            </span>
+                          </div>
                         </td>
-                        <td role="cell" className="py-3.5 px-4 text-xs text-gray-500">
+                        <td role="cell" className="text-xs text-muted whitespace-nowrap">
                           <span className="admin-cell-label" aria-hidden="true">Cập nhật</span>
-                          <div><div className="flex items-center gap-1.5">
-                            <Clock className="w-3.5 h-3.5 text-gray-400" />
-                            {formatDate(item.updatedAt || item.createdAt)}
-                          </div></div>
+                          <div>
+                            <span className="inline-flex items-center gap-1.5">
+                              <Clock size={13} aria-hidden="true" />
+                              {formatDate(item.updatedAt || item.createdAt)}
+                            </span>
+                          </div>
                         </td>
-                        <td role="cell" className="py-3.5 px-4 text-center">
+                        <td role="cell" className="text-right whitespace-nowrap">
                           <span className="admin-cell-label" aria-hidden="true">Thao tác</span>
-                          <div><button
-                            onClick={() => handleOpenDetail(item)}
-                            className="btn-secondary whitespace-nowrap"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            Xem chi tiết
-                          </button></div>
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenDetail(item)}
+                              className="btn-secondary whitespace-nowrap"
+                            >
+                              <Eye size={14} aria-hidden="true" />
+                              Xem phiên
+                            </button>
+                          </div>
                         </td>
                       </tr>
-                    );
+                    )
                   })}
                 </tbody>
               </table>
@@ -239,7 +291,6 @@ export default function AdminChatLogs() {
           </>
         )}
 
-        {/* Thanh Phân trang */}
         <Pagination
           page={page}
           totalPages={totalPages}
@@ -249,93 +300,83 @@ export default function AdminChatLogs() {
         />
       </div>
 
-      {/* Modal Xem chi tiết phiên trò chuyện */}
+      {/* Transcript Audit Modal */}
       {isModalOpen && selectedSession && (
-        <DashboardDialog labelledBy="admin-chat-title" onClose={() => handleCloseDetail()}>
-          <div className="flex max-h-[85dvh] w-3xl max-w-full flex-col">
-            {/* Modal Header */}
-            <div className="p-5 border-b border-gray-200 flex items-center justify-between bg-gray-50/80">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-jade-100 text-jade-800 flex items-center justify-center font-bold">
-                  <MessageSquare size={18} aria-hidden="true" />
+        <DashboardDialog labelledBy="admin-chat-title" onClose={handleCloseDetail}>
+          <div className="flex max-h-[85dvh] w-3xl max-w-full flex-col overflow-hidden">
+            <div className="flex items-center justify-between gap-4 border-b border-[#e5ebe1] bg-[#fafaf6] p-5">
+              <div className="flex min-w-0 items-center gap-3">
+                <div
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#18251d] text-[#9de0aa]"
+                  aria-hidden="true"
+                >
+                  <MessageSquare size={18} />
                 </div>
-                <div>
-                  <h3 id="admin-chat-title" className="font-bold text-gray-900 text-base line-clamp-1">
+                <div className="min-w-0">
+                  <h3 id="admin-chat-title" className="truncate text-base font-bold text-ink">
                     {selectedSession.title || 'Chi tiết phiên hội thoại'}
                   </h3>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-                    <span className="flex items-center gap-1">
-                      <User className="w-3.5 h-3.5" />
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                    <span className="inline-flex items-center gap-1">
+                      <User size={13} aria-hidden="true" />
                       {selectedSession.userFullName} ({selectedSession.userEmail})
                     </span>
-                    <span className="flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5" />
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar size={13} aria-hidden="true" />
                       {formatDate(selectedSession.createdAt)}
                     </span>
                   </div>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={handleCloseDetail}
                 className="admin-icon-action"
-               aria-label="Đóng">
-                <X className="w-5 h-5" />
+                aria-label="Đóng"
+              >
+                <X size={19} aria-hidden="true" />
               </button>
             </div>
 
-            {/* Modal Body - Danh sách tin nhắn */}
-            <div className="p-6 overflow-y-auto flex-1 space-y-4 bg-gray-50/50">
+            <div className="p26c-audit-stream thin-scrollbar">
               {!selectedSession.messages || selectedSession.messages.length === 0 ? (
-                <div className="p-8 text-center text-gray-500 text-sm">
+                <div className="p-8 text-center text-sm text-muted">
                   Phiên hội thoại này không có nội dung tin nhắn.
                 </div>
               ) : (
                 selectedSession.messages.map((msg, index) => {
-                  const isUser = msg.sender === 'USER';
+                  const isUser = msg.sender === 'USER'
                   return (
                     <div
                       key={index}
-                      className={`flex gap-3 max-w-[85%] ${
-                        isUser ? 'ml-auto flex-row-reverse' : 'mr-auto'
-                      }`}
+                      className={`p26c-audit-msg ${isUser ? 'is-user' : ''}`}
                     >
                       <div
-                        className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold ${
+                        className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-xs font-bold ${
                           isUser
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-jade-100 text-jade-800 border border-emerald-200'
+                            ? 'bg-[#e4ede0] text-[#2f5235]'
+                            : 'bg-[#18251d] text-[#9de0aa]'
                         }`}
+                        aria-hidden="true"
                       >
-                        {isUser ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
+                        {isUser ? <User size={15} /> : <Bot size={15} />}
                       </div>
-                      <div
-                        className={`p-4 rounded-2xl text-sm leading-relaxed shadow-xs ${
-                          isUser
-                            ? 'bg-emerald-600 text-white rounded-tr-none whitespace-pre-wrap'
-                            : 'bg-white text-gray-800 border border-gray-200 rounded-tl-none'
-                        }`}
-                      >
-                        <div className="text-[11px] font-semibold mb-1 opacity-75">
-                          {isUser ? selectedSession.userFullName || 'Người dùng' : 'Trợ lý Hirify AI'}
+                      <div className={`p26c-audit-bubble ${isUser ? 'is-user' : 'is-ai'}`}>
+                        <div className="mb-1 text-[11px] font-semibold opacity-75">
+                          {isUser
+                            ? selectedSession.userFullName || 'Người dùng'
+                            : 'Trợ lý Hirify AI'}
                         </div>
-                        {isUser ? (
-                          msg.content
-                        ) : (
-                          <AIMarkdown content={msg.content} />
-                        )}
+                        {isUser ? msg.content : <AIMarkdown content={msg.content} />}
                       </div>
                     </div>
-                  );
+                  )
                 })
               )}
             </div>
 
-            {/* Modal Footer */}
-            <div className="p-4 border-t border-gray-200 bg-white flex justify-end">
-              <button
-                onClick={handleCloseDetail}
-                className="btn-secondary"
-              >
+            <div className="flex justify-end border-t border-[#e5ebe1] bg-[#fafaf6] p-4">
+              <button type="button" onClick={handleCloseDetail} className="btn-secondary">
                 Đóng
               </button>
             </div>
@@ -343,5 +384,5 @@ export default function AdminChatLogs() {
         </DashboardDialog>
       )}
     </div>
-  );
+  )
 }

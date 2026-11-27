@@ -14,9 +14,15 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
+import java.util.Optional;
 
 @Repository
 public interface JobRepository extends JpaRepository<Job, Long> {
+
+    @Query(value = "select * from jobs where id = :id for update", nativeQuery = true)
+    Optional<Job> findForUpdate(@Param("id") Long id);
+
+    Optional<Job> findByIdAndStatus(Long id, JobStatus status);
 
     Page<Job> findByCompanyId(
             Long companyId,

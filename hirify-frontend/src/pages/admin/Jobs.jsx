@@ -1,172 +1,249 @@
-import DashboardDialog from '../../components/DashboardDialog'
-import DeleteDialog from './DeleteDialog'
-import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Search, CheckCircle, XCircle, Trash2, Eye,
-  AlertCircle, RefreshCw, X
-} from 'lucide-react';
-import api from '../../services/api';
-import StatusBadge from '../../components/StatusBadge';
-import PageHeader from '../../components/PageHeader';
-import Pagination from '../../components/Pagination';
+  AlertCircle,
+  CheckCircle,
+  Eye,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  X,
+  XCircle,
+} from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import DashboardDialog from '../../components/DashboardDialog'
+import EmptyState from '../../components/EmptyState'
+import PageHeader from '../../components/PageHeader'
+import Pagination from '../../components/Pagination'
+import StatusBadge from '../../components/StatusBadge'
+import api from '../../services/api'
+import { collectPages, countRisks, riskLevel, paginate } from '../../utils/dataIntegrity'
+import DeleteDialog from './DeleteDialog'
+import './admin-p26c.css'
 
 export default function AdminJobs() {
-  const [jobs, setJobs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [jobs, setJobs] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
 
-  const [keyword, setKeyword] = useState('');
-  const [statusFilter, setStatusFilter] = useState('PENDING_APPROVAL');
-  const [page, setPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalElements, setTotalElements] = useState(0);
+  const [keyword, setKeyword] = useState('')
+  const [statusFilter, setStatusFilter] = useState('PENDING_APPROVAL')
+  const [riskFilter, setRiskFilter] = useState('ALL')
+  const [page, setPage] = useState(0)
+  const latestRequest = useRef(0)
 
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [selectedJob, setSelectedJob] = useState(null);
-  const [rejectModalOpen, setRejectModalOpen] = useState(false);
-  const [rejectTargetId, setRejectTargetId] = useState(null);
-  const [rejectReason, setRejectReason] = useState('');
-  const [actionLoading, setActionLoading] = useState(false);
-  const [toast, setToast] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [selectedJob, setSelectedJob] = useState(null)
+  const [rejectModalOpen, setRejectModalOpen] = useState(false)
+  const [rejectTargetId, setRejectTargetId] = useState(null)
+  const [rejectReason, setRejectReason] = useState('')
+  const [actionLoading, setActionLoading] = useState(false)
+  const [toast, setToast] = useState(null)
 
   const showToast = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 3000);
-  };
+    setToast({ message, type })
+    setTimeout(() => setToast(null), 3000)
+  }
 
   const fetchJobs = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    const id = ++latestRequest.current
+    const isCurrent = () => id === latestRequest.current
+    setLoading(true)
+    setError(null)
+    setJobs([])
     try {
-      const params = {
-        page: page,
-        size: 10,
-        status: statusFilter,
-      };
-      if (keyword.trim()) params.keyword = keyword.trim();
-
-      const response = await api.get('/admin/jobs', { params });
-      const data = response.data?.data?.content
-        ? response.data.data
-        : response.data?.data?.data || response.data?.data || response.data;
-
-      if (data && data.content) {
-        setJobs(data.content);
-        const total = Number(data.totalElements ?? data.page?.totalElements ?? data.content.length);
-        setTotalPages(Number(data.totalPages ?? data.page?.totalPages ?? (total > 0 ? Math.ceil(total / 10) : 0)));
-        setTotalElements(total);
-      } else if (Array.isArray(data)) {
-        setJobs(data);
-        setTotalPages(1);
-        setTotalElements(data.length);
-      } else {
-        setJobs([]);
-      }
+      const items = await collectPages(async (page, size) => {
+        const params = { page, size, status: statusFilter }
+        if (keyword.trim()) params.keyword = keyword.trim()
+        const response = await api.get('/admin/jobs', { params })
+        return response.data?.data ?? response.data
+      }, { isCurrent })
+      if (isCurrent()) setJobs(items)
     } catch (err) {
-      console.error('Lỗi khi tải danh sách tin tuyển dụng:', err);
-      setError('Không thể tải danh sách bài đăng tuyển dụng.');
+      if (isCurrent()) setError(err?.response?.data?.message || err.message || 'Không thể tải danh sách tin tuyển dụng.')
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false)
     }
-  }, [page, keyword, statusFilter]);
-
+  }, [keyword, statusFilter])
   useEffect(() => {
-    fetchJobs();
-  }, [fetchJobs]);
+    fetchJobs()
+    return () => { latestRequest.current++ }
+  }, [fetchJobs])
 
   const handleApprove = async (jobId) => {
-    setActionLoading(true);
+    setActionLoading(true)
     try {
-      await api.patch(`/admin/jobs/${jobId}/approve`);
-      showToast('Đã phê duyệt tin tuyển dụng thành công!');
-      fetchJobs();
+      await api.patch(`/admin/jobs/${jobId}/approve`)
+      showToast('Đã phê duyệt tin tuyển dụng thành công!')
+      fetchJobs()
       if (selectedJob && selectedJob.id === jobId) {
-        setSelectedJob((prev) => ({ ...prev, status: 'PUBLISHED' }));
+        setSelectedJob((prev) => ({ ...prev, status: 'PUBLISHED' }))
       }
     } catch (err) {
-      showToast(err.response?.data?.message || 'Không thể duyệt bài đăng', 'error');
+      showToast(err.response?.data?.message || 'Không thể duyệt bài đăng', 'error')
     } finally {
-      setActionLoading(false);
+      setActionLoading(false)
     }
-  };
+  }
 
   const openRejectModal = (jobId) => {
-    setRejectTargetId(jobId);
-    setRejectReason('');
-    setRejectModalOpen(true);
-  };
+    setRejectTargetId(jobId)
+    setRejectReason('')
+    setRejectModalOpen(true)
+  }
 
   const handleConfirmReject = async () => {
-    if (!rejectTargetId) return;
-    setActionLoading(true);
+    if (!rejectTargetId) return
+    setActionLoading(true)
     try {
       await api.patch(`/admin/jobs/${rejectTargetId}/reject`, null, {
         params: { reason: rejectReason },
-      });
-      showToast('Đã từ chối tin tuyển dụng!');
-      setRejectModalOpen(false);
-      setRejectTargetId(null);
-      fetchJobs();
+      })
+      showToast('Đã từ chối tin tuyển dụng!')
+      setRejectModalOpen(false)
+      setRejectTargetId(null)
+      fetchJobs()
       if (selectedJob && selectedJob.id === rejectTargetId) {
-        setSelectedJob((prev) => ({ ...prev, status: 'REJECTED' }));
+        setSelectedJob((prev) => ({ ...prev, status: 'REJECTED' }))
       }
     } catch (err) {
-      showToast(err.response?.data?.message || 'Không thể từ chối tin', 'error');
+      showToast(err.response?.data?.message || 'Không thể từ chối tin', 'error')
     } finally {
-      setActionLoading(false);
+      setActionLoading(false)
     }
-  };
+  }
 
   const handleDelete = async (jobId) => {
-    setDeleteTarget(null);
-    setActionLoading(true);
+    setDeleteTarget(null)
+    setActionLoading(true)
     try {
-      await api.delete(`/admin/jobs/${jobId}`);
-      showToast('Đã xóa bài đăng thành công!');
+      await api.delete(`/admin/jobs/${jobId}`)
+      showToast('Đã xóa bài đăng thành công!')
       if (selectedJob && selectedJob.id === jobId) {
-        setSelectedJob(null);
+        setSelectedJob(null)
       }
-      fetchJobs();
+      fetchJobs()
     } catch (err) {
-      showToast(err.response?.data?.message || 'Không thể xóa bài đăng', 'error');
+      showToast(err.response?.data?.message || 'Không thể xóa bài đăng', 'error')
     } finally {
-      setActionLoading(false);
+      setActionLoading(false)
     }
-  };
+  }
 
   const formatSalary = (min, max) => {
-    if (!min && !max) return 'Thỏa thuận';
-    if (min && !max) return `Từ ${(min / 1000000).toFixed(0)} tr`;
-    if (!min && max) return `Đến ${(max / 1000000).toFixed(0)} tr`;
-    return `${(min / 1000000).toFixed(0)} - ${(max / 1000000).toFixed(0)} triệu VNĐ`;
-  };
+    if (!min && !max) return 'Thỏa thuận'
+    if (min && !max) return `Từ ${(min / 1000000).toFixed(0)} tr`
+    if (!min && max) return `Đến ${(max / 1000000).toFixed(0)} tr`
+    return `${(min / 1000000).toFixed(0)} - ${(max / 1000000).toFixed(0)} triệu VNĐ`
+  }
+
+  const riskSummary = useMemo(() => countRisks(jobs), [jobs])
+  const filtered = useMemo(() => riskFilter === 'ALL' ? jobs : jobs.filter(j => riskLevel(j) === riskFilter), [jobs, riskFilter])
+  const { content: displayedJobs, totalPages, totalElements, page: safePage } = paginate(filtered, page, 10)
+  useEffect(() => { if (!loading && page !== safePage) setPage(safePage) }, [loading, page, safePage])
+
+  const renderRiskCell = (j) => {
+    const isMalicious = j.riskLevel === 'MALICIOUS'
+    const isSuspicious = j.riskLevel === 'SUSPICIOUS'
+    if (riskLevel(j) === 'UNKNOWN') return <StatusBadge label="Chưa đánh giá" tone="neutral" />
+    const score = j.trustScore != null ? Number(j.trustScore) : null
+    const toneClass = isMalicious
+      ? 'is-malicious'
+      : isSuspicious
+      ? 'is-suspicious'
+      : 'is-safe'
+
+    return (
+      <div className="p26c-risk-cell">
+        <div>
+          {isMalicious ? (
+            <StatusBadge tone="danger" label="Độc hại" />
+          ) : isSuspicious ? (
+            <StatusBadge
+              tone="warning"
+              label={j.trustScore != null ? `Nghi vấn (${j.trustScore}%)` : 'Nghi vấn'}
+            />
+          ) : (
+            <StatusBadge
+              tone="positive"
+              label={j.trustScore != null ? `An toàn (${j.trustScore}%)` : 'An toàn'}
+            />
+          )}
+        </div>
+        {j.trustScore != null && (
+          <div className="p26c-trust-track" aria-hidden="true">
+            <div
+              className={`p26c-trust-fill ${toneClass}`}
+              style={{ width: `${Math.max(4, Math.min(100, score))}%` }}
+            />
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
-    <div className="admin-page workspace-page">
+    <div className="admin-page p26c-admin workspace-page">
       {toast && (
-        <div className="admin-feedback admin-toast" role={toast.type === 'error' ? 'alert' : 'status'}>
+        <div
+          className="admin-feedback admin-toast"
+          role={toast.type === 'error' ? 'alert' : 'status'}
+        >
           {toast.message}
         </div>
       )}
 
       <PageHeader
-        eyebrow="Quản trị hệ thống"
+        eyebrow="Kiểm duyệt & An toàn"
         title="Kiểm duyệt tin tuyển dụng"
-        description="Xem cảnh báo an toàn nội dung, phê duyệt hoặc từ chối bài đăng của doanh nghiệp."
+        description={`Đánh giá rủi ro nội dung từ scanner và phê duyệt bài đăng · ${loading || error ? '—' : totalElements.toLocaleString('vi-VN')} tin`}
+        action={
+          <button
+            type="button"
+            onClick={fetchJobs}
+            disabled={loading}
+            className="btn-secondary"
+          >
+            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
+            Làm mới
+          </button>
+        }
       />
 
-      {/* Bộ lọc và Tìm kiếm */}
-      <div className="card admin-filterbar">
-          <label className="admin-search">
-            <span className="admin-field-label">Tìm tin tuyển dụng</span>
-            <span className="relative block">
-              <Search size={16} className="admin-search-icon" aria-hidden="true" />
-              <input className="input" placeholder="Tiêu đề hoặc công ty" value={keyword}
-                onChange={(e) => setKeyword(e.target.value)} />
-            </span>
+      {/* Command Bar */}
+      <div className="p26c-toolbar p26c-enter p26c-enter-1">
+        <search className="p26c-search-box">
+          <label htmlFor="admin-job-search" className="sr-only">
+            Tìm tin tuyển dụng
           </label>
+          <Search size={15} className="p26c-search-icon" aria-hidden="true" />
+          <input
+            id="admin-job-search"
+            type="search"
+            className="input p26c-search-input"
+            placeholder="Tìm theo tiêu đề hoặc công ty..."
+            value={keyword}
+            onChange={(e) => {
+              setKeyword(e.target.value)
+              setPage(0)
+            }}
+          />
+          {keyword && (
+            <button
+              type="button"
+              onClick={() => {
+                setKeyword('')
+                setPage(0)
+              }}
+              aria-label="Xóa từ khóa"
+              className="p26c-search-clear"
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          )}
+        </search>
 
-        <div className="admin-filters" role="group" aria-label="Trạng thái">
+        <div className="p26c-tabs" role="group" aria-label="Trạng thái tin">
           {[
             { id: 'PENDING_APPROVAL', label: 'Cần kiểm duyệt' },
             { id: 'PUBLISHED', label: 'Đang hiển thị' },
@@ -175,11 +252,12 @@ export default function AdminJobs() {
           ].map((tab) => (
             <button
               key={tab.id}
+              type="button"
               onClick={() => {
-                setStatusFilter(tab.id);
-                setPage(0);
+                setStatusFilter(tab.id)
+                setPage(0)
               }}
-              className="admin-filter"
+              className="p26c-tab"
               aria-pressed={statusFilter === tab.id}
             >
               {tab.label}
@@ -188,109 +266,172 @@ export default function AdminJobs() {
         </div>
       </div>
 
-      {/* Bảng Tin tuyển dụng */}
-      <div className="card admin-table-frame overflow-hidden">
+      {/* AI Risk Filter Strip */}
+      {!loading && jobs.length > 0 && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e1e6dc] bg-[#fafaf6] px-4 py-2.5 p26c-enter p26c-enter-1"
+          role="group"
+          aria-label="Lọc theo mức độ rủi ro AI"
+        >
+          <span className="inline-flex items-center gap-2 text-xs font-semibold text-muted">
+            <ShieldCheck size={15} className="text-jade-700" aria-hidden="true" />
+            Sàng lọc scanner trên toàn bộ kết quả tải:
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { id: 'ALL', label: `Tất cả (${jobs.length})` },
+              { id: 'MALICIOUS', label: `Độc hại (${riskSummary.MALICIOUS})` },
+              { id: 'SUSPICIOUS', label: `Nghi vấn (${riskSummary.SUSPICIOUS})` },
+              { id: 'SAFE', label: `An toàn (${riskSummary.SAFE})` },
+              { id: 'UNKNOWN', label: `Chưa đánh giá (${riskSummary.UNKNOWN})` },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => { setRiskFilter(item.id); setPage(0) }}
+                aria-pressed={riskFilter === item.id}
+                className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  riskFilter === item.id
+                    ? 'border-[#18251d] bg-[#18251d] text-white'
+                    : 'border-[#dce3d8] bg-white text-muted hover:text-ink'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Jobs Moderation Table */}
+      <div className="p26c-panel admin-table-frame p26c-enter p26c-enter-2">
         {loading ? (
-          <div className="admin-state" role="status">
-            <RefreshCw className="w-5 h-5 text-jade-700 animate-spin mx-auto mb-3" />
-            <p className="text-sm font-medium">Đang tải danh sách bài đăng...</p>
+          <div className="space-y-3 p-5" role="status">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="p26c-skel h-14 w-full" />
+            ))}
           </div>
         ) : error ? (
-          <div className="admin-state" role="alert">{error}</div>
-        ) : jobs.length === 0 ? (
-          <div className="admin-state">Không có tin tuyển dụng nào theo bộ lọc này.</div>
+          <div className="admin-state" role="alert">
+            {error}
+          </div>
+        ) : displayedJobs.length === 0 ? (
+          <div className="p-6">
+            <EmptyState
+              title="Không có tin tuyển dụng phù hợp"
+              description="Thử chọn bộ lọc trạng thái hoặc mức độ rủi ro AI khác."
+            />
+          </div>
         ) : (
           <>
             <p className="admin-table-hint">Cuộn ngang để xem thêm cột và thao tác.</p>
             <div className="dashboard-scroll" tabIndex={0} role="region" aria-label="Danh sách tin tuyển dụng">
-              <table role="table" className="admin-table w-full min-w-[740px] text-left">
-                <thead role="rowgroup" className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500 uppercase">
+              <table role="table" className="admin-table w-full min-w-[760px] text-left">
+                <thead role="rowgroup">
                   <tr role="row">
-                    <th role="columnheader" scope="col" className="py-4 px-6">Tin tuyển dụng</th>
-                    <th role="columnheader" scope="col" className="py-4 px-6">Công ty</th>
-                    <th role="columnheader" scope="col" className="py-4 px-6">Mức lương & Nơi làm</th>
-                    <th role="columnheader" scope="col" className="py-4 px-6">Sàng lọc AI</th>
-                    <th role="columnheader" scope="col" className="py-4 px-6">Trạng thái</th>
-                    <th role="columnheader" scope="col" className="py-4 px-6 text-right">Thao tác</th>
+                    <th role="columnheader" scope="col">Tin tuyển dụng</th>
+                    <th role="columnheader" scope="col">Công ty</th>
+                    <th role="columnheader" scope="col">Mức lương &amp; Nơi làm</th>
+                    <th role="columnheader" scope="col">Sàng lọc AI</th>
+                    <th role="columnheader" scope="col">Trạng thái</th>
+                    <th role="columnheader" scope="col" className="text-right">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody role="rowgroup" className="divide-y divide-slate-200">
-                  {jobs.map((j) => (
-                    <tr role="row" key={j.id} className="hover:bg-slate-50/80 transition-colors">
-                      <th role="rowheader" scope="row" data-primary className="py-4 px-6">
-                        <div className="font-semibold text-slate-900">{j.title}</div>
-                        <div className="text-xs text-slate-400 mt-0.5">{j.category || 'Khác'}{j.jobType && ` · ${j.jobType}`}</div>
+                <tbody role="rowgroup">
+                  {displayedJobs.map((j) => (
+                    <tr role="row" key={j.id}>
+                      <th role="rowheader" scope="row" data-primary>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedJob(j)}
+                          className="text-left font-semibold text-ink hover:text-jade-700 hover:underline"
+                        >
+                          {j.title}
+                        </button>
+                        <div className="mt-0.5 text-xs font-normal text-muted">
+                          {j.category || 'Khác'}
+                          {j.jobType && ` · ${j.jobType}`}
+                        </div>
                       </th>
-                      <td role="cell" className="py-4 px-6 font-medium text-slate-700">
+                      <td role="cell" className="font-medium">
                         <span className="admin-cell-label" aria-hidden="true">Công ty</span>
                         <div>{j.company?.name || 'Doanh nghiệp'}</div>
                       </td>
-                      <td role="cell" className="py-4 px-6">
+                      <td role="cell">
                         <span className="admin-cell-label" aria-hidden="true">Lương và địa điểm</span>
-                        <div><div className="font-medium text-emerald-700">{formatSalary(j.minSalary, j.maxSalary)}</div>
-                        <div className="text-xs text-slate-400">{j.location}</div></div>
+                        <div>
+                          <div className="font-semibold text-[#2f5235]">
+                            {formatSalary(j.minSalary, j.maxSalary)}
+                          </div>
+                          <div className="text-xs text-muted">{j.location || '—'}</div>
+                        </div>
                       </td>
-                      <td role="cell" className="py-4 px-6">
+                      <td role="cell">
                         <span className="admin-cell-label" aria-hidden="true">Sàng lọc AI</span>
-                        <div>{j.riskLevel === 'MALICIOUS' ? (
-                          <StatusBadge tone="danger" label="Độc hại" />
-                        ) : j.riskLevel === 'SUSPICIOUS' ? (
-                          <StatusBadge tone="warning" label={`Nghi vấn (${j.trustScore}%)`} />
-                        ) : (
-                          <StatusBadge tone="positive" label={`An toàn (${j.trustScore || 100}%)`} />
-                        )}</div>
+                        {renderRiskCell(j)}
                       </td>
-                      <td role="cell" className="py-4 px-6">
+                      <td role="cell">
                         <span className="admin-cell-label" aria-hidden="true">Trạng thái</span>
-                        <div><StatusBadge status={j.status} /></div>
+                        <div>
+                          <StatusBadge status={j.status} />
+                        </div>
                       </td>
-                      <td role="cell" className="py-4 px-6 text-right whitespace-nowrap">
+                      <td role="cell" className="text-right whitespace-nowrap">
                         <span className="admin-cell-label" aria-hidden="true">Thao tác</span>
-                        <div><div className="admin-row-actions flex items-center justify-end gap-1">
-                          <button
-                            onClick={() => setSelectedJob(j)}
-                            title="Xem chi tiết"
-                            aria-label="Xem chi tiết"
-                            className="admin-icon-action"
-                          >
-                            <Eye size={16} />
-                            <span className="admin-action-label" aria-hidden="true">Chi tiết</span>
-                          </button>
-                          {j.status !== 'PUBLISHED' && (
+                        <div>
+                          <div className="admin-row-actions flex items-center justify-end gap-1">
                             <button
-                              onClick={() => handleApprove(j.id)}
-                              disabled={actionLoading}
-                              title="Phê duyệt bài đăng"
-                              aria-label="Phê duyệt bài đăng"
-                              className="admin-icon-action" data-action="approve"
+                              type="button"
+                              onClick={() => setSelectedJob(j)}
+                              title="Xem chi tiết"
+                              aria-label={`Xem chi tiết ${j.title}`}
+                              className="admin-icon-action"
                             >
-                              <CheckCircle size={16} />
-                              <span className="admin-action-label" aria-hidden="true">Phê duyệt</span>
+                              <Eye size={16} aria-hidden="true" />
+                              <span className="admin-action-label" aria-hidden="true">Chi tiết</span>
                             </button>
-                          )}
-                          {j.status !== 'REJECTED' && (
+                            {j.status === 'PENDING_APPROVAL' && (
+                              <button
+                                type="button"
+                                onClick={() => handleApprove(j.id)}
+                                disabled={actionLoading}
+                                title="Phê duyệt bài đăng"
+                                aria-label={`Phê duyệt ${j.title}`}
+                                className="admin-icon-action"
+                                data-action="approve"
+                              >
+                                <CheckCircle size={16} aria-hidden="true" />
+                                <span className="admin-action-label" aria-hidden="true">Phê duyệt</span>
+                              </button>
+                            )}
+                            {['PENDING_APPROVAL', 'PUBLISHED'].includes(j.status) && (
+                              <button
+                                type="button"
+                                onClick={() => openRejectModal(j.id)}
+                                disabled={actionLoading}
+                                title="Từ chối duyệt"
+                                aria-label={`Từ chối ${j.title}`}
+                                className="admin-icon-action"
+                                data-action="reject"
+                              >
+                                <XCircle size={16} aria-hidden="true" />
+                                <span className="admin-action-label" aria-hidden="true">Từ chối</span>
+                              </button>
+                            )}
                             <button
-                              onClick={() => openRejectModal(j.id)}
+                              type="button"
+                              onClick={() => setDeleteTarget(j)}
                               disabled={actionLoading}
-                              title="Từ chối duyệt"
-                              aria-label="Từ chối duyệt"
-                              className="admin-icon-action" data-action="reject"
+                              title="Xóa tin đăng"
+                              aria-label={`Xóa ${j.title}`}
+                              className="admin-icon-action"
+                              data-action="delete"
                             >
-                              <XCircle size={16} />
-                              <span className="admin-action-label" aria-hidden="true">Từ chối</span>
+                              <Trash2 size={16} aria-hidden="true" />
+                              <span className="admin-action-label" aria-hidden="true">Xóa</span>
                             </button>
-                          )}
-                          <button
-                            onClick={() => setDeleteTarget(j)}
-                            disabled={actionLoading}
-                            title="Xóa tin đăng"
-                            aria-label="Xóa tin đăng"
-                            className="admin-icon-action" data-action="delete"
-                          >
-                            <Trash2 size={16} />
-                            <span className="admin-action-label" aria-hidden="true">Xóa</span>
-                          </button>
-                        </div></div>
+                          </div>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -301,7 +442,7 @@ export default function AdminJobs() {
         )}
 
         <Pagination
-          page={page}
+          page={safePage}
           totalPages={totalPages}
           totalElements={totalElements}
           pageSize={10}
@@ -310,52 +451,99 @@ export default function AdminJobs() {
       </div>
 
       {deleteTarget && (
-        <DeleteDialog title="Xóa tin tuyển dụng" onClose={() => setDeleteTarget(null)}
-          onConfirm={() => handleDelete(deleteTarget.id)}>
+        <DeleteDialog
+          title="Xóa tin tuyển dụng"
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={() => handleDelete(deleteTarget.id)}
+          busy={actionLoading}
+        >
           Tin “{deleteTarget.title}” sẽ bị xóa vĩnh viễn.
         </DeleteDialog>
       )}
 
-      {/* Modal Xem chi tiết tin */}
+      {/* Inspector Modal */}
       {selectedJob && (
         <DashboardDialog labelledBy="admin-job-title" onClose={() => setSelectedJob(null)}>
-          <div className="w-2xl max-w-full p-4 sm:p-6 space-y-4">
-            <div className="flex justify-between items-start border-b pb-3">
-              <div>
-                <h3 id="admin-job-title" className="text-xl font-bold text-slate-900">{selectedJob.title}</h3>
-                <p className="text-xs text-slate-500 mt-1">{selectedJob.company?.name} • {selectedJob.location}</p>
+          <div className="w-2xl max-w-full overflow-hidden">
+            <div className="flex items-start justify-between gap-4 border-b border-[#e5ebe1] bg-[#fafaf6] p-5 sm:p-6">
+              <div className="min-w-0">
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <StatusBadge status={selectedJob.status} />
+                  {renderRiskCell(selectedJob)}
+                </div>
+                <h3 id="admin-job-title" className="text-xl font-bold text-ink">
+                  {selectedJob.title}
+                </h3>
+                <p className="mt-1 text-xs text-muted">
+                  {selectedJob.company?.name || 'Doanh nghiệp'} · {selectedJob.location || 'N/A'} ·{' '}
+                  {formatSalary(selectedJob.minSalary, selectedJob.maxSalary)}
+                </p>
               </div>
-              <button type="button" aria-label="Đóng" onClick={() => setSelectedJob(null)} className="admin-icon-action">
-                <X size={20} />
+              <button
+                type="button"
+                aria-label="Đóng"
+                onClick={() => setSelectedJob(null)}
+                className="admin-icon-action"
+              >
+                <X size={19} aria-hidden="true" />
               </button>
             </div>
 
-            {selectedJob.aiWarning && (
-              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs flex items-center gap-2">
-                <AlertCircle size={16} className="shrink-0" />
-                <span><strong>Cảnh báo AI Scanner:</strong> {selectedJob.aiWarning}</span>
-              </div>
-            )}
+            <div className="max-h-[60vh] space-y-4 overflow-y-auto p-5 text-sm sm:p-6">
+              {selectedJob.aiWarning && (
+                <div
+                  className="flex items-start gap-2.5 rounded-xl border border-[#edd5a1] bg-[#fcf2dc] p-3.5 text-xs text-[#7a4b12]"
+                  role="alert"
+                >
+                  <ShieldAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    <strong>Cảnh báo AI Scanner:</strong> {selectedJob.aiWarning}
+                  </span>
+                </div>
+              )}
 
-            <div className="max-h-[60vh] overflow-y-auto space-y-4 text-sm text-slate-700">
               <div>
-                <h4 className="font-semibold text-slate-900 mb-1">Mô tả công việc:</h4>
-                <p className="whitespace-pre-line bg-slate-50 p-3 rounded-lg border text-xs">{selectedJob.description}</p>
+                <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-muted">
+                  Mô tả công việc
+                </h4>
+                <div className="whitespace-pre-line rounded-xl border border-[#e5ebe1] bg-[#fafaf7] p-4 text-sm leading-relaxed text-ink">
+                  {selectedJob.description}
+                </div>
               </div>
+
               {selectedJob.requirements && (
                 <div>
-                  <h4 className="font-semibold text-slate-900 mb-1">Yêu cầu ứng viên:</h4>
-                  <p className="whitespace-pre-line bg-slate-50 p-3 rounded-lg border text-xs">{selectedJob.requirements}</p>
+                  <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-muted">
+                    Yêu cầu ứng viên
+                  </h4>
+                  <div className="whitespace-pre-line rounded-xl border border-[#e5ebe1] bg-[#fafaf7] p-4 text-sm leading-relaxed text-ink">
+                    {selectedJob.requirements}
+                  </div>
                 </div>
               )}
             </div>
 
-            <div className="flex flex-wrap justify-end gap-3 pt-3 border-t">
-              <button onClick={() => setSelectedJob(null)} className="btn-secondary">
+            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#e5ebe1] bg-[#fafaf6] p-4 sm:px-6">
+              <button
+                type="button"
+                onClick={() => setSelectedJob(null)}
+                className="btn-secondary"
+              >
                 Đóng
               </button>
-              {selectedJob.status !== 'PUBLISHED' && (
+              {['PENDING_APPROVAL', 'PUBLISHED'].includes(selectedJob.status) && (
                 <button
+                  type="button"
+                  onClick={() => openRejectModal(selectedJob.id)}
+                  disabled={actionLoading}
+                  className="btn-danger"
+                >
+                  Từ chối
+                </button>
+              )}
+              {selectedJob.status === 'PENDING_APPROVAL' && (
+                <button
+                  type="button"
                   onClick={() => handleApprove(selectedJob.id)}
                   disabled={actionLoading}
                   className="btn-primary"
@@ -368,32 +556,57 @@ export default function AdminJobs() {
         </DashboardDialog>
       )}
 
-      {/* Modal Từ chối */}
+      {/* Reject Reason Modal */}
       {rejectModalOpen && (
-        <DashboardDialog labelledBy="admin-job-reject-title" onClose={() => setRejectModalOpen(false)}>
-          <div className="w-md max-w-full p-4 sm:p-6 space-y-4">
-            <h3 id="admin-job-reject-title" className="text-lg font-bold text-slate-900">Từ chối bài đăng tuyển dụng</h3>
-            <label className="admin-field-label block" htmlFor="admin-reject-reason">Lý do từ chối</label>
-            <textarea
-              rows={4}
-              placeholder="Nhập lý do từ chối (VD: Nội dung vi phạm chính sách, sai lệch thông tin...)"
-              id="admin-reject-reason"
-              data-initial-focus
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              className="input resize-y"
-            />
-            <div className="flex flex-wrap justify-end gap-3">
-              <button onClick={() => setRejectModalOpen(false)} className="btn-secondary">
-                Hủy bỏ
-              </button>
-              <button onClick={handleConfirmReject} disabled={actionLoading} className="btn-primary">
-                Xác nhận từ chối
-              </button>
+        <DashboardDialog
+          labelledBy="admin-job-reject-title"
+          onClose={() => setRejectModalOpen(false)}
+        >
+          <div className="w-md max-w-full overflow-hidden">
+            <div className="border-b border-[#e5ebe1] bg-[#fafaf6] p-5 sm:p-6">
+              <h3 id="admin-job-reject-title" className="text-lg font-bold text-ink">
+                Từ chối bài đăng tuyển dụng
+              </h3>
+              <p className="mt-1 text-xs text-muted">
+                Nhập lý do để nhà tuyển dụng nắm rõ và chỉnh sửa lại tin.
+              </p>
+            </div>
+            <div className="space-y-4 p-5 sm:p-6">
+              <div>
+                <label className="label" htmlFor="admin-reject-reason">
+                  Lý do từ chối
+                </label>
+                <textarea
+                  rows={4}
+                  placeholder="VD: Nội dung vi phạm chính sách, sai lệch thông tin..."
+                  id="admin-reject-reason"
+                  data-initial-focus
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  className="input resize-y"
+                />
+              </div>
+              <div className="flex flex-wrap justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setRejectModalOpen(false)}
+                  className="btn-secondary"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmReject}
+                  disabled={actionLoading}
+                  className="btn-danger"
+                >
+                  {actionLoading ? 'Đang xử lý...' : 'Xác nhận từ chối'}
+                </button>
+              </div>
             </div>
           </div>
         </DashboardDialog>
       )}
     </div>
-  );
+  )
 }

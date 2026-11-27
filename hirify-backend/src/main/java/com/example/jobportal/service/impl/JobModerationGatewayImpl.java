@@ -21,16 +21,16 @@ import java.util.Objects;
 @SuppressWarnings("null")
 public class JobModerationGatewayImpl implements JobModerationGateway {
 
-    @Value("${ml.moderation.enabled:false}")
+    @Value("${app.ai.moderation.enabled:${ml.moderation.enabled:false}}")
     private boolean enabled;
 
-    @Value("${ml.moderation.base-url:http://127.0.0.1:8091}")
+    @Value("${app.ai.moderation.base-url:${ml.moderation.base-url:http://127.0.0.1:8091}}")
     private String baseUrl;
 
-    @Value("${ml.moderation.api-key:}")
+    @Value("${app.ai.moderation.api-key:${ml.moderation.api-key:}}")
     private String apiKey;
 
-    @Value("${ml.moderation.timeout-ms:2000}")
+    @Value("${app.ai.moderation.timeout-ms:${ml.moderation.timeout-ms:2000}}")
     private int timeoutMs;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -39,7 +39,7 @@ public class JobModerationGatewayImpl implements JobModerationGateway {
     public ModerationDecision checkJob(String jobText) {
         // 1. Kiểm tra Feature Flag bật/tắt (Mục 6.1)
         if (!enabled) {
-            log.debug("[JobModerationGateway] ML Moderation đang tắt theo cấu hình (ml.moderation.enabled=false).");
+            log.debug("[JobModerationGateway] ML Moderation đang tắt theo cấu hình (app.ai.moderation.enabled=false).");
             return ModerationDecision.unavailable("Service ML nội bộ đang tắt");
         }
 
@@ -82,7 +82,14 @@ public class JobModerationGatewayImpl implements JobModerationGateway {
             // 3. Giải mã cấu trúc JSON từ FastAPI (PredictResponse)
             JsonNode root = objectMapper.readTree(responseBody);
             String label = root.path("label").asText("");
-            double confidence = root.path("confidence").asDouble(0.0);
+            JsonNode confidenceNode = root.path("confidence");
+            double confidence = confidenceNode.doubleValue();
+            label = label.toUpperCase(java.util.Locale.ROOT);
+            if (!java.util.Set.of("SAFE", "SUSPICIOUS", "SCAM").contains(label)
+                    || !confidenceNode.isNumber() || !Double.isFinite(confidence)
+                    || confidence < 0 || confidence > 1) {
+                return ModerationDecision.unavailable("Nhãn hoặc độ tin cậy từ ML service không hợp lệ");
+            }
             String modelVersion = root.path("model_version").asText("unknown");
 
             Map<String, Double> scores = new HashMap<>();
@@ -93,13 +100,9 @@ public class JobModerationGatewayImpl implements JobModerationGateway {
                 });
             }
 
-            if (label.isBlank()) {
-                return ModerationDecision.unavailable("Dữ liệu nhãn từ ML service không hợp lệ");
-            }
-
             log.info("[JobModerationGateway] Phân loại thành công bởi {}: label={}, confidence={}",
                     modelVersion, label, confidence);
-            return ModerationDecision.success(label.toUpperCase(), confidence, scores, modelVersion);
+            return ModerationDecision.success(label, confidence, scores, modelVersion);
 
         } catch (RestClientResponseException ex) {
             int statusCode = ex.getStatusCode().value();

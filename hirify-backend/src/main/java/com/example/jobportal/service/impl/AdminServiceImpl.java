@@ -196,7 +196,7 @@ public class AdminServiceImpl implements AdminService {
     @Transactional(readOnly = true)
     public Page<JobResponse> getPendingJobs(int page, int size) {
         Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), Sort.by("createdAt").descending());
-        List<JobStatus> pendingStatuses = List.of(JobStatus.PENDING_APPROVAL, JobStatus.DRAFT);
+        List<JobStatus> pendingStatuses = List.of(JobStatus.PENDING_APPROVAL);
         return jobRepository.findByStatusIn(pendingStatuses, pageable).map(this::mapToJobResponse);
     }
 
@@ -217,7 +217,7 @@ public class AdminServiceImpl implements AdminService {
 
         String cleanStatus = status.trim().toUpperCase();
         if ("PENDING".equals(cleanStatus) || "PENDING_APPROVAL".equals(cleanStatus)) {
-            return List.of(JobStatus.PENDING_APPROVAL, JobStatus.DRAFT);
+            return List.of(JobStatus.PENDING_APPROVAL);
         }
         if ("REJECTED_CLOSED".equals(cleanStatus) || "CLOSED_REJECTED".equals(cleanStatus)) {
             return List.of(JobStatus.REJECTED, JobStatus.CLOSED);
@@ -230,11 +230,22 @@ public class AdminServiceImpl implements AdminService {
         }
     }
 
+    private Job requirePendingJob(Long jobId) {
+        Job job = jobRepository.findForUpdate(jobId)
+                .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
+        if (job.getStatus() != JobStatus.PENDING_APPROVAL) {
+            throw new BadRequestException("Chỉ có thể kiểm duyệt tin đang chờ phê duyệt.");
+        }
+        return job;
+    }
+
     @Override
     @Transactional
     public JobResponse approveJob(Long jobId) {
-        Job job = jobRepository.findById(jobId)
-                .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
+        Job job = requirePendingJob(jobId);
+        if (job.getCompany() != null && "REJECTED".equalsIgnoreCase(job.getCompany().getStatus())) {
+            throw new BadRequestException("Không thể phê duyệt tin của doanh nghiệp đã bị từ chối.");
+        }
 
         job.setStatus(JobStatus.PUBLISHED);
         Job saved = jobRepository.save(job);
@@ -247,13 +258,20 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public JobResponse rejectJob(Long jobId, String reason) {
-        Job job = jobRepository.findById(jobId)
+        Job job = jobRepository.findForUpdate(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
+        if (job.getStatus() != JobStatus.PENDING_APPROVAL && job.getStatus() != JobStatus.PUBLISHED) {
+            throw new BadRequestException("Chỉ có thể từ chối tin đang chờ phê duyệt hoặc gỡ tin đã xuất bản.");
+        }
+
+        String cleanReason = reason == null ? "" : reason.trim();
+        String message = "Tin " + job.getTitle() + " đã bị Admin từ chối."
+                + (cleanReason.isEmpty() ? "" : " Lý do: " + cleanReason);
 
         job.setStatus(JobStatus.REJECTED);
         Job saved = jobRepository.save(job);
         notifyCompanyRecruiters(job.getCompany(), "Tin tuyển dụng bị từ chối",
-                "Tin " + job.getTitle() + " đã bị Admin từ chối.", NotificationType.JOB_STATUS,
+                message, NotificationType.JOB_STATUS,
                 job.getId(), "/recruiter/jobs");
         return mapToJobResponse(saved);
     }

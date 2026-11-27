@@ -95,7 +95,18 @@ public class InterviewServiceImpl implements InterviewService {
 
     @Override
     @Transactional(readOnly = true)
-    public InterviewResponse getLatestInterviewByApplication(Long applicationId) {
+    public InterviewResponse getLatestInterviewByApplication(String userEmail, Long applicationId) {
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Đơn ứng tuyển", "id", applicationId));
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "email", userEmail));
+        boolean owner = application.getCandidateInfo().getUser().getId().equals(user.getId());
+        if (!owner) {
+            if (user.getRole().getName() != RoleName.ROLE_RECRUITER) {
+                throw new UnauthorizedException("Bạn không có quyền xem lịch phỏng vấn này!");
+            }
+            verifyRecruiterAccess(userEmail, application.getJob().getCompany().getId());
+        }
         return interviewRepository.findFirstByApplicationIdOrderByCreatedAtDesc(applicationId)
                 .map(this::mapToResponse)
                 .orElse(null);

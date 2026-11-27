@@ -1,5 +1,5 @@
 import DashboardDialog from '../../components/DashboardDialog'
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Sparkles,
   Briefcase,
@@ -21,6 +21,7 @@ import Pagination from '../../components/Pagination';
 export default function CandidateRecommendations() {
   const [recommendations, setRecommendations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const latestRequest = useRef(0);
   const [error, setError] = useState(null);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -36,10 +37,12 @@ export default function CandidateRecommendations() {
   const [selectedJob, setSelectedJob] = useState(null);
 
   const fetchRecommendations = async () => {
+    const id = ++latestRequest.current;
     setLoading(true);
     setError(null);
     try {
       const response = await candidateService.getRecommendedJobs(page, 10);
+      if (id !== latestRequest.current) return;
       const pageData = response?.content ? response : response?.data;
       const rawContent = pageData?.content || (Array.isArray(pageData) ? pageData : []);
 
@@ -61,13 +64,13 @@ export default function CandidateRecommendations() {
           level: job.level || 'Junior',
           deadline: job.deadline,
           skills: job.skills || [],
-          matchScore: item.matchScore ?? 0,
+          matchScore: item.matchScore ?? null,
           reasons: item.reasons || item.matchReasons || [],
           skillMatchScore: item.skillMatchScore ?? 0,
           locationMatchScore: item.locationMatchScore ?? 0,
           experienceMatchScore: item.experienceMatchScore ?? 0,
           titleCategoryMatchScore: item.titleCategoryMatchScore ?? 0,
-          salaryMatchScore: item.salaryMatchScore ?? 100, // Nhận điểm số khớp mức lương (10%)
+          salaryMatchScore: item.salaryMatchScore ?? null,
           rawJob: job
         };
       });
@@ -76,15 +79,17 @@ export default function CandidateRecommendations() {
       setTotalPages(pageData?.totalPages || 1);
       setTotalElements(pageData?.totalElements || mappedData.length);
     } catch (err) {
+      if (id !== latestRequest.current) return;
       console.error('Lỗi khi gọi API Recommendations:', err);
       setError('Đã xảy ra lỗi kết nối tới máy chủ. Vui lòng kiểm tra lại sau.');
     } finally {
-      setLoading(false);
+      if (id === latestRequest.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     fetchRecommendations();
+    return () => { latestRequest.current++; };
   }, [page]);
 
   const filteredJobs = recommendations.filter((item) => {
@@ -93,7 +98,7 @@ export default function CandidateRecommendations() {
       item.companyName.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCategory = selectedCategory === 'ALL' || item.category === selectedCategory;
     const matchesJobType = selectedJobType === 'ALL' || item.jobType === selectedJobType;
-    const matchesScore = item.matchScore >= minMatchScore;
+    const matchesScore = minMatchScore === 0 || (item.matchScore != null && item.matchScore >= minMatchScore);
     return matchesSearch && matchesCategory && matchesJobType && matchesScore;
   });
 
@@ -128,6 +133,7 @@ export default function CandidateRecommendations() {
         }
       />
 
+      <p className="text-xs text-muted" role="status">Bộ lọc áp dụng cho trang gợi ý đang tải; chuyển trang để xem thêm. {!loading && !error && `${filteredJobs.length}/${recommendations.length} kết quả trên trang.`}</p>
       {/* Thanh tìm kiếm & Bộ lọc */}
       <div className="card p-4 md:p-6 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -198,7 +204,7 @@ export default function CandidateRecommendations() {
       ) : filteredJobs.length === 0 ? (
         <div className="card p-12 text-center my-6">
           <Briefcase className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-          <h3 className="text-ink font-semibold mb-1">Chưa tìm thấy việc làm phù hợp</h3>
+          <h3 className="text-ink font-semibold mb-1">Không có kết quả phù hợp trên trang này</h3>
           <p className="text-muted text-sm mb-4">
             Thử điều chỉnh bộ lọc hoặc cập nhật thêm kỹ năng trong hồ sơ cá nhân để nhận gợi ý tốt hơn.
           </p>
@@ -227,7 +233,7 @@ export default function CandidateRecommendations() {
                     </div>
                     <div className={`workspace-match-score px-2.5 py-1 rounded-full text-xs font-bold border shrink-0 flex items-center gap-1 ${getScoreColor(item.matchScore)}`}>
                       <Sparkles className="w-3 h-3" />
-                      <span>Khớp {item.matchScore}%</span>
+                      <span>{item.matchScore == null ? 'Chưa đánh giá' : `Khớp ${item.matchScore}%`}</span>
                     </div>
                   </div>
 
@@ -281,15 +287,10 @@ export default function CandidateRecommendations() {
             ))}
           </div>
 
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            totalElements={totalElements}
-            pageSize={10}
-            onPageChange={setPage}
-          />
         </>
       )}
+
+      {!loading && !error && <Pagination page={page} totalPages={totalPages} totalElements={totalElements} pageSize={10} onPageChange={setPage} showInfo={false} />}
 
       {/* Modal Chi tiết AI Match Detail (Hiển thị đầy đủ 5 tiêu chí theo Kế hoạch Mục 4.7) */}
       {selectedJob && (
@@ -313,7 +314,7 @@ export default function CandidateRecommendations() {
             <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 mb-6 space-y-3">
               <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                 <span className="text-sm font-medium text-slate-700">Tổng điểm phù hợp:</span>
-                <span className="text-base font-bold text-emerald-700">{selectedJob.matchScore}%</span>
+                <span className="text-base font-bold text-emerald-700">{selectedJob.matchScore == null ? 'Chưa đánh giá' : `${selectedJob.matchScore}%`}</span>
               </div>
 
               {/* Grid 5 tiêu chí trọng số: Kỹ năng (50%), Địa điểm (20%), Vị trí (15%), Lương (10%), KN (5%) */}
@@ -340,9 +341,9 @@ export default function CandidateRecommendations() {
                 </div>
 
                 <div>
-                  <span className="text-slate-500">Khớp mức lương (10%):</span>
+                  <span className="text-slate-500">Khớp mức lương (10%): {selectedJob.salaryMatchScore == null ? 'Chưa có dữ liệu' : `${selectedJob.salaryMatchScore}%`}</span>
                   <div className="w-full bg-slate-200 h-2 rounded-full mt-1 overflow-hidden">
-                    <div className="bg-amber-500 h-full" style={{ width: `${selectedJob.salaryMatchScore || 100}%` }} />
+                    <div className="bg-amber-500 h-full" style={{ width: `${selectedJob.salaryMatchScore ?? 0}%` }} />
                   </div>
                 </div>
 

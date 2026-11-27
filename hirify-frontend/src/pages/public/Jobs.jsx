@@ -1,13 +1,13 @@
 import {
-  ChevronDown,
   Filter,
   Search,
   SlidersHorizontal,
   X,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import JobCard from '../../components/JobCard'
+import PublicFilterPanel from '../../components/PublicFilterPanel'
 import JobSearchForm from '../../components/JobSearchForm'
 import Pagination from '../../components/Pagination'
 import publicJobService from '../../services/publicJobService'
@@ -83,6 +83,8 @@ export default function Jobs() {
   )
   const [location, setLocation] = useState(params.get('location') || '')
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const resultsHeading = useRef(null)
+  const latestRequest = useRef(0)
   const [jobs, setJobs] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -99,7 +101,11 @@ export default function Jobs() {
   const selectedJobTypes = [...new Set(rawTypes.map(normalizeJobType).filter(Boolean))]
   const salary = params.get('salary') || ''
   const sort = params.get('sort') || 'newest'
-  const activeFilterCount = Number(Boolean(category)) + selectedJobTypes.length + Number(Boolean(salary))
+  const activeKeyword = params.get('keyword') || params.get('q') || ''
+  const activeLocation = params.get('location') || ''
+  const salaryLabel = salary && salaryOptions.find((option) => option.value === salary)?.label
+  const activeFilterCount = Number(Boolean(category)) + selectedJobTypes.length + Number(Boolean(salaryLabel))
+  const formattedTotal = Number(pageInfo.totalElements || jobs.length).toLocaleString('vi-VN')
 
   useEffect(() => {
     setKeyword(params.get('keyword') || params.get('q') || '')
@@ -108,6 +114,7 @@ export default function Jobs() {
   }, [params])
 
   async function loadJobs() {
+    const request = ++latestRequest.current
     try {
       setLoading(true)
       setError('')
@@ -125,6 +132,8 @@ export default function Jobs() {
         sortBy: sort === 'salary' ? 'maxSalary' : 'createdAt',
         sortDir: 'desc',
       })
+
+      if (request !== latestRequest.current) return
 
       // Lấy danh sách jobs an toàn
       const jobsList = Array.isArray(data?.content)
@@ -158,13 +167,14 @@ export default function Jobs() {
         last: data?.last ?? (pageNumber >= totalPages - 1),
       })
     } catch (err) {
+      if (request !== latestRequest.current) return
       setJobs([])
       setError(
         err?.response?.data?.message ||
           'Không thể tải danh sách việc làm. Vui lòng thử lại.'
       )
     } finally {
-      setLoading(false)
+      if (request === latestRequest.current) setLoading(false)
     }
   }
 
@@ -231,21 +241,41 @@ export default function Jobs() {
     const next = new URLSearchParams(params)
     next.set('page', String(page))
     setParams(next)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function removeSearchFilter(name) {
+    const next = new URLSearchParams(params)
+    next.delete(name)
+    if (name === 'keyword') next.delete('q')
+    next.set('page', '0')
+    setParams(next)
   }
 
   function reset() {
+    resultsHeading.current?.focus({ preventScroll: true })
     setKeyword('')
     setLocation('')
     setParams({})
   }
 
+  const appliedFilters = [
+    activeKeyword && { id: 'keyword', label: `Từ khóa: ${activeKeyword}`, remove: () => removeSearchFilter('keyword') },
+    activeLocation && { id: 'location', label: `Địa điểm: ${activeLocation}`, remove: () => removeSearchFilter('location') },
+    category && { id: 'category', label: categoryOptions.find((item) => item.value === category)?.label || category, remove: () => handleCategory('') },
+    ...selectedJobTypes.map((type) => ({
+      id: type,
+      label: jobTypes.find((item) => item.value === type)?.label || type,
+      remove: () => handleJobType(type),
+    })),
+    salaryLabel && { id: 'salary', label: salaryLabel, remove: () => handleSalary('') },
+  ].filter(Boolean)
+
   return (
     <div className="job-market market-jobs min-h-screen pb-20">
       <section className="market-search-banner">
         <div className="container-page" data-enter>
-          <h1>Tìm việc làm phù hợp</h1>
-          <p>Tìm theo vị trí, kỹ năng hoặc công ty. Thu hẹp kết quả theo nhu cầu của bạn.</p>
+          <p className="hx-eyebrow">Công việc tiếp theo của bạn</p>
+          <div className="hx-search-title"><h1>Tìm việc theo cách của bạn.</h1><p>Chọn vị trí. Chọn nơi làm việc. Chọn bước tiếp theo.</p></div>
           <JobSearchForm
             keyword={keyword}
             location={location}
@@ -259,35 +289,7 @@ export default function Jobs() {
 
       <div className="container-page market-list-layout">
         {/* Bộ lọc Sidebar */}
-        <aside className="card market-filters h-fit lg:sticky lg:top-24">
-          <button
-            type="button"
-            aria-expanded={filtersOpen}
-            aria-controls="job-filters"
-            onClick={() => setFiltersOpen((open) => !open)}
-            className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-4 font-semibold text-ink lg:hidden"
-          >
-            <span className="flex items-center gap-2">
-              <SlidersHorizontal size={19} aria-hidden="true" />
-              Bộ lọc{activeFilterCount > 0 && ` (${activeFilterCount})`}
-            </span>
-            <ChevronDown size={18} aria-hidden="true" className={filtersOpen ? 'rotate-180' : ''} />
-          </button>
-          <div id="job-filters" className={`${filtersOpen ? 'block' : 'hidden'} px-4 pb-4 lg:block lg:p-6`}>
-            <div className="flex items-center justify-between gap-3">
-              <div className="hidden items-center gap-2 font-semibold text-ink lg:flex">
-                <SlidersHorizontal size={19} />
-                Bộ lọc
-              </div>
-              <button
-                type="button"
-                onClick={reset}
-                className="ml-auto min-h-8 text-sm font-semibold text-jade-700 hover:text-jade-900"
-              >
-                Xóa tất cả
-              </button>
-            </div>
-
+        <PublicFilterPanel open={filtersOpen} onOpenChange={setFiltersOpen} count={activeFilterCount} total={formattedTotal} loading={loading} onReset={reset}>
             <div className="mt-6 border-t border-[#e9ece6] pt-5">
               <label htmlFor="job-category" className="label">Ngành nghề</label>
               <select
@@ -310,7 +312,7 @@ export default function Jobs() {
                 {jobTypes.map((type) => (
                   <label
                     key={type.value}
-                    className="flex cursor-pointer items-center gap-3 text-base text-[#60695d]"
+                    className="flex min-h-11 cursor-pointer items-center gap-3 text-base text-[#60695d]"
                   >
                     <input
                       type="checkbox"
@@ -347,19 +349,14 @@ export default function Jobs() {
                 })}
               </div>
             </div>
-          </div>
-        </aside>
+        </PublicFilterPanel>
 
         {/* Danh sách bài đăng & Phân trang */}
         <section aria-label="Kết quả tìm việc" className="min-w-0">
           <div className="market-results-heading">
-            <div>
-              <h2 className="market-results-count">
-                {loading
-                  ? 'Đang tải việc làm...'
-                  : `${pageInfo.totalElements || jobs.length} việc làm`}
-              </h2>
-            </div>
+            <h2 className="market-results-count" ref={resultsHeading} tabIndex={-1} aria-live="polite" aria-atomic="true">
+              {loading ? 'Đang tìm việc làm…' : error ? 'Kết quả tìm việc' : `${formattedTotal} việc làm`}
+            </h2>
 
             <select
               aria-label="Sắp xếp việc làm"
@@ -372,19 +369,40 @@ export default function Jobs() {
             </select>
           </div>
 
+          {appliedFilters.length > 0 && (
+            <div className="market-applied">
+              <div className="market-applied-head">
+                <p id="market-applied-label">Đang áp dụng</p>
+                <button type="button" className="market-clear-mobile lg:hidden" onClick={reset}>Xóa tất cả</button>
+              </div>
+              <ul aria-labelledby="market-applied-label">
+                {appliedFilters.map(({ id, label, remove }) => (
+                  <li key={id}>
+                    <button type="button" aria-label={`Bỏ bộ lọc ${label}`} onClick={() => {
+                      resultsHeading.current?.focus({ preventScroll: true })
+                      remove()
+                    }}>
+                      <span>{label}</span><X size={14} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {error && (
-            <div className="card p-8">
+            <div className="card market-result-state">
               <div className="flex items-start gap-4">
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-red-50 text-red-600">
                   <Filter size={22} />
                 </div>
                 <div>
                   <p className="font-semibold text-ink">Không thể tải việc làm</p>
-                  <p className="mt-1 text-base text-muted">{error}</p>
+                  <p className="mt-1 text-base text-muted" role="alert">{error}</p>
                   <button
                     type="button"
                     onClick={loadJobs}
-                    className="mt-4 font-semibold text-jade-700"
+                    className="market-button market-button-secondary mt-4"
                   >
                     Thử lại
                   </button>
@@ -394,7 +412,7 @@ export default function Jobs() {
           )}
 
           {loading && !error && (
-            <div className="grid gap-5">
+            <div className="grid gap-5" aria-hidden="true">
               {[1, 2, 3].map((item) => (
                 <JobSkeleton key={item} />
               ))}
@@ -405,7 +423,7 @@ export default function Jobs() {
             <>
               <div className="grid gap-5">
                 {jobs.map((job) => (
-                  <JobCard key={job.id} job={job} />
+                  <JobCard presentation="editorial" key={job.id} job={job} />
                 ))}
               </div>
 
@@ -422,7 +440,7 @@ export default function Jobs() {
           )}
 
           {!loading && !error && jobs.length === 0 && (
-            <div className="card px-4 py-14 text-center">
+            <div className="card market-result-state text-center">
               <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-jade-50 text-jade-600">
                 <Search size={29} />
               </div>
@@ -432,10 +450,11 @@ export default function Jobs() {
               <p className="mx-auto mt-2 max-w-md text-base text-muted">
                 Thử thay đổi từ khóa, địa điểm, ngành nghề, hình thức làm việc hoặc mức lương.
               </p>
-              <button type="button" onClick={reset} className="btn-secondary mt-6">
-                <X size={16} />
-                Xóa bộ lọc
-              </button>
+              {appliedFilters.length > 0 && (
+                <button type="button" onClick={reset} className="market-button market-button-secondary mt-6">
+                  <X size={16} aria-hidden="true" /> Xóa bộ lọc
+                </button>
+              )}
             </div>
           )}
         </section>
@@ -446,7 +465,7 @@ export default function Jobs() {
 
 function JobSkeleton() {
   return (
-    <div className="card animate-pulse p-7">
+    <div className="card market-job-skeleton p-5 sm:p-7">
       <div className="flex gap-5">
         <div className="h-16 w-16 rounded-xl bg-slate-100" />
         <div className="flex-1">

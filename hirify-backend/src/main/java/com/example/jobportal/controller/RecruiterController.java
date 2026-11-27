@@ -39,6 +39,12 @@ public class RecruiterController {
         return ResponseEntity.ok(ApiResponse.success(jobs));
     }
 
+    @GetMapping("/companies/{companyId}/jobs/{jobId}")
+    public ResponseEntity<ApiResponse<JobResponse>> getCompanyJob(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long companyId, @PathVariable Long jobId) {
+        return ResponseEntity.ok(ApiResponse.success(jobService.getCompanyJob(principal.getUsername(), companyId, jobId)));
+    }
+
     // 2. POST /api/v1/recruiter/companies/{companyId}/jobs Tạo tin tuyển dụng mới
     @PostMapping("/companies/{companyId}/jobs")
     public ResponseEntity<ApiResponse<JobResponse>> createJob(
@@ -115,7 +121,7 @@ public class RecruiterController {
         );
         return ResponseEntity.ok(
                 ApiResponse.success(
-                        "Đã mở lại tin tuyển dụng",
+                        "Đã gửi lại tin tuyển dụng để kiểm duyệt",
                         job
                 )
         );
@@ -131,7 +137,7 @@ public class RecruiterController {
         jobService.closeJob(userPrincipal.getUsername(), companyId, jobId);
         return ResponseEntity.ok(
                 ApiResponse.success(
-                        "Xóa tin tuyển dụng thành công",
+                        "Đã đóng tin tuyển dụng",
                         null
                 )
         );

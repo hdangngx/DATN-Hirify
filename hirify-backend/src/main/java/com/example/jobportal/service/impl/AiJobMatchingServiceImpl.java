@@ -56,16 +56,16 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
     private static final BoundedTtlCache<String, JobRecommendationResponse> MATCH_CACHE =
             new BoundedTtlCache<>(MATCH_CACHE_MAX_ENTRIES, MATCH_CACHE_TTL_MS);
 
-    @Value("${ai.gemini.api-key:}")
+    @Value("${app.ai.gemini.api-key:${ai.gemini.api-key:}}")
     private String apiKey;
 
-    @Value("${ai.gemini.model:gemini-3.5-flash-lite}")
+    @Value("${app.ai.gemini.model:${ai.gemini.model:gemini-3.5-flash-lite}}")
     private String primaryModel;
 
-    @Value("${ai.gemini.fallback-models:gemini-3.8-flash,gemini-3.6-flash,gemini-3.1-flash-lite}")
+    @Value("${app.ai.gemini.fallback-models:${ai.gemini.fallback-models:gemini-3.8-flash,gemini-3.6-flash,gemini-3.1-flash-lite}}")
     private String fallbackModelsStr;
 
-    @Value("${ai.matching.strategy:BOTH}")
+    @Value("${app.ai.matching.strategy:${ai.matching.strategy:BOTH}}")
     private String matchingStrategy;
 
     private final UserRepository userRepository;
@@ -266,7 +266,7 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "email", userEmail));
         CandidateInfo candidateInfo = candidateProfileRepository.findByUserId(user.getId())
                 .orElseGet(() -> CandidateInfo.builder().user(user).skills(new HashSet<>()).build());
-        Job job = jobRepository.findById(jobId)
+        Job job = jobRepository.findByIdAndStatus(jobId, JobStatus.PUBLISHED)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
 
         String cacheKey = buildDynamicCacheKey(candidateInfo, job) + "_detail";

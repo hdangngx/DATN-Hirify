@@ -65,9 +65,10 @@ public class InterviewController {
     // 4. Lấy lịch phỏng vấn mới nhất theo applicationId
     @GetMapping("/applications/{applicationId}/interview")
     public ResponseEntity<ApiResponse<InterviewResponse>> getInterviewByApplication(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
             @PathVariable Long applicationId
     ) {
-        InterviewResponse response = interviewService.getLatestInterviewByApplication(applicationId);
+        InterviewResponse response = interviewService.getLatestInterviewByApplication(userPrincipal.getUsername(), applicationId);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 

@@ -8,7 +8,11 @@ import com.example.jobportal.repository.CompanyRecruiterRepository;
 import com.example.jobportal.repository.JobRepository;
 import com.example.jobportal.repository.SkillRepository;
 import com.example.jobportal.repository.UserRepository;
+import com.example.jobportal.service.JobModerationGateway;
 import com.example.jobportal.service.SecurityTransformerScannerService;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -65,6 +69,31 @@ class JobServiceImplModerationTest {
                 .role(CompanyRecruiterRole.MAIN_HR)
                 .status(CompanyRecruiterStatus.APPROVED)
                 .build();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"OFFLINE,0,false", "SAFE,1,false", "SUSPICIOUS,0.9,false",
+            "SCAM,0.79,false", "SCAM,0.80,true"})
+    void mlDecisionsRejectOrRequireManualReview(String label, double confidence, boolean rejects) {
+        JobModerationGateway gateway = text -> label.equals("OFFLINE")
+                ? JobModerationGateway.ModerationDecision.unavailable("HTTP 503")
+                : JobModerationGateway.ModerationDecision.success(label, confidence, java.util.Map.of(), "test");
+        ReflectionTestUtils.setField(jobService, "jobModerationGateway", gateway);
+        when(userRepository.findByEmail(recruiterUser.getEmail())).thenReturn(Optional.of(recruiterUser));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 10L))
+                .thenReturn(Optional.of(approvedMembership));
+        when(securityScannerService.scanContent(any(), eq(null))).thenReturn(
+                new SecurityTransformerScannerService.SecurityResult(SecurityRiskLevel.SAFE, 0.05, "safe"));
+        when(jobRepository.save(any(Job.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        JobCreateRequest request = new JobCreateRequest();
+        request.setTitle("Engineer");
+        if (rejects) {
+            assertThatThrownBy(() -> jobService.createJob(recruiterUser.getEmail(), 10L, request))
+                    .isInstanceOf(com.example.jobportal.exception.JobRejectedException.class);
+        } else {
+            assertThat(jobService.createJob(recruiterUser.getEmail(), 10L, request).getStatus())
+                    .isEqualTo(JobStatus.PENDING_APPROVAL);
+        }
     }
 
     // =========================================================================
@@ -199,7 +228,7 @@ class JobServiceImplModerationTest {
         when(userRepository.findByEmail(recruiterEmail)).thenReturn(Optional.of(recruiterUser));
         when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, companyId))
                 .thenReturn(Optional.of(approvedMembership));
-        when(jobRepository.findById(jobId)).thenReturn(Optional.of(existingJob));
+        when(jobRepository.findForUpdate(jobId)).thenReturn(Optional.of(existingJob));
 
         // Mô phỏng AI Scanner phát hiện tấn công Prompt Injection / Nội dung rác độc hại
         SecurityTransformerScannerService.SecurityResult maliciousResult =
@@ -246,7 +275,7 @@ class JobServiceImplModerationTest {
         when(userRepository.findByEmail(recruiterEmail)).thenReturn(Optional.of(recruiterUser));
         when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, companyId))
                 .thenReturn(Optional.of(approvedMembership));
-        when(jobRepository.findById(jobId)).thenReturn(Optional.of(existingJob));
+        when(jobRepository.findForUpdate(jobId)).thenReturn(Optional.of(existingJob));
 
         SecurityTransformerScannerService.SecurityResult safeResult =
                 new SecurityTransformerScannerService.SecurityResult(SecurityRiskLevel.SAFE, 0.05, "CV/Bài đăng an toàn.");

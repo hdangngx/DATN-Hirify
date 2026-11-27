@@ -33,7 +33,7 @@ public class AiAsyncConfig {
     public Executor aiStreamExecutor(
             @Value("${app.ai.executor.stream.core-size:8}") int coreSize,
             @Value("${app.ai.executor.stream.max-size:32}") int maxSize,
-            @Value("${app.ai.executor.stream.queue-capacity:100}") int queueCapacity
+            @Value("${app.ai.executor.stream.queue-capacity:64}") int queueCapacity
     ) {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(coreSize);

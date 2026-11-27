@@ -125,7 +125,7 @@
   border-radius: var(--market-control);
 }
 .market-skip:not(:focus) { clip-path: inset(50%); inline-size: 1px; block-size: 1px; overflow: hidden; padding: 0; }
-html:has(.public-layout .job-market) { scroll-padding-block-start: 82px; }
+html:has(.public-layout .job-market) { scroll-padding-block-start: 82px; scroll-behavior: auto; }
 
 .job-market { background: var(--market-ground); color: var(--color-ink); }
 .job-market :is(a, button, input, select, textarea) { scroll-margin-block-start: 6px; }
@@ -251,7 +251,8 @@ html:has(.public-layout .job-market) { scroll-padding-block-start: 82px; }
   cursor: text;
 }
 .market-search-field + .market-search-field { border-block-start: 1px solid var(--market-line); border-start-start-radius: 0; border-start-end-radius: 0; }
-.market-search-field:focus-within { background: var(--market-ground); }
+.market-search-field:focus-within { background: #eef3e9; }
+.market-search-field { transition: background-color 160ms var(--market-ease); }
 .market-search-field svg { flex: none; color: var(--market-action); }
 .market-search-field > span { min-inline-size: 0; flex: 1; }
 .market-search-field > span > span {
@@ -272,28 +273,36 @@ html:has(.public-layout .job-market) { scroll-padding-block-start: 82px; }
 .market-search-field input::placeholder { color: var(--color-muted); opacity: 1; }
 .market-search > button { align-self: stretch; }
 
+/* A single CSS horizon behind real openings. The solid field also works without gradients. */
 .market-board-frame {
   align-self: center;
   min-inline-size: 0;
-  padding: clamp(8px, 2.5vw, 34px);
-  background: #354637;
-  background-image: repeating-linear-gradient(135deg, transparent 0 13px, #526450 13px 14px);
-  border: 1px solid #637561;
-  border-radius: 22px;
+  padding: clamp(12px, 3.5vw, 52px);
+  background-color: #284337;
+  border: 1px solid #365345;
+  border-radius: clamp(16px, 2.7vw, 36px);
+}
+
+@media (min-width: 60rem) {
+  .market-board-frame {
+    background-image: repeating-radial-gradient(
+      ellipse 105% 90% at 85% 135%, transparent 0 29px, rgb(218 236 216 / 21%) 30px 31px, transparent 32px 44px
+    );
+  }
 }
 .market-board {
   border: 1px solid var(--market-line);
   border-radius: 15px;
   color: var(--color-ink);
   background: white;
-  box-shadow: 0 12px 24px rgb(14 24 16 / 20%);
+  box-shadow: 0 16px 30px rgb(14 24 16 / 23%);
 }
 .market-board-head,
 .market-board-row,
 .market-board-all { display: grid; align-items: center; gap: 12px; padding-inline: clamp(12px, 2.4vw, 24px); }
 .market-board-head {
   grid-template-columns: auto minmax(0, 1fr);
-  min-block-size: 76px;
+  min-block-size: 64px;
   padding-block: 12px;
   border-block-end: 1px solid var(--market-line);
   border-start-start-radius: inherit;
@@ -349,7 +358,7 @@ html:has(.public-layout .job-market) { scroll-padding-block-start: 82px; }
 .market-recruiter-band .market-button { color: var(--market-forest); background: var(--market-sage); }
 .market-recruiter-band .market-button:hover { background: #e0e9da; }
 .market-section .section-subtitle,
-.market-ai-panel p.text-muted { color: #4d594d; }
+.market-ai-panel p.text-muted { color: #434f44; }
 
 .market-inline-link {
   display: inline-flex;
@@ -412,7 +421,15 @@ html:has(.public-layout .job-market) { scroll-padding-block-start: 82px; }
     from { opacity: .2; translate: 0 8px; }
     to { opacity: 1; translate: 0 0; }
   }
-  .job-market [data-enter] { animation: hirify-market-enter 350ms var(--market-ease) both; }
+  .job-market [data-enter] { animation: hirify-market-enter 280ms var(--market-ease) both; }
+  .market-hero .market-hero-copy { animation: none; }
+  .market-hero-copy > :is(.market-kicker, h1, .market-hero-lead) {
+    animation: hirify-market-enter 300ms var(--market-ease) both;
+  }
+  .market-hero-copy h1 { animation-delay: 45ms; }
+  .market-hero-copy .market-hero-lead { animation-delay: 80ms; }
+  .market-hero .market-board-frame { animation-delay: 100ms; }
+  .market-hero .market-board-frame:focus-within { animation: none; }
   @media (hover: hover) {
     .market-board-row:hover .market-board-arrow { translate: 3px 0; }
   }
@@ -654,4 +671,119 @@ html:has(.public-layout .job-market) { scroll-padding-block-start: 82px; }
   .job-market .market-job-card:hover { translate: 0 -2px; }
   .market-button:active,
   .job-market :is(.btn-primary, .btn-secondary):active:not(:disabled) { translate: 0 1px; }
+}
+
+.market-home .market-search { box-shadow: 0 8px 20px rgb(31 41 31 / 8%); }
+.market-home .market-inline-link { gap: 8px; }
+.market-featured { background: #f0f3eb; }
+.market-featured-grid, .market-company-grid, .market-company-directory { display: grid; gap: 16px; }
+.market-featured-grid { margin-block-start: 28px; }
+.market-company-section { background: #faf9f2; }
+.market-company-grid { align-items: start; gap: clamp(24px, 5vw, 64px); }
+.market-company-directory { gap: 0; border-block-start: 1px solid var(--market-line); }
+
+.market-home .market-company {
+  display: grid;
+  gap: 10px;
+  min-inline-size: 0;
+  padding: 16px 8px;
+  border-block-end: 1px solid var(--market-line);
+  color: var(--market-forest);
+  transition: background-color 160ms var(--market-ease);
+}
+.market-home .market-company:hover { background: #edf1e7; }
+.market-company-name { font-size: 1.0625rem; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; }
+.market-company-meta, .market-company-foot { font-size: .875rem; line-height: 1.4; color: var(--color-muted); overflow-wrap: anywhere; }
+.market-company-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; padding-inline-start: 64px; }
+.market-company-open { color: #3c6047; font-weight: 600; font-variant-numeric: tabular-nums; }
+.market-home-state { grid-column: 1 / -1; padding-block: 18px; color: var(--color-muted); font-size: 1rem; }
+
+@media (width >= 44rem) {
+  .market-featured-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .market-company-directory { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+}
+@media (width >= 64rem) {
+  .market-company-grid { grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr); }
+}
+
+.market-applied {
+  display: grid;
+  gap: 8px;
+  margin-block-end: 20px;
+  padding: 12px 0 16px;
+  border-block-end: 1px solid var(--market-line);
+}
+.market-applied-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.market-applied-head p { color: var(--color-muted); font-size: .875rem; font-weight: 600; }
+.market-applied ul { display: flex; flex-wrap: wrap; gap: 8px; }
+.market-applied li { min-inline-size: 0; max-inline-size: 100%; }
+.market-applied li button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  padding: 6px 12px;
+  border: 1px solid #cbd8c8;
+  border-radius: var(--market-control);
+  background: #e9f0e4;
+  color: var(--market-forest);
+  font-size: .875rem;
+  text-align: start;
+  transition: background-color 150ms var(--market-ease), border-color 150ms var(--market-ease);
+}
+.market-applied li button span { overflow-wrap: anywhere; }
+.market-applied li button svg { flex: none; }
+.market-applied li button:hover { background: #dce9d7; border-color: #9faf98; }
+.market-results-count:focus { outline: 2px solid var(--hirify-focus); outline-offset: 4px; }
+.market-clear-mobile {
+  min-block-size: 44px;
+  padding-inline: 8px;
+  border-radius: var(--market-control);
+  color: var(--market-action);
+  font-size: .875rem;
+  font-weight: 600;
+}
+.market-clear-mobile:hover { background: var(--market-tint); }
+@media (width < 64rem) {
+  html:has(.market-mobile-apply) { scroll-padding-block-end: calc(76px + env(safe-area-inset-bottom)); }
+}
+.market-result-state { padding: clamp(20px, 4vw, 48px); }
+.market-jobs .market-search-banner { background: #f5f3ea; }
+.market-jobs .market-job-meta { border-inline: 0; border-radius: 0; background: transparent; padding-inline: 0; }
+.market-jobs .market-job-meta > div:first-child { font-weight: 600; }
+.job-market .market-job-save[aria-pressed="true"] { background: #e5eddf; border-color: #a5b69f; }
+.market-job-skeleton { min-block-size: 212px; }
+
+.market-mobile-apply {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 20;
+  padding-block: 8px max(8px, env(safe-area-inset-bottom));
+  border-block-start: 1px solid var(--market-line);
+  background: #faf9f2;
+  box-shadow: 0 -6px 18px rgb(35 47 39 / 9%);
+}
+.market-mobile-apply button { min-block-size: 48px; padding-block: 8px; }
+.market-mobile-closed { margin-block-start: 16px; color: #873c31; font-size: .9375rem; }
+.market-detail .market-detail-banner { background: #f5f3ea; }
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .market-home .market-company { transition: background-color 160ms var(--market-ease), translate 160ms var(--market-ease); }
+  .market-home .market-company:hover { translate: 0 -2px; }
+}
+/* Emphasize link position without moving the surrounding result. */
+.job-market :is(.market-category, .market-job-name a, .market-company):focus-visible {
+  outline: 2px solid var(--market-forest);
+}
+.market-category:focus-visible { outline-offset: -3px; background: var(--market-ground); }
+.job-market .market-job-name a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+
+.market-recruiter-title {
+  max-inline-size: 29ch;
+  margin-block-start: 8px;
+  font-size: clamp(1.5rem, 3.4vw, 2.5rem);
+  line-height: 1.2;
+  font-weight: 600;
+  text-wrap: balance;
 }

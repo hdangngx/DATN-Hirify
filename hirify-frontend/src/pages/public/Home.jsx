@@ -49,6 +49,7 @@ export default function Home() {
   const [companies, setCompanies] = useState([])
   const [stats, setStats] = useState(emptyStats)
   const [loading, setLoading] = useState(true)
+  const [unavailable, setUnavailable] = useState({ jobs: false, companies: false })
   const [motionAllowed, setMotionAllowed] = useState(false)
   const [effectEnabled, setEffectEnabled] = useState(true)
   const [EmeraldBackground, setEmeraldBackground] = useState(null)
@@ -87,6 +88,7 @@ export default function Home() {
   async function loadHomeData() {
     try {
       setLoading(true)
+      setUnavailable({ jobs: false, companies: false })
       // Tải song song: Việc làm mới nhất, Danh sách đối tác và Thống kê từ Backend CSDL
       const [jobsResult, companiesResult, statsResult] = await Promise.allSettled([
         publicJobService.getJobs({
@@ -99,6 +101,11 @@ export default function Home() {
         publicService.getHomeStats(),
       ])
 
+      setUnavailable({
+        jobs: jobsResult.status === 'rejected',
+        companies: companiesResult.status === 'rejected',
+      })
+
       if (jobsResult.status === 'fulfilled') {
         const jobsPayload = jobsResult.value
         setJobs(
@@ -108,6 +115,8 @@ export default function Home() {
             ? jobsPayload
             : []
         )
+      } else {
+        setJobs([])
       }
 
       if (companiesResult.status === 'fulfilled') {
@@ -122,10 +131,14 @@ export default function Home() {
             .sort((a, b) => (b.openJobs ?? 0) - (a.openJobs ?? 0))
             .slice(0, 4)
         )
+      } else {
+        setCompanies([])
       }
 
       if (statsResult.status === 'fulfilled') {
         setStats(statsResult.value || emptyStats)
+      } else {
+        setStats(emptyStats)
       }
     } finally {
       setLoading(false)
@@ -203,7 +216,11 @@ export default function Home() {
                   )
                 })}
                 {loading && <p className="market-board-empty">Đang tải việc làm…</p>}
-                {!loading && jobs.length === 0 && <p className="market-board-empty">Hiện chưa có việc làm đang tuyển.</p>}
+                {!loading && jobs.length === 0 && (
+                  <p className="market-board-empty">
+                    {unavailable.jobs ? 'Chưa thể tải việc làm.' : 'Hiện chưa có việc làm đang tuyển.'}
+                  </p>
+                )}
               </div>
               <Link viewTransition to="/jobs" className="market-board-all">
                 Xem tất cả việc làm <ArrowRight size={17} aria-hidden="true" />
@@ -280,7 +297,9 @@ export default function Home() {
               </div>
             ))}
             {!loading && jobs.length === 0 && (
-              <div className="card p-8 text-muted lg:col-span-2">Hiện chưa có việc làm mới.</div>
+              <div className="card p-8 text-muted lg:col-span-2">
+                {unavailable.jobs ? 'Chưa thể tải các vị trí mới.' : 'Hiện chưa có việc làm mới.'}
+              </div>
             )}
           </div>
         </div>
@@ -335,7 +354,9 @@ export default function Home() {
               </Link>
             ))}
             {!loading && companies.length === 0 && (
-              <div className="card p-8 text-muted sm:col-span-2">Hiện chưa có doanh nghiệp.</div>
+              <div className="card p-8 text-muted sm:col-span-2">
+                {unavailable.companies ? 'Chưa thể tải danh sách doanh nghiệp.' : 'Hiện chưa có doanh nghiệp.'}
+              </div>
             )}
           </div>
         </div>
@@ -407,4 +428,3 @@ function Reason({ text }) {
     </div>
   )
 }
-
