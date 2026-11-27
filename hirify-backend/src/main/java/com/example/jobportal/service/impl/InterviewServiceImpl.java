@@ -40,6 +40,11 @@ public class InterviewServiceImpl implements InterviewService {
         if (membership.getStatus() != CompanyRecruiterStatus.APPROVED) {
             throw new UnauthorizedException("Tài khoản chưa được phê duyệt quản lý công ty!");
         }
+
+        Company company = membership.getCompany();
+        if (company == null || !"APPROVED".equalsIgnoreCase(company.getStatus())) {
+            throw new UnauthorizedException("Công ty đang chờ Quản trị viên (Admin) phê duyệt hoặc đã bị từ chối. Không thể quản lý lịch phỏng vấn!");
+        }
     }
 
     @Override

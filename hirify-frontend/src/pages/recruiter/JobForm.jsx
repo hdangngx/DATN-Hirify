@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import PageHeader from '../../components/PageHeader'
 import { useCompany } from '../../context/CompanyContext'
 import jobService from '../../services/jobService'
+import CompanyApprovalGuard from '../../components/CompanyApprovalGuard'
 
 const categoryOptions = [
   { value: 'INFORMATION_TECHNOLOGY', label: 'Công nghệ thông tin' },
@@ -50,7 +51,7 @@ function getMinDeadlineDate() {
 }
 
 export default function RecruiterJobForm() {
-  const { company: selectedCompany } = useCompany()
+  const { company: selectedCompany, isApproved, reload } = useCompany()
   const { id } = useParams()
   return <CompanyJobForm key={`${selectedCompany?.companyId}:${id}`} selectedCompany={selectedCompany} id={id} />
 }
@@ -71,12 +72,17 @@ function CompanyJobForm({ selectedCompany, id }) {
 
   useEffect(() => {
     loadData()
-  }, [id, selectedCompany?.companyId])
+  }, [id, selectedCompany?.companyId, isApproved])
 
   async function loadData() {
     try {
       setLoading(true)
       setError('')
+      setCompany(selectedCompany || null)
+      if (!isApproved) {
+        setLoading(false)
+        return
+      }
       if (!selectedCompany) return
 
       if (editing) {
@@ -172,24 +178,26 @@ function CompanyJobForm({ selectedCompany, id }) {
 
   if (loadError) return <div role="alert" className="card p-8">{loadError}</div>
 
-  if (!company) {
+  if (!isApproved || !company) {
     return (
-      <div>
+      <div className="workspace-page max-w-4xl space-y-6">
         <Link
           viewTransition
           to="/recruiter/jobs"
           className="mb-5 inline-flex items-center gap-2 font-semibold text-slate-500 hover:text-jade-800"
         >
-          <ArrowLeft size={17} /> Quay lại
+          <ArrowLeft size={17} /> Quay lại danh sách
         </Link>
-        <div className="card p-10 text-center">
-          <Building2 size={32} className="mx-auto text-jade-700" />
-          <h2 className="mt-4 text-2xl font-semibold">Chưa chọn công ty</h2>
-          <p className="mt-2 text-muted">Chọn công ty trước khi đăng tin tuyển dụng.</p>
-          <Link viewTransition to="/recruiter/company" className="btn-primary mt-6">
-            Chọn công ty
-          </Link>
-        </div>
+        <PageHeader
+          eyebrow="Tin tuyển dụng"
+          title={editing ? 'Chỉnh sửa tin tuyển dụng' : 'Đăng tin tuyển dụng mới'}
+          description="Soạn thảo thông tin tuyển dụng để tìm kiếm ứng viên phù hợp."
+        />
+        <CompanyApprovalGuard
+          company={selectedCompany}
+          reload={reload}
+          featureName="Đăng bài tuyển dụng"
+        />
       </div>
     )
   }

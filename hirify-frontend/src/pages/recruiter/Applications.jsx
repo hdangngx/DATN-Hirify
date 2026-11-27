@@ -20,6 +20,7 @@ import { openResumePdf } from '../../services/resumeFileService'
 import api from '../../services/api'
 import interviewApi from '../../services/interviewApi'
 import Pagination from '../../components/Pagination'
+import CompanyApprovalGuard from '../../components/CompanyApprovalGuard'
 
 const statuses = [
   { value: 'PENDING', label: 'Chờ xử lý' },
@@ -43,7 +44,7 @@ const errorMessage = (error, fallback) =>
     : error?.message || fallback
 
 export default function RecruiterApplications() {
-  const { company, loading: loadingCompanies } = useCompany()
+  const { company, isApproved, reload, loading: loadingCompanies } = useCompany()
   const companyId = company?.companyId
   const interviewTrigger = useRef(null)
   const aiTrigger = useRef(null)
@@ -93,7 +94,7 @@ export default function RecruiterApplications() {
     setError('')
     setSuccess('')
 
-    if (!companyId) {
+    if (!companyId || !isApproved) {
       setLoading(false)
       return () => {
         cancelled = true
@@ -292,11 +293,19 @@ export default function RecruiterApplications() {
         }
       />
 
-      {error && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-          {error}
-        </div>
-      )}
+      {!isApproved ? (
+        <CompanyApprovalGuard
+          company={company}
+          reload={reload}
+          featureName="Xem và Quản lý hồ sơ ứng viên"
+        />
+      ) : (
+        <>
+          {error && (
+            <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+              {error}
+            </div>
+          )}
 
       {success && (
         <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
@@ -719,6 +728,8 @@ export default function RecruiterApplications() {
             </div>
           </div>
         </DashboardDialog>
+      )}
+        </>
       )}
     </div>
   )

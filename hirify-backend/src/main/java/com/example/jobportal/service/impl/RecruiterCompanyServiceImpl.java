@@ -12,6 +12,9 @@ import com.example.jobportal.repository.CompanyRepository;
 import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.service.RecruiterCompanyService;
 import com.example.jobportal.service.NotificationService;
+import com.example.jobportal.repository.JobRepository;
+import com.example.jobportal.repository.ApplicationRepository;
+import org.springframework.data.domain.Pageable;
 import org.springframework.beans.factory.annotation.Autowired;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -27,6 +30,10 @@ public class RecruiterCompanyServiceImpl implements RecruiterCompanyService {
     private final UserRepository userRepository;
     private final CompanyRepository companyRepository;
     private final CompanyRecruiterRepository companyRecruiterRepository;
+    @Autowired(required = false)
+    private JobRepository jobRepository;
+    @Autowired(required = false)
+    private ApplicationRepository applicationRepository;
     @Autowired(required = false)
     private NotificationService notificationService;
 
@@ -409,5 +416,34 @@ public class RecruiterCompanyServiceImpl implements RecruiterCompanyService {
                 .status(membership.getStatus())
                 .requestedAt(membership.getCreatedAt())
                 .build();
+    }
+
+    @Override
+    @Transactional
+    public void deleteCompany(String recruiterEmail, Long companyId) {
+        User recruiter = getRecruiter(recruiterEmail);
+        CompanyRecruiter membership = companyRecruiterRepository
+                .findByRecruiter_IdAndCompany_Id(recruiter.getId(), companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin thành viên trong công ty"));
+
+        Company company = membership.getCompany();
+
+        if (membership.getRole() == CompanyRecruiterRole.MAIN_HR) {
+            if (jobRepository != null) {
+                List<Job> companyJobs = jobRepository.findByCompanyId(companyId, Pageable.unpaged()).getContent();
+                for (Job job : companyJobs) {
+                    if (applicationRepository != null) {
+                        applicationRepository.deleteByJobId(job.getId());
+                    }
+                    job.getSkills().clear();
+                    jobRepository.save(job);
+                    jobRepository.delete(job);
+                }
+            }
+            companyRecruiterRepository.deleteByCompanyId(companyId);
+            companyRepository.delete(company);
+        } else {
+            companyRecruiterRepository.delete(membership);
+        }
     }
 }

@@ -117,6 +117,7 @@ export default function App() {
           <Route path="categories" element={<AdminCategories />} />
           <Route path="skills" element={<AdminSkills />} />
           <Route path="chat-logs" element={<AdminChatLogs />} />
+          <Route path="ai" element={<AIChat />} />
         </Route>
 
         {/* Trang 404 Điều hướng fallback */}

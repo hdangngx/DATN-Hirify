@@ -58,6 +58,22 @@ const configs = {
     ],
     features: ['Soạn mô tả công việc', 'Tư vấn tuyển dụng', 'Câu hỏi phỏng vấn', 'Quy trình tuyển dụng'],
   },
+  admin: {
+    eyebrow: 'Operations Assistant',
+    title: 'Trợ lý quản trị hệ thống',
+    description: 'Hỗ trợ kiểm duyệt tin tuyển dụng, rà soát doanh nghiệp, an toàn CV và vận hành Hirify.',
+    name: 'Hirify Admin AI',
+    roleLabel: 'Quản trị viên',
+    welcome: (name) =>
+      `Chào ${name || 'Quản trị viên'}! Mình là trợ lý vận hành của Hirify. Mình có thể hỗ trợ bạn tiêu chí kiểm duyệt tin rác, xác minh doanh nghiệp và tối ưu quy trình quản trị.`,
+    suggestions: [
+      { text: 'Tiêu chí phát hiện tin tuyển dụng lừa đảo, thu phí', icon: FileText },
+      { text: 'Quy trình thẩm định và duyệt hồ sơ doanh nghiệp mới', icon: BriefcaseBusiness },
+      { text: 'Cách xử lý CV nghi vấn chứa mã độc hoặc script', icon: Code2 },
+      { text: 'Gợi ý thông báo bảo trì hệ thống gửi người dùng', icon: Compass },
+    ],
+    features: ['Kiểm duyệt nội dung', 'Xác minh doanh nghiệp', 'An toàn hệ thống', 'Soạn thông báo'],
+  },
 }
 
 function AiIdentityEmblem({ size = 64 }) {
@@ -109,7 +125,12 @@ function AiIdentityEmblem({ size = 64 }) {
 
 export default function AIChat() {
   const { user } = useAuth()
-  const role = user?.role === 'recruiter' ? 'recruiter' : 'candidate'
+  const role =
+    user?.role === 'admin'
+      ? 'admin'
+      : user?.role === 'recruiter'
+      ? 'recruiter'
+      : 'candidate'
   const config = configs[role]
 
   const [messages, setMessages] = useState([])
@@ -186,9 +207,11 @@ export default function AIChat() {
   }, [])
 
   const loadSessions = useCallback(
-    async (autoSelectLatest = false) => {
+    async (autoSelectLatest = false, silent = false) => {
       try {
-        setLoadingSessions(true)
+        if (!silent) {
+          setLoadingSessions(true)
+        }
         setSessionError('')
         const data = await chatApi.getSessions(0, 50)
         const sessionList = data?.content || (Array.isArray(data) ? data : [])
@@ -214,7 +237,9 @@ export default function AIChat() {
           setMessages([{ role: 'assistant', text: config.welcome(user?.name) }])
         }
       } finally {
-        setLoadingSessions(false)
+        if (!silent) {
+          setLoadingSessions(false)
+        }
       }
     },
     [config, formatBackendMessages, user?.name]
@@ -308,7 +333,7 @@ export default function AIChat() {
         onMeta: (newSessionId) => {
           if (newSessionId && !currentSessionId) {
             setCurrentSessionId(newSessionId)
-            loadSessions(false)
+            loadSessions(false, true)
           }
         },
         onChunk: (chunkText) => {
@@ -358,7 +383,7 @@ export default function AIChat() {
           }
           isSendingRef.current = false
           setSending(false)
-          loadSessions(false)
+          loadSessions(false, true)
         },
       })
     } catch (error) {

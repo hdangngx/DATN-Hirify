@@ -13,6 +13,14 @@ const stories = {
     headline: 'Bước tiếp theo trong sự nghiệp của bạn.',
     description: 'Dù đang tìm việc hay tìm nhân tài, Hirify giúp bạn bắt đầu bằng một kết nối ý nghĩa.',
   },
+  forgot: {
+    headline: 'Khôi phục quyền truy cập tài khoản.',
+    description: 'Thiết lập lại mật khẩu an toàn và nhanh chóng để tiếp tục hành trình sự nghiệp trên Hirify.',
+  },
+  verify: {
+    headline: 'Xác thực tài khoản của bạn.',
+    description: 'Bảo vệ an toàn cho tài khoản và hoàn tất quá trình tham gia cộng đồng Hirify.',
+  },
 }
 
 const journey = [
@@ -21,7 +29,7 @@ const journey = [
   { number: '03', title: 'Kết nối', detail: 'Gặp gỡ doanh nghiệp và ứng viên', Icon: MessagesSquare },
 ]
 
-export default function AuthShell({ mode = 'login', children }) {
+export default function AuthShell({ mode = 'login', backTo = '/', backLabel = 'Về trang chủ', children }) {
   const story = stories[mode] || stories.login
 
   return (
@@ -67,9 +75,9 @@ export default function AuthShell({ mode = 'login', children }) {
           <div className="auth-main-inner">
             <div className="auth-mobile-brand"><Logo /></div>
             <div className="auth-back-row">
-              <Link className="auth-back-link" to="/" viewTransition>
+              <Link className="auth-back-link" to={backTo} viewTransition>
                 <ArrowLeft aria-hidden="true" size={18} />
-                Về trang chủ
+                {backLabel}
               </Link>
               <span className="auth-back-caption"><BriefcaseBusiness size={16} aria-hidden="true" /> Tài khoản Hirify</span>
             </div>
@@ -112,7 +120,7 @@ export function AuthTextField({
           {...props}
           id={id}
           type={type}
-          className="auth-input"
+          className={`auth-input${props.className ? ` ${props.className}` : ''}`}
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy}
           aria-required={Boolean(props.required)}
@@ -139,4 +147,9 @@ export function AuthTextField({
 export function AuthFormError({ children }) {
   if (!children) return null
   return <div className="auth-alert" role="alert">{children}</div>
+}
+
+export function AuthFormSuccess({ children }) {
+  if (!children) return null
+  return <div className="auth-alert-success" role="status">{children}</div>
 }

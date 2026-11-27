@@ -66,6 +66,11 @@ public class JobServiceImpl implements JobService {
             throw new UnauthorizedException("Bạn chưa được cấp quyền quản lý công ty này!");
         }
 
+        Company company = membership.getCompany();
+        if (company == null || !"APPROVED".equalsIgnoreCase(company.getStatus())) {
+            throw new UnauthorizedException("Công ty đang chờ Quản trị viên (Admin) phê duyệt hoặc đã bị từ chối. Không thể thực hiện thao tác quản lý tin tuyển dụng!");
+        }
+
         return membership;
     }
 
