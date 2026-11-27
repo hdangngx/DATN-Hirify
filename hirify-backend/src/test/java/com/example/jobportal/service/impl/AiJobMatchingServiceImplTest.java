@@ -34,6 +34,7 @@ class AiJobMatchingServiceImplTest {
     @Mock private CandidateProfileRepository candidateProfileRepository;
     @Mock private JobRepository jobRepository;
     @Mock private CompanyRecruiterRepository companyRecruiterRepository;
+    @Mock private ApplicationRepository applicationRepository;
 
     @InjectMocks
     private AiJobMatchingServiceImpl aiJobMatchingService;
@@ -123,10 +124,18 @@ class AiJobMatchingServiceImplTest {
                 .status(CompanyRecruiterStatus.APPROVED)
                 .build();
 
+        Application sampleApp = Application.builder()
+                .id(500L)
+                .job(job)
+                .candidateInfo(candidateInfo)
+                .resumeUrl("/api/v1/resumes/files/cv.pdf")
+                .status(ApplicationStatus.PENDING)
+                .build();
+
         when(userRepository.findByEmail("recruiter@hirify.vn")).thenReturn(Optional.of(recruiterUser));
         when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(2L, 200L)).thenReturn(Optional.of(membership));
         when(jobRepository.findById(300L)).thenReturn(Optional.of(job));
-        when(candidateProfileRepository.findAll()).thenReturn(List.of(candidateInfo));
+        when(applicationRepository.findByJobId(300L)).thenReturn(List.of(sampleApp));
 
         Page<CandidateRecommendationResponse> candidates = aiJobMatchingService.getRecommendedCandidatesForJob(
                 "recruiter@hirify.vn", 200L, 300L, 0, 10
@@ -137,6 +146,40 @@ class AiJobMatchingServiceImplTest {
         CandidateRecommendationResponse candRec = candidates.getContent().get(0);
         assertThat(candRec.getCandidate().getFullName()).isEqualTo("Trần Văn Ứng");
         assertThat(candRec.getMatchScore()).isGreaterThan(70);
+        assertThat(candRec.getJobTitle()).isEqualTo("Java Backend Developer");
+    }
+
+    @Test
+    @DisplayName("Nhà tuyển dụng xem gợi ý Tất cả ứng viên đã nộp vào công ty (jobId = null)")
+    void getRecommendedCandidatesForJob_AllJobs_Success() {
+        CompanyRecruiter membership = CompanyRecruiter.builder()
+                .recruiter(recruiterUser)
+                .company(company)
+                .role(CompanyRecruiterRole.MAIN_HR)
+                .status(CompanyRecruiterStatus.APPROVED)
+                .build();
+
+        Application sampleApp = Application.builder()
+                .id(500L)
+                .job(job)
+                .candidateInfo(candidateInfo)
+                .resumeUrl("/api/v1/resumes/files/cv.pdf")
+                .status(ApplicationStatus.PENDING)
+                .build();
+
+        when(userRepository.findByEmail("recruiter@hirify.vn")).thenReturn(Optional.of(recruiterUser));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(2L, 200L)).thenReturn(Optional.of(membership));
+        when(applicationRepository.findByJob_Company_Id(200L)).thenReturn(List.of(sampleApp));
+
+        Page<CandidateRecommendationResponse> candidates = aiJobMatchingService.getRecommendedCandidatesForJob(
+                "recruiter@hirify.vn", 200L, null, 0, 10
+        );
+
+        assertThat(candidates).isNotNull();
+        assertThat(candidates.getContent()).hasSize(1);
+        CandidateRecommendationResponse candRec = candidates.getContent().get(0);
+        assertThat(candRec.getCandidate().getFullName()).isEqualTo("Trần Văn Ứng");
+        assertThat(candRec.getJobTitle()).isEqualTo("Java Backend Developer");
     }
 
     @Test

@@ -107,7 +107,6 @@ const navGroupsByRole = {
         { to: '/admin/categories', label: 'Ngành nghề', shortLabel: 'Ngành', icon: Tags },
         { to: '/admin/skills', label: 'Kỹ năng', shortLabel: 'Kỹ năng', icon: Code2 },
         { to: '/admin/chat-logs', label: 'Lịch sử trò chuyện', shortLabel: 'Chat Logs', icon: MessageSquareText },
-        { to: '/admin/ai', label: 'Trợ lý AI', shortLabel: 'AI Chat', icon: Bot },
       ],
     },
   ],

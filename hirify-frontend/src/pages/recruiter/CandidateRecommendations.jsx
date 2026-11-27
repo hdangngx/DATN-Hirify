@@ -25,7 +25,6 @@ import {
 } from 'lucide-react';
 import api from '../../services/api';
 import candidateService from '../../services/candidateService';
-import Pagination from '../../components/Pagination';
 import { useCompany } from '../../context/CompanyContext';
 import CompanyApprovalGuard from '../../components/CompanyApprovalGuard';
 
@@ -95,10 +94,10 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
     return () => { companyRequest.current++; };
   }, [selectedCompanyId, isApproved]);
 
-  // 3. Tải danh sách ứng viên gợi ý khi bài đăng được chọn
+  // 3. Tải danh sách ứng viên gợi ý khi công ty hoặc bài đăng được chọn
   useEffect(() => {
     if (!isApproved) return;
-    if (selectedCompanyId && selectedJobId) {
+    if (selectedCompanyId) {
       fetchRecommendedCandidates(selectedCompanyId, selectedJobId, page);
     } else {
       setCandidates([]);
@@ -132,9 +131,6 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
       if (id !== companyRequest.current) return;
       const jobData = res.data?.data?.content || res.data?.data || res.data || [];
       setJobs(jobData);
-      if (jobData.length > 0 && !selectedJobId) {
-        setSelectedJobId(jobData[0].id);
-      }
     } catch (err) {
       if (id !== companyRequest.current) return;
       console.error('Lỗi khi tải danh sách tin tuyển dụng:', err);
@@ -148,8 +144,11 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
     setLoading(true);
     setError(null);
     try {
+      const url = (!jId || jId === 'all')
+        ? `/recruiter/companies/${compCompanyId}/recommended-candidates`
+        : `/recruiter/companies/${compCompanyId}/jobs/${jId}/recommended-candidates`;
       const res = await api.get(
-        `/recruiter/companies/${compCompanyId}/jobs/${jId}/recommended-candidates`,
+        url,
         { params: { page: pageNum, size: 10 } }
       );
       if (id !== candidateRequest.current) return;
@@ -218,7 +217,15 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
       setSelectedCvUrl(blobUrl);
       setShowCvModal(true);
     } catch (error) {
-      alert(error.response?.data?.message || 'Không thể tải CV.');
+      const status = error.response?.status;
+      const msg = error.response?.data?.message;
+      if (status === 401 || status === 403 || msg?.includes('chưa ứng tuyển')) {
+        alert(
+          'Ứng viên này chưa nộp hồ sơ ứng tuyển vào công ty của bạn.\n\nTheo chính sách bảo mật thông tin, nhà tuyển dụng chỉ có thể xem hồ sơ năng lực tóm tắt và đánh giá AI, không thể mở tệp CV gốc khi ứng viên chưa ứng tuyển.'
+        );
+      } else {
+        alert(msg || 'Không thể tải CV.');
+      }
     }
   };
 
@@ -249,13 +256,13 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
             </h1>
           </div>
           <p className="workspace-description text-sm text-slate-600 dark:text-slate-400 mt-1">
-            So sánh ứng viên theo kỹ năng, vị trí, địa điểm, mức lương và kinh nghiệm.
+            Trí tuệ nhân tạo (AI) phân tích và xếp hạng Top ứng viên đã nộp hồ sơ theo 5 tiêu chí phù hợp.
           </p>
         </div>
         {isApproved && (
           <button
             onClick={() => fetchRecommendedCandidates(selectedCompanyId, selectedJobId, page)}
-            disabled={loading || !selectedJobId}
+            disabled={loading || !selectedCompanyId}
             className="btn-secondary flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold transition-all shrink-0 self-start md:self-auto disabled:opacity-50"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -314,11 +321,14 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
               {jobs.length === 0 ? (
                 <option value="">Chưa có tin tuyển dụng nào</option>
               ) : (
-                jobs.map((j) => (
-                  <option key={j.id} value={j.id}>
-                    {j.title} ({j.location || 'Hà Nội'})
-                  </option>
-                ))
+                <>
+                  <option value="">Tất cả bài đăng tuyển dụng ({jobs.length} tin)</option>
+                  {jobs.map((j) => (
+                    <option key={j.id} value={j.id}>
+                      {j.title} ({j.location || 'Hà Nội'})
+                    </option>
+                  ))}
+                </>
               )}
             </select>
           </div>
@@ -355,7 +365,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
         </div>
       </div>
 
-      <p className="text-xs text-muted" role="status">Bộ lọc áp dụng cho trang hiện tại. {!loading && !error && `${filteredCandidates.length}/${candidates.length} kết quả trên trang.`}</p>
+      <p className="text-xs text-muted" role="status">Hiển thị Top 10 ứng viên có điểm phù hợp cao nhất từ phân tích AI. {!loading && !error && `${filteredCandidates.length}/${candidates.length} ứng viên.`}</p>
       {/* Thông báo lỗi nếu có */}
       {error && (
         <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-sm flex items-center gap-3">
@@ -376,10 +386,14 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
         <div className="py-16 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8">
           <UserCheck className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
           <h3 className="text-base font-bold text-slate-900 dark:text-white">
-            Không có ứng viên phù hợp trên trang này
+            {selectedJobId
+              ? 'Chưa có ứng viên nào nộp hồ sơ vào tin tuyển dụng này'
+              : 'Chưa có ứng viên nào nộp hồ sơ vào các bài đăng của công ty'}
           </h3>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-            Thử giảm mức điểm khớp tối thiểu hoặc chọn bài đăng tuyển dụng khác để xem gợi ý.
+            {selectedJobId
+              ? 'Hệ thống AI sẽ tự động phân tích và xếp hạng Top ứng viên ngay khi có ứng viên ứng tuyển vào vị trí này.'
+              : 'Hệ thống AI sẽ tự động xếp hạng Top ứng viên ngay khi có hồ sơ nộp vào bất kỳ tin tuyển dụng nào của công ty.'}
           </p>
         </div>
       ) : (
@@ -417,6 +431,12 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
                         <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
                           {candidate.headline || candidate.desiredPosition || 'Chưa cập nhật vị trí chuyên môn'}
                         </p>
+                        {item.jobTitle && (
+                          <div className="flex items-center gap-1.5 mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            <Briefcase className="w-3.5 h-3.5 text-slate-400" />
+                            <span>Ứng tuyển vị trí: <strong className="text-emerald-700 dark:text-emerald-400 font-semibold">{item.jobTitle}</strong></span>
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -575,15 +595,6 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
           })}
         </div>
       )}
-
-      <Pagination
-        page={page}
-        showInfo={false}
-        totalPages={totalPages}
-        totalElements={totalElements}
-        pageSize={10}
-        onPageChange={setPage}
-      />
 
       {/* Modal xem CV PDF */}
       {showCvModal && (

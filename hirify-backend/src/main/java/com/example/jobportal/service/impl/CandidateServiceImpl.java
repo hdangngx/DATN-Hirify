@@ -406,15 +406,15 @@ public class CandidateServiceImpl implements CandidateService {
         boolean isOwner = resume.getCandidateInfo().getUser().getId().equals(viewer.getId());
         boolean isAdmin = viewer.getRole() != null && RoleName.ROLE_ADMIN.equals(viewer.getRole().getName());
         boolean isRecruiter = viewer.getRole() != null && RoleName.ROLE_RECRUITER.equals(viewer.getRole().getName());
-        boolean canRecruiterView = !isOwner && !isAdmin && (isRecruiter || applicationRepository.canRecruiterViewResume(
+        boolean canRecruiterView = isRecruiter && applicationRepository.canRecruiterViewResume(
                 resume.getFileUrl(),
                 resume.getCandidateInfo().getId(),
                 viewer.getId(),
                 CompanyRecruiterStatus.APPROVED
-        ));
+        );
 
-        if (!isOwner && !canRecruiterView && !isAdmin) {
-            throw new UnauthorizedException("Bạn không có quyền xem CV này.");
+        if (!isOwner && !isAdmin && !canRecruiterView) {
+            throw new UnauthorizedException("Bạn không có quyền xem CV của ứng viên chưa ứng tuyển vào công ty bạn.");
         }
 
         return ResumeFileResponse.builder()

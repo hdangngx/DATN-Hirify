@@ -136,4 +136,10 @@ public interface JobRepository extends JpaRepository<Job, Long> {
             JobStatus status,
             JobCategory category
     );
+
+    @Query("SELECT COUNT(j) FROM Job j WHERE j.status = :status AND j.category = :category AND (j.company IS NOT NULL AND j.company.status = 'APPROVED')")
+    long countPublishedAndApprovedByCategory(
+            @Param("status") JobStatus status,
+            @Param("category") JobCategory category
+    );
 }

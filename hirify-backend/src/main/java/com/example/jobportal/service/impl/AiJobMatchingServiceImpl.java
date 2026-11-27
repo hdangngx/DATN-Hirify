@@ -72,6 +72,7 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
     private final CandidateProfileRepository candidateProfileRepository;
     private final JobRepository jobRepository;
     private final CompanyRecruiterRepository companyRecruiterRepository;
+    private final ApplicationRepository applicationRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired(required = false)
@@ -299,6 +300,66 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
             throw new UnauthorizedException("Công ty đang chờ Quản trị viên (Admin) phê duyệt hoặc đã bị từ chối. Không thể xem danh sách ứng viên gợi ý!");
         }
 
+        // 1. Trường hợp chọn "Tất cả bài đăng tuyển dụng" (jobId == null hoặc <= 0)
+        if (jobId == null || jobId <= 0) {
+            List<Application> applications = (applicationRepository != null)
+                    ? applicationRepository.findByJob_Company_Id(companyId)
+                    : List.of();
+
+            Map<Long, Application> candidateAppMap = new LinkedHashMap<>();
+            if (applications != null) {
+                for (Application app : applications) {
+                    if (app.getCandidateInfo() != null && !candidateAppMap.containsKey(app.getCandidateInfo().getId())) {
+                        candidateAppMap.put(app.getCandidateInfo().getId(), app);
+                    }
+                }
+            }
+
+            List<CandidateRecommendationResponse> recommendations = candidateAppMap.values().stream()
+                    .map(app -> {
+                        CandidateInfo cand = app.getCandidateInfo();
+                        Job candidateJob = app.getJob();
+                        JobRecommendationResponse matchResult = null;
+                        if (candidateJob != null) {
+                            String cacheKey = buildDynamicCacheKey(cand, candidateJob);
+                            matchResult = MATCH_CACHE.get(cacheKey);
+                            if (matchResult == null) {
+                                matchResult = calculateMatchingByHybrid(cand, candidateJob);
+                                MATCH_CACHE.put(cacheKey, matchResult);
+                            }
+                        }
+                        CandidateProfileResponse profile = mapToCandidateProfileResponse(cand);
+                        if (app.getResumeUrl() != null && !app.getResumeUrl().isBlank()) {
+                            profile.setResumeUrl(app.getResumeUrl());
+                        }
+                        return CandidateRecommendationResponse.builder()
+                                .candidate(profile)
+                                .matchScore(matchResult != null ? matchResult.getMatchScore() : 75)
+                                .matchReasons(matchResult != null ? matchResult.getMatchReasons() : List.of("Hồ sơ đã nộp vào công ty"))
+                                .skillMatchScore(matchResult != null ? matchResult.getSkillMatchScore() : 80.0)
+                                .locationMatchScore(matchResult != null ? matchResult.getLocationMatchScore() : 100.0)
+                                .experienceMatchScore(matchResult != null ? matchResult.getExperienceMatchScore() : 80.0)
+                                .titleCategoryMatchScore(matchResult != null ? matchResult.getTitleCategoryMatchScore() : 80.0)
+                                .salaryMatchScore(matchResult != null ? matchResult.getSalaryMatchScore() : 80.0)
+                                .jobTitle(candidateJob != null ? candidateJob.getTitle() : null)
+                                .hasApplied(true)
+                                .canViewCv(true)
+                                .build();
+                    })
+                    .sorted(Comparator.comparingInt(CandidateRecommendationResponse::getMatchScore).reversed())
+                    .collect(Collectors.toList());
+
+            int safePage = Math.max(0, page);
+            int safeSize = size <= 0 ? 10 : size;
+            int start = Math.min(safePage * safeSize, recommendations.size());
+            int end = Math.min(start + safeSize, recommendations.size());
+            List<CandidateRecommendationResponse> pagedList = recommendations.subList(start, end);
+
+            Pageable pageable = PageRequest.of(safePage, safeSize);
+            return new PageImpl<>(pagedList, pageable, recommendations.size());
+        }
+
+        // 2. Trường hợp chọn 1 bài đăng tuyển dụng cụ thể (jobId != null)
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
 
@@ -306,18 +367,36 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
             throw new UnauthorizedException("Tin tuyển dụng không thuộc công ty này!");
         }
 
-        List<CandidateInfo> candidates = candidateProfileRepository.findAll();
+        // Lọc CHÍNH XÁC những ứng viên đã ứng tuyển vào tin này (không lấy lẫn tin khác)
+        List<Application> applications = (applicationRepository != null)
+                ? applicationRepository.findByJobId(jobId)
+                : List.of();
 
-        List<CandidateRecommendationResponse> recommendations = candidates.stream()
-                .map(cand -> {
+        Map<Long, Application> candidateAppMap = new LinkedHashMap<>();
+        if (applications != null) {
+            for (Application app : applications) {
+                if (app.getCandidateInfo() != null && !candidateAppMap.containsKey(app.getCandidateInfo().getId())) {
+                    candidateAppMap.put(app.getCandidateInfo().getId(), app);
+                }
+            }
+        }
+
+        List<CandidateRecommendationResponse> recommendations = candidateAppMap.values().stream()
+                .map(app -> {
+                    CandidateInfo cand = app.getCandidateInfo();
                     String cacheKey = buildDynamicCacheKey(cand, job);
                     JobRecommendationResponse matchResult = MATCH_CACHE.get(cacheKey);
                     if (matchResult == null) {
                         matchResult = calculateMatchingByHybrid(cand, job);
                         MATCH_CACHE.put(cacheKey, matchResult);
                     }
+                    CandidateProfileResponse profile = mapToCandidateProfileResponse(cand);
+                    // Đảm bảo tệp CV lấy đúng theo đơn ứng tuyển thực tế của ứng viên
+                    if (app.getResumeUrl() != null && !app.getResumeUrl().isBlank()) {
+                        profile.setResumeUrl(app.getResumeUrl());
+                    }
                     return CandidateRecommendationResponse.builder()
-                            .candidate(mapToCandidateProfileResponse(cand))
+                            .candidate(profile)
                             .matchScore(matchResult.getMatchScore())
                             .matchReasons(matchResult.getMatchReasons())
                             .skillMatchScore(matchResult.getSkillMatchScore())
@@ -325,6 +404,9 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
                             .experienceMatchScore(matchResult.getExperienceMatchScore())
                             .titleCategoryMatchScore(matchResult.getTitleCategoryMatchScore())
                             .salaryMatchScore(matchResult.getSalaryMatchScore())
+                            .jobTitle(job.getTitle())
+                            .hasApplied(true)
+                            .canViewCv(true)
                             .build();
                 })
                 .sorted(Comparator.comparingInt(CandidateRecommendationResponse::getMatchScore).reversed())
