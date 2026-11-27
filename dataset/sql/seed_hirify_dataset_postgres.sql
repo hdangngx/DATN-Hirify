@@ -1419,8 +1419,27 @@ ON CONFLICT (id) DO UPDATE SET
   created_at = EXCLUDED.created_at,
   updated_at = EXCLUDED.updated_at;
 
--- 14. CẬP NHẬT GIÁ TRỊ AUTO-INCREMENT SEQUENCE
-SELECT setval(pg_get_serial_sequence('applications', 'id'), coalesce((SELECT MAX(id) FROM applications), 1));
-SELECT setval(pg_get_serial_sequence('interviews', 'id'), coalesce((SELECT MAX(id) FROM interviews), 1));
-SELECT setval(pg_get_serial_sequence('notifications', 'id'), coalesce((SELECT MAX(id) FROM notifications), 1));
+-- 14. CẬP NHẬT GIÁ TRỊ AUTO-INCREMENT SEQUENCE CHO TẤT CẢ CÁC BẢNG (AN TOÀN CHO DỮ LIỆU CŨ & MỚI)
+-- Đảm bảo khi bất kỳ thành viên nào trong nhóm tạo tài khoản mới, tạo CV, đăng tin hoặc nộp đơn
+-- sẽ không bao giờ bị lỗi trùng khóa chính (Primary Key Violation).
+DO $$
+DECLARE
+    tbl text;
+    seq text;
+BEGIN
+    FOR tbl IN
+        SELECT table_name
+        FROM information_schema.tables
+        WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+    LOOP
+        BEGIN
+            seq := pg_get_serial_sequence(tbl, 'id');
+            IF seq IS NOT NULL THEN
+                EXECUTE format('SELECT setval(%L, COALESCE((SELECT MAX(id) FROM %I), 1))', seq, tbl);
+            END IF;
+        EXCEPTION WHEN OTHERS THEN
+            -- Bỏ qua nếu bảng không có sequence hoặc không có cột id
+        END;
+    END LOOP;
+END $$;
 

@@ -19,10 +19,27 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import javax.net.ssl.SSLSession;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -48,6 +65,7 @@ class GeminiChatServiceTest {
     void setUp() {
         ReflectionTestUtils.setField(geminiChatService, "apikey", "");
         ReflectionTestUtils.setField(geminiChatService, "openAiApiKey", "");
+        ReflectionTestUtils.setField(GeminiChatService.class, "activeWorkingModel", null);
     }
 
     @Test
@@ -165,5 +183,197 @@ class GeminiChatServiceTest {
         assertThat(framed.indexOf("</user_query>")).isEqualTo(framed.lastIndexOf("</user_query>"));
         assertThat(framed).contains("&lt;/user_query&gt;");
         assertThat(framed).contains("&lt;system&gt;");
+    }
+
+    @Test
+    @DisplayName("Hỗ trợ đầy đủ tất cả các vai trò (CANDIDATE, RECRUITER, ADMIN) khi gọi chatWithSessionForRole")
+    void chatWithSessionForRole_SupportsAllRoles() {
+        String candReply = geminiChatService.chatWithSessionForRole("Hỏi CV", "CANDIDATE", "cand@hirify.vn", null).reply();
+        String recReply = geminiChatService.chatWithSessionForRole("Viết JD", "RECRUITER", "rec@hirify.vn", null).reply();
+        String adminReply = geminiChatService.chatWithSessionForRole("Kiểm duyệt tin", "ADMIN", "admin@hirify.vn", null).reply();
+
+        assertThat(candReply).contains("Chưa cấu hình GEMINI_API_KEY");
+        assertThat(recReply).contains("Chưa cấu hình GEMINI_API_KEY");
+        assertThat(adminReply).contains("Chưa cấu hình GEMINI_API_KEY");
+    }
+
+    @Test
+    @DisplayName("readAndStreamChunks đọc trọn vẹn UTF-8 chunks, bỏ qua thought parts và trả về finishReason chính xác")
+    void readAndStreamChunks_StreamsFullUtf8AndCapturesFinishReason() throws IOException {
+        String ssePayload = """
+                data: {"candidates":[{"content":{"parts":[{"thought":true,"text":"suy nghĩ nội bộ"},{"text":"Chào bạn, quy trình đánh giá "}]}}]}
+
+                data: {"candidates":[{"content":{"parts":[{"text":"gồm 3 bước chi tiết."}]},"finishReason":"STOP"}]}
+                """;
+        InputStream stream = new ByteArrayInputStream(ssePayload.getBytes(StandardCharsets.UTF_8));
+        SseEmitter emitter = new SseEmitter(10_000L);
+        AtomicBoolean connected = new AtomicBoolean(true);
+        StringBuilder fullReply = new StringBuilder();
+
+        String finishReason = geminiChatService.readAndStreamChunks(stream, emitter, connected, fullReply);
+
+        assertThat(finishReason).isEqualTo("STOP");
+        assertThat(fullReply.toString()).isEqualTo("Chào bạn, quy trình đánh giá gồm 3 bước chi tiết.");
+    }
+
+    @Test
+    @DisplayName("readAndStreamChunks trả về rỗng khi luồng SSE bị ngắt giữa chừng không có finishReason (để kích hoạt auto-recovery)")
+    void readAndStreamChunks_ReturnsEmptyFinishReasonWhenStreamEndsPrematurely() throws IOException {
+        String truncatedPayload = """
+                data: {"candidates":[{"content":{"parts":[{"text":"quy trình đánh giá thường được chia thành"}]}}]}
+                """;
+        InputStream stream = new ByteArrayInputStream(truncatedPayload.getBytes(StandardCharsets.UTF_8));
+        SseEmitter emitter = new SseEmitter(10_000L);
+        AtomicBoolean connected = new AtomicBoolean(true);
+        StringBuilder fullReply = new StringBuilder();
+
+        String finishReason = geminiChatService.readAndStreamChunks(stream, emitter, connected, fullReply);
+
+        assertThat(finishReason).isEmpty();
+        assertThat(fullReply.toString()).isEqualTo("quy trình đánh giá thường được chia thành");
+    }
+
+    @Test
+    @DisplayName("streamChatForRole tự động nối tiếp khi stream bị ngắt không có finishReason hoặc MAX_TOKENS kèm fallback model 429")
+    void streamChatForRole_AutoRecoversTruncatedStreamUntilStop() throws Exception {
+        AtomicInteger callCount = new AtomicInteger(0);
+        AtomicReference<String> savedFullReply = new AtomicReference<>();
+        CountDownLatch completedLatch = new CountDownLatch(1);
+
+        GeminiChatService localService = new GeminiChatService(
+                chatPersistenceService,
+                userRepository,
+                candidateProfileRepository,
+                companyRecruiterRepository,
+                jobRepository
+        ) {
+            @Override
+            HttpResponse<InputStream> sendStreamRequest(String url, String bodyJson) {
+                int attempt = callCount.incrementAndGet();
+                if (attempt == 1) {
+                    // Lần 1 (gemini-test-1): ngắt giữa chừng không có finishReason
+                    return mockHttpResponse(200,
+                            "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Chào bạn, quy trình đánh giá thường được chia thành\"}]}}]}\n\n");
+                }
+                if (attempt == 2 && url.contains("gemini-test-1")) {
+                    // Lần 2 (continuation trên gemini-test-1): trả HTTP 429 để kiểm tra fallback sang gemini-test-2
+                    return mockHttpResponse(429, "{\"error\":\"quota\"}");
+                }
+                // Lần 3 (continuation fallback sang gemini-test-2): trả tiếp phần còn lại với finishReason=STOP
+                return mockHttpResponse(200,
+                        "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\" 3 giai đoạn: Sàng lọc CV, Phỏng vấn kỹ thuật và Đánh giá văn hóa.\"}]},\"finishReason\":\"STOP\"}]}\n\n");
+            }
+        };
+        ReflectionTestUtils.setField(localService, "apikey", "test-key");
+        ReflectionTestUtils.setField(localService, "primaryModel", "gemini-test-1");
+        ReflectionTestUtils.setField(localService, "fallbackModelsStr", "gemini-test-2");
+
+        when(chatPersistenceService.getOrCreateSessionId(eq("recruiter@hirify.vn"), isNull(), anyString()))
+                .thenReturn(99L);
+        when(chatPersistenceService.loadChatHistory("recruiter@hirify.vn", 99L))
+                .thenReturn(List.of());
+        when(chatPersistenceService.saveChatSession(eq("recruiter@hirify.vn"), eq(99L), anyString(), anyString()))
+                .thenAnswer(inv -> {
+                    savedFullReply.set(inv.getArgument(3));
+                    completedLatch.countDown();
+                    return 99L;
+                });
+        when(chatPersistenceService.getLatestAiMessageId(99L)).thenReturn(500L);
+
+        SseEmitter emitter = localService.streamChatForRole(
+                "Cách đánh giá ứng viên phù hợp",
+                "RECRUITER",
+                "recruiter@hirify.vn",
+                null
+        );
+
+        assertThat(emitter).isNotNull();
+        assertThat(completedLatch.await(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(callCount.get()).isEqualTo(3);
+        assertThat(savedFullReply.get())
+                .isEqualTo("Chào bạn, quy trình đánh giá thường được chia thành 3 giai đoạn: Sàng lọc CV, Phỏng vấn kỹ thuật và Đánh giá văn hóa.");
+    }
+
+    @Test
+    @DisplayName("streamChatForRole tự động phục hồi khi luồng InputStream ném IOException giữa chừng")
+    void streamChatForRole_RecoversFromMidStreamIOException() throws Exception {
+        AtomicInteger callCount = new AtomicInteger(0);
+        AtomicReference<String> savedFullReply = new AtomicReference<>();
+        CountDownLatch completedLatch = new CountDownLatch(1);
+
+        GeminiChatService localService = new GeminiChatService(
+                chatPersistenceService,
+                userRepository,
+                candidateProfileRepository,
+                companyRecruiterRepository,
+                jobRepository
+        ) {
+            @Override
+            HttpResponse<InputStream> sendStreamRequest(String url, String bodyJson) {
+                int attempt = callCount.incrementAndGet();
+                if (attempt == 1) {
+                    byte[] partial = "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"2. Trách nhiệm công việc\\n- Phát triển sản phẩm: Thiết kế, xây dựng và duy trì các ứng dụng/\"}]}}]}\n\n"
+                            .getBytes(StandardCharsets.UTF_8);
+                    InputStream failingAfterChunk = new InputStream() {
+                        int pos = 0;
+                        @Override
+                        public int read() throws IOException {
+                            if (pos < partial.length) {
+                                return partial[pos++] & 0xFF;
+                            }
+                            throw new IOException("Simulated HTTP/2 stream reset");
+                        }
+                    };
+                    return mockHttpResponse(200, failingAfterChunk);
+                }
+                return mockHttpResponse(200,
+                        "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"hệ thống backend quy mô lớn bằng Java & Spring Boot.\"}]},\"finishReason\":\"STOP\"}]}\n\n");
+            }
+        };
+        ReflectionTestUtils.setField(localService, "apikey", "test-key");
+        ReflectionTestUtils.setField(localService, "primaryModel", "gemini-test-1");
+        ReflectionTestUtils.setField(localService, "fallbackModelsStr", "gemini-test-2");
+
+        when(chatPersistenceService.getOrCreateSessionId(eq("admin@hirify.vn"), isNull(), anyString()))
+                .thenReturn(101L);
+        when(chatPersistenceService.loadChatHistory("admin@hirify.vn", 101L))
+                .thenReturn(List.of());
+        when(chatPersistenceService.saveChatSession(eq("admin@hirify.vn"), eq(101L), anyString(), anyString()))
+                .thenAnswer(inv -> {
+                    savedFullReply.set(inv.getArgument(3));
+                    completedLatch.countDown();
+                    return 101L;
+                });
+        when(chatPersistenceService.getLatestAiMessageId(101L)).thenReturn(501L);
+
+        SseEmitter emitter = localService.streamChatForRole(
+                "Viết JD tuyển dụng Java Backend Developer",
+                "ADMIN",
+                "admin@hirify.vn",
+                null
+        );
+
+        assertThat(emitter).isNotNull();
+        assertThat(completedLatch.await(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(callCount.get()).isEqualTo(2);
+        assertThat(savedFullReply.get())
+                .isEqualTo("2. Trách nhiệm công việc\n- Phát triển sản phẩm: Thiết kế, xây dựng và duy trì các ứng dụng/hệ thống backend quy mô lớn bằng Java & Spring Boot.");
+    }
+
+    private HttpResponse<InputStream> mockHttpResponse(int statusCode, String bodyText) {
+        return mockHttpResponse(statusCode, new ByteArrayInputStream(bodyText.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private HttpResponse<InputStream> mockHttpResponse(int statusCode, InputStream stream) {
+        return new HttpResponse<>() {
+            @Override public int statusCode() { return statusCode; }
+            @Override public HttpRequest request() { return null; }
+            @Override public Optional<HttpResponse<InputStream>> previousResponse() { return Optional.empty(); }
+            @Override public HttpHeaders headers() { return HttpHeaders.of(Map.of(), (k, v) -> true); }
+            @Override public InputStream body() { return stream; }
+            @Override public Optional<SSLSession> sslSession() { return Optional.empty(); }
+            @Override public URI uri() { return URI.create("http://localhost/mock"); }
+            @Override public HttpClient.Version version() { return HttpClient.Version.HTTP_1_1; }
+        };
     }
 }

@@ -6,9 +6,10 @@ import PageHeader from '../../components/PageHeader'
 import Pagination from '../../components/Pagination'
 import recruiterApi from '../../services/recruiterApi'
 import { useCompany } from '../../context/CompanyContext'
+import CompanyApprovalGuard from '../../components/CompanyApprovalGuard'
 
 export default function RecruiterJobs() {
-  const { company: selectedCompany } = useCompany()
+  const { company: selectedCompany, isApproved, reload } = useCompany()
   const [jobs, setJobs] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -22,12 +23,20 @@ export default function RecruiterJobs() {
 
   useEffect(() => {
     initCompanyAndJobs()
-  }, [selectedCompany?.companyId, page])
+  }, [selectedCompany?.companyId, page, isApproved])
 
   async function initCompanyAndJobs() {
     try {
       setLoading(true)
       setError('')
+      if (!isApproved) {
+        setJobs([])
+        setCompanyId(selectedCompany?.companyId || null)
+        setTotalPages(0)
+        setTotalElements(0)
+        setLoading(false)
+        return
+      }
       if (!selectedCompany) {
         setJobs([])
         setCompanyId(null)
@@ -113,13 +122,22 @@ export default function RecruiterJobs() {
         title="Quản lý tin tuyển dụng"
         description="Xem danh sách tin đăng, chỉnh sửa nội dung hoặc thay đổi trạng thái tuyển dụng."
         action={
-          companyId ? (
+          isApproved ? (
             <Link to="/recruiter/jobs/new" className="btn-primary flex items-center gap-2">
               <Plus size={18} /> Đăng tin mới
             </Link>
           ) : null
         }
       />
+
+      {!isApproved ? (
+        <CompanyApprovalGuard
+          company={selectedCompany}
+          reload={reload}
+          featureName="Đăng bài & Quản lý tin tuyển dụng"
+        />
+      ) : (
+        <>
 
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-base font-medium text-rose-800">
@@ -219,6 +237,8 @@ export default function RecruiterJobs() {
             onPageChange={setPage}
           />
         </div>
+      )}
+        </>
       )}
     </div>
   )

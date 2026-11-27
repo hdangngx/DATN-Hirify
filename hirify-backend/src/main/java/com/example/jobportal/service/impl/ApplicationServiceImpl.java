@@ -47,6 +47,11 @@ public class ApplicationServiceImpl implements ApplicationService {
         if (membership.getStatus() != CompanyRecruiterStatus.APPROVED) {
             throw new UnauthorizedException("Bạn chưa được cấp quyền quản lý công ty này!");
         }
+
+        Company company = membership.getCompany();
+        if (company == null || !"APPROVED".equalsIgnoreCase(company.getStatus())) {
+            throw new UnauthorizedException("Công ty đang chờ Quản trị viên (Admin) phê duyệt hoặc đã bị từ chối. Không thể xem hoặc quản lý hồ sơ ứng viên!");
+        }
     }
 
     private Job requireCompanyJob(Long companyId, Long jobId) {

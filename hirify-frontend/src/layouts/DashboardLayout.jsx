@@ -107,6 +107,7 @@ const navGroupsByRole = {
         { to: '/admin/categories', label: 'Ngành nghề', shortLabel: 'Ngành', icon: Tags },
         { to: '/admin/skills', label: 'Kỹ năng', shortLabel: 'Kỹ năng', icon: Code2 },
         { to: '/admin/chat-logs', label: 'Lịch sử trò chuyện', shortLabel: 'Chat Logs', icon: MessageSquareText },
+        { to: '/admin/ai', label: 'Trợ lý AI', shortLabel: 'AI Chat', icon: Bot },
       ],
     },
   ],
@@ -277,8 +278,10 @@ function DashboardShell({ companyState = null }) {
     .find((item) => (item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)))
 
   const currentLabel = currentItem?.label || 'Không gian làm việc'
-  const currentCompanyStatus =
-    companyState?.company?.companyStatus || companyState?.company?.status || 'PENDING'
+  const hasCompany = Boolean(companyState?.company && companyState?.company?.companyId)
+  const currentCompanyStatus = companyState?.companyStatus || (!hasCompany ? 'NO_COMPANY' : 'PENDING')
+  const isCompanyApproved = currentCompanyStatus === 'APPROVED'
+  const isCompanyRejected = currentCompanyStatus === 'REJECTED'
   const isAdmin = user?.role === 'admin'
 
   const quickTabPaths = mobileTabRoutes[user?.role] || []
@@ -322,21 +325,31 @@ function DashboardShell({ companyState = null }) {
           <div key={group.label}>
             <div className="p26a-nav-group-label">{group.label}</div>
             <div className="p26a-nav-list">
-              {group.items.map(({ to, label, icon: Icon, end }) => (
-                <NavLink
-                  viewTransition
-                  key={to}
-                  to={to}
-                  end={end}
-                  onClick={() => setMobileOpen(false)}
-                  title={railCollapsed && !isDrawer ? label : undefined}
-                  aria-label={railCollapsed && !isDrawer ? label : undefined}
-                  className="p26a-nav-link"
-                >
-                  <Icon size={18} strokeWidth={1.85} aria-hidden="true" />
-                  <span className="p26a-nav-text">{label}</span>
-                </NavLink>
-              ))}
+              {group.items.map(({ to, label, icon: Icon, end }) => {
+                const isRestricted = user?.role === 'recruiter' && currentCompanyStatus !== 'APPROVED' &&
+                  ['/recruiter', '/recruiter/jobs', '/recruiter/applications', '/recruiter/statistics', '/recruiter/recommendations'].includes(to)
+
+                return (
+                  <NavLink
+                    viewTransition
+                    key={to}
+                    to={to}
+                    end={end}
+                    onClick={() => setMobileOpen(false)}
+                    title={railCollapsed && !isDrawer ? label : undefined}
+                    aria-label={railCollapsed && !isDrawer ? label : undefined}
+                    className={`p26a-nav-link ${isRestricted ? 'opacity-85' : ''}`}
+                  >
+                    <Icon size={18} strokeWidth={1.85} aria-hidden="true" />
+                    <span className="p26a-nav-text flex items-center justify-between flex-1 gap-1.5">
+                      <span>{label}</span>
+                      {isRestricted && (
+                        <Lock size={12} className="text-amber-600/90 shrink-0" title="Yêu cầu Admin phê duyệt công ty" />
+                      )}
+                    </span>
+                  </NavLink>
+                )
+              })}
             </div>
           </div>
         ))}
@@ -589,12 +602,18 @@ function DashboardShell({ companyState = null }) {
         </header>
 
         {user?.role === 'recruiter' && currentCompanyStatus !== 'APPROVED' && (
-          <div className="p26a-status-banner">
-            <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
+          <div className={`p26a-status-banner ${
+            currentCompanyStatus === 'REJECTED'
+              ? 'bg-rose-50 text-rose-800 border-b border-rose-200'
+              : 'bg-amber-50 text-amber-900 border-b border-amber-200'
+          } px-4 py-2.5 text-sm font-medium flex items-center gap-2.5 shadow-xs`}>
+            <AlertCircle size={18} className={`shrink-0 ${currentCompanyStatus === 'REJECTED' ? 'text-rose-600' : 'text-amber-600'}`} aria-hidden="true" />
             <span>
-              {currentCompanyStatus === 'REJECTED'
-                ? 'Công ty của bạn đã bị từ chối duyệt. Tính năng đăng tin và quản trị sẽ bị giới hạn.'
-                : 'Công ty của bạn đang chờ Admin phê duyệt. Tính năng đăng tin tuyển dụng tạm thời bị giới hạn.'}
+              {currentCompanyStatus === 'NO_COMPANY'
+                ? 'Bạn chưa có công ty. Bạn không thể đăng bài, xem biểu đồ, xem hồ sơ ứng viên hay xem thống kê. Vui lòng vào mục "Công ty của tôi" để tạo hoặc chọn công ty.'
+                : currentCompanyStatus === 'REJECTED'
+                ? `Công ty "${companyState?.company?.name || ''}" đã bị Admin từ chối duyệt. Bạn không thể đăng bài, xem biểu đồ, xem hồ sơ ứng viên hay xem thống kê. Vui lòng cập nhật hoặc xóa công ty tại mục "Công ty của tôi".`
+                : `Công ty "${companyState?.company?.name || ''}" đang chờ Admin phê duyệt. Bạn không thể đăng bài, xem biểu đồ, xem hồ sơ ứng viên hay xem thống kê cho đến khi được Admin duyệt.`}
             </span>
           </div>
         )}
@@ -629,155 +648,158 @@ function DashboardShell({ companyState = null }) {
       {changePasswordOpen && (
         <DashboardDialog
           labelledBy="dashboard-password-title"
+          returnFocus={accountButtonRef}
           onClose={() => setChangePasswordOpen(false)}
         >
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex justify-between items-center pb-3 border-b border-slate-100">
-              <h3
+          <div className="workspace-page w-md max-w-full overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[#e5ebe1] bg-[#fafaf6] px-5 py-4">
+              <h2
                 id="dashboard-password-title"
-                className="font-bold text-slate-900 text-lg flex items-center gap-2"
+                className="text-base font-bold text-ink flex items-center gap-2"
               >
-                <KeyRound className="w-5 h-5 text-jade-700" /> Đổi mật khẩu
-              </h3>
+                <KeyRound className="w-5 h-5 text-[#285043]" /> Đổi mật khẩu
+              </h2>
               <button
                 type="button"
                 onClick={() => setChangePasswordOpen(false)}
                 aria-label="Đóng"
-                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
+                className="admin-icon-action"
               >
                 <X size={18} />
               </button>
             </div>
 
-            {changeError && (
-              <div
-                role="alert"
-                className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl font-medium"
-              >
-                {changeError}
-              </div>
-            )}
-
-            {changeSuccess && (
-              <div
-                role="status"
-                className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-medium flex items-center gap-2"
-              >
-                <CheckCircle2 size={16} /> {changeSuccess}
-              </div>
-            )}
-
-            <form onSubmit={handleChangePasswordSubmit} className="space-y-4">
-              <div>
-                <label
-                  htmlFor="dashboard-password-current"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
+            <div className="p-5 space-y-4">
+              {changeError && (
+                <div
+                  role="alert"
+                  className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl font-medium"
                 >
-                  Mật khẩu hiện tại *
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    id="dashboard-password-current"
-                    data-initial-focus
-                    autoComplete="current-password"
-                    type={showCurrentPass ? 'text' : 'password'}
-                    required
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder="Nhập mật khẩu hiện tại"
-                    className="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-jade-500"
-                  />
+                  {changeError}
+                </div>
+              )}
+
+              {changeSuccess && (
+                <div
+                  role="status"
+                  className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-medium flex items-center gap-2"
+                >
+                  <CheckCircle2 size={16} /> {changeSuccess}
+                </div>
+              )}
+
+              <form onSubmit={handleChangePasswordSubmit} className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="dashboard-password-current"
+                    className="label"
+                  >
+                    Mật khẩu hiện tại *
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="dashboard-password-current"
+                      data-initial-focus
+                      autoComplete="current-password"
+                      type={showCurrentPass ? 'text' : 'password'}
+                      required
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="Nhập mật khẩu hiện tại"
+                      className="input w-full pl-9 pr-9"
+                    />
+                    <button
+                      type="button"
+                      aria-label={showCurrentPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      onClick={() => setShowCurrentPass(!showCurrentPass)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    >
+                      {showCurrentPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="dashboard-password-new"
+                    className="label"
+                  >
+                    Mật khẩu mới (tối thiểu 8 ký tự) *
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="dashboard-password-new"
+                      autoComplete="new-password"
+                      type={showNewPass ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Nhập mật khẩu mới"
+                      className="input w-full pl-9 pr-9"
+                    />
+                    <button
+                      type="button"
+                      aria-label={showNewPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      onClick={() => setShowNewPass(!showNewPass)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    >
+                      {showNewPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="dashboard-password-confirm"
+                    className="label"
+                  >
+                    Xác nhận mật khẩu mới *
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="dashboard-password-confirm"
+                      autoComplete="new-password"
+                      type={showConfirmPass ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Nhập lại mật khẩu mới"
+                      className="input w-full pl-9 pr-9"
+                    />
+                    <button
+                      type="button"
+                      aria-label={showConfirmPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      onClick={() => setShowConfirmPass(!showConfirmPass)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    >
+                      {showConfirmPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap justify-end gap-2.5 pt-3 border-t border-[#e5ebe1]">
                   <button
                     type="button"
-                    aria-label={showCurrentPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    onClick={() => setShowCurrentPass(!showCurrentPass)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    onClick={() => setChangePasswordOpen(false)}
+                    className="btn-secondary"
                   >
-                    {showCurrentPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                    Hủy
                   </button>
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="dashboard-password-new"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
-                >
-                  Mật khẩu mới (tối thiểu 8 ký tự) *
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    id="dashboard-password-new"
-                    autoComplete="new-password"
-                    type={showNewPass ? 'text' : 'password'}
-                    required
-                    minLength={8}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Nhập mật khẩu mới"
-                    className="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-jade-500"
-                  />
                   <button
-                    type="button"
-                    aria-label={showNewPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    onClick={() => setShowNewPass(!showNewPass)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    type="submit"
+                    disabled={changingPass}
+                    className="btn-primary"
                   >
-                    {showNewPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                    {changingPass ? 'Đang cập nhật...' : 'Lưu mật khẩu'}
                   </button>
                 </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="dashboard-password-confirm"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
-                >
-                  Xác nhận mật khẩu mới *
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    id="dashboard-password-confirm"
-                    autoComplete="new-password"
-                    type={showConfirmPass ? 'text' : 'password'}
-                    required
-                    minLength={8}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Nhập lại mật khẩu mới"
-                    className="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-jade-500"
-                  />
-                  <button
-                    type="button"
-                    aria-label={showConfirmPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    onClick={() => setShowConfirmPass(!showConfirmPass)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  >
-                    {showConfirmPass ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap justify-end gap-2.5 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setChangePasswordOpen(false)}
-                  className="btn-secondary py-2 px-4 text-xs"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={changingPass}
-                  className="btn-primary py-2 px-4 text-xs font-semibold"
-                >
-                  {changingPass ? 'Đang cập nhật...' : 'Lưu mật khẩu'}
-                </button>
-              </div>
-            </form>
+              </form>
+            </div>
           </div>
         </DashboardDialog>
       )}

@@ -55,16 +55,21 @@ public class ChatbotController {
 
         enforceRateLimit(user, httpRequest);
 
-        boolean recruiter = user.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_RECRUITER"));
+        boolean isAdmin = hasAuthority(user, "ROLE_ADMIN") || hasAuthority(user, "ADMIN");
+        boolean recruiter = hasAuthority(user, "ROLE_RECRUITER");
 
         // Gọi chat kèm sessionId; Backend tự xác thực JWT và bảo vệ quyền sở hữu
-        GeminiChatService.ChatResult result = geminiChatService.chatWithSession(
-                request.message().trim(),
-                recruiter,
-                user.getUsername(),
-                request.sessionId()
-        );
+        GeminiChatService.ChatResult result = isAdmin
+                ? geminiChatService.chatWithSessionForRole(
+                        request.message().trim(),
+                        "ADMIN",
+                        user.getUsername(),
+                        request.sessionId())
+                : geminiChatService.chatWithSession(
+                        request.message().trim(),
+                        recruiter,
+                        user.getUsername(),
+                        request.sessionId());
 
         return ResponseEntity.ok(
                 ApiResponse.success(Map.of(
@@ -123,8 +128,17 @@ public class ChatbotController {
 
         enforceRateLimit(user, httpRequest);
 
-        boolean recruiter = user.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_RECRUITER"));
+        boolean isAdmin = hasAuthority(user, "ROLE_ADMIN") || hasAuthority(user, "ADMIN");
+        boolean recruiter = hasAuthority(user, "ROLE_RECRUITER");
+
+        if (isAdmin) {
+            return geminiChatService.streamChatForRole(
+                    request.message().trim(),
+                    "ADMIN",
+                    user.getUsername(),
+                    request.sessionId()
+            );
+        }
 
         return geminiChatService.streamChat(
                 request.message().trim(),
@@ -132,6 +146,14 @@ public class ChatbotController {
                 user.getUsername(),
                 request.sessionId()
         );
+    }
+
+    private boolean hasAuthority(UserPrincipal user, String authority) {
+        if (user == null || user.getAuthorities() == null) {
+            return false;
+        }
+        return user.getAuthorities().stream()
+                .anyMatch(a -> authority.equals(a.getAuthority()));
     }
 
     /**

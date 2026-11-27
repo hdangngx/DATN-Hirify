@@ -5,9 +5,10 @@ import StatCard from '../../components/StatCard'
 import recruiterApi from '../../services/recruiterApi'
 import { useCompany } from '../../context/CompanyContext'
 import applicationApi from '../../services/applicationApi'
+import CompanyApprovalGuard from '../../components/CompanyApprovalGuard'
 
 export default function RecruiterStatistics() {
-  const { company: selectedCompany } = useCompany()
+  const { company: selectedCompany, isApproved, reload } = useCompany()
   const [company, setCompany] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -26,12 +27,17 @@ export default function RecruiterStatistics() {
 
   useEffect(() => {
     loadCompanyStats()
-  }, [selectedCompany?.companyId])
+  }, [selectedCompany?.companyId, isApproved])
 
   async function loadCompanyStats() {
     try {
       setLoading(true)
       setError('')
+      if (!isApproved) {
+        setCompany(selectedCompany)
+        setLoading(false)
+        return
+      }
       if (!selectedCompany) {
         setCompany(null)
         setError('Hãy tạo hoặc chọn công ty trước.')
@@ -131,11 +137,19 @@ export default function RecruiterStatistics() {
         description="Theo dõi hồ sơ và hiệu quả tuyển dụng dựa trên dữ liệu thực tế của công ty."
       />
 
-      {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800">
-          {error}
-        </div>
-      )}
+      {!isApproved ? (
+        <CompanyApprovalGuard
+          company={selectedCompany}
+          reload={reload}
+          featureName="Báo cáo & Thống kê tuyển dụng"
+        />
+      ) : (
+        <>
+          {error && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800">
+              {error}
+            </div>
+          )}
 
       {/* Grid 4 Thẻ Thống Kê Chỉ Số */}
       <div className="workspace-metrics">
@@ -237,6 +251,8 @@ export default function RecruiterStatistics() {
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   )
 }

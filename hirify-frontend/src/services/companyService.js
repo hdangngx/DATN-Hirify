@@ -42,6 +42,11 @@ export const companyService = {
     return unwrap(response);
   },
 
+  deleteCompany: async (companyId) => {
+    const response = await api.delete(`/recruiter/companies/${companyId}`);
+    return unwrap(response);
+  },
+
   searchCompanies: async (keyword = '') => {
     const response = await api.get('/recruiter/companies/search', {
       params: { keyword: keyword ? keyword.trim() : '' },

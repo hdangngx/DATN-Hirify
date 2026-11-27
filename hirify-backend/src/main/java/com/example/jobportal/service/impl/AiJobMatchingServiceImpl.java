@@ -294,6 +294,11 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
             throw new UnauthorizedException("Tài khoản HR chưa được phê duyệt quản lý công ty!");
         }
 
+        Company company = membership.getCompany();
+        if (company == null || !"APPROVED".equalsIgnoreCase(company.getStatus())) {
+            throw new UnauthorizedException("Công ty đang chờ Quản trị viên (Admin) phê duyệt hoặc đã bị từ chối. Không thể xem danh sách ứng viên gợi ý!");
+        }
+
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
 

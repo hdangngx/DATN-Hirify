@@ -1,13 +1,21 @@
-import { CheckCircle2, KeyRound, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import Logo from '../../components/Logo'
+import {
+  ArrowRight,
+  CheckCircle2,
+  KeyRound,
+  LoaderCircle,
+  Mail,
+  RefreshCw,
+} from 'lucide-react'
+import AuthShell, { AuthFormError, AuthFormSuccess } from './AuthShell'
 import { useAuth } from '../../context/AuthContext'
 
 export default function VerifyRegistration() {
   const { verifyRegistrationOtp, resendRegistrationOtp } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
+
   const [email] = useState(
     () => location.state?.email || sessionStorage.getItem('hirify_registration_email') || ''
   )
@@ -15,8 +23,11 @@ export default function VerifyRegistration() {
   const [loading, setLoading] = useState(false)
   const [verified, setVerified] = useState(false)
   const [error, setError] = useState('')
+  const [successMsg, setSuccessMsg] = useState('')
   const [resendSeconds, setResendSeconds] = useState(0)
-  const resendStorageKey = `hirify_otp_resend_registration_${email.trim().toLowerCase()}`
+
+  const normalizedEmail = email.trim().toLowerCase()
+  const resendStorageKey = `hirify_otp_resend_registration_${normalizedEmail}`
 
   useEffect(() => {
     if (!email || verified) return undefined
@@ -40,7 +51,7 @@ export default function VerifyRegistration() {
   const submit = async (event) => {
     event.preventDefault()
     if (!email) {
-      setError('Không tìm thấy email đăng ký. Vui lòng đăng ký lại.')
+      setError('Không tìm thấy thông tin email đăng ký. Vui lòng đăng ký lại.')
       return
     }
 
@@ -50,102 +61,137 @@ export default function VerifyRegistration() {
     }
 
     setError('')
+    setSuccessMsg('')
     setLoading(true)
     try {
-      await verifyRegistrationOtp(email, otp)
+      await verifyRegistrationOtp(email.trim(), otp.trim())
       sessionStorage.removeItem('hirify_registration_email')
       setVerified(true)
-      setTimeout(() => navigate('/login', { replace: true, viewTransition: true }), 1500)
+      setTimeout(() => {
+        navigate('/login', { replace: true, viewTransition: true })
+      }, 1800)
     } catch (err) {
-      setError(err?.response?.data?.message || 'Mã OTP không hợp lệ hoặc đã hết hạn.')
+      setError(err?.response?.data?.message || err?.message || 'Mã OTP không hợp lệ hoặc đã hết hạn.')
     } finally {
       setLoading(false)
     }
   }
 
-  const resend = async () => {
-    if (resendSeconds > 0) return
+  const handleResend = async () => {
+    if (resendSeconds > 0 || loading || !email) return
     setError('')
+    setSuccessMsg('')
     setLoading(true)
     try {
-      await resendRegistrationOtp(email)
+      await resendRegistrationOtp(email.trim())
       setOtp('')
+      setSuccessMsg(`Mã OTP mới đã được gửi tới email ${email.trim()}.`)
       startResendCooldown()
     } catch (err) {
-      setError(err?.response?.data?.message || 'Không thể gửi lại mã OTP. Vui lòng thử lại.')
+      setError(err?.response?.data?.message || err?.message || 'Không thể gửi lại mã OTP. Vui lòng thử lại.')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-[#f6f7f4] flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <div className="flex justify-center mb-6"><Logo /></div>
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-          Xác thực đăng ký tài khoản
-        </h2>
-        <p className="mt-2 text-sm text-slate-600">
-          Nhập mã OTP đã được gửi tới {email || 'email đăng ký của bạn'} để hoàn tất đăng ký Hirify.
-        </p>
-      </div>
-
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-6 shadow-sm border border-slate-200/80 rounded-2xl sm:px-10">
-          {error && <div className="mb-5 p-3.5 bg-rose-50 border border-rose-200 text-rose-700 text-sm rounded-xl">{error}</div>}
-
-          {!verified ? (
-            <form onSubmit={submit} className="space-y-4">
-              <label className="block text-sm font-semibold text-slate-700 mb-1">Mã OTP đăng ký (6 chữ số)</label>
-              <div className="relative">
-                <KeyRound className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  required
-                  maxLength={6}
-                  value={otp}
-                  onChange={(event) => setOtp(event.target.value.replace(/\D/g, ''))}
-                  placeholder="123456"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 font-mono tracking-widest text-center text-lg font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-jade-500"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={loading || otp.length !== 6}
-                className="w-full btn-primary py-2.5 rounded-xl text-sm flex items-center justify-center gap-2"
-              >
-                {loading && <RefreshCw className="w-4 h-4 animate-spin" />}
-                {loading ? 'Đang xác thực...' : 'Hoàn tất đăng ký'}
-              </button>
-              {resendSeconds > 0 ? (
-                <p className="w-full text-center text-xs text-slate-500">
-                  Bạn có thể gửi lại OTP sau {resendSeconds} giây.
-                </p>
-              ) : (
-                <button
-                  type="button"
-                  onClick={resend}
-                  disabled={loading}
-                  className="w-full text-center text-xs text-slate-500 hover:text-slate-800"
-                >
-                  Gửi lại OTP
-                </button>
-              )}
-            </form>
+    <AuthShell mode="verify" backTo="/register" backLabel="Quay lại đăng ký">
+      <header className="auth-heading">
+        <h1>Xác thực tài khoản</h1>
+        <p>
+          {email ? (
+            <>
+              Nhập mã OTP 6 chữ số đã được gửi tới <strong>{email}</strong> để hoàn tất kích hoạt tài khoản Hirify.
+            </>
           ) : (
-            <div className="text-center space-y-4">
-              <CheckCircle2 className="w-12 h-12 mx-auto text-emerald-600" />
-              <p className="text-sm text-slate-700">Đăng ký tài khoản thành công. Đang chuyển tới trang đăng nhập...</p>
-            </div>
+            'Nhập mã OTP 6 chữ số đã được gửi tới email của bạn để kích hoạt tài khoản.'
           )}
+        </p>
+      </header>
 
-          <div className="mt-6 border-t border-slate-100 pt-4 text-center">
-            <Link to="/register" className="text-xs font-semibold text-slate-600 hover:text-jade-700">
-              Quay lại đăng ký
-            </Link>
-          </div>
-        </div>
+      <div className="mt-4 space-y-3">
+        <AuthFormError>{error}</AuthFormError>
+        {successMsg && !verified && <AuthFormSuccess>{successMsg}</AuthFormSuccess>}
       </div>
-    </div>
+
+      {!verified ? (
+        <form className="auth-form" onSubmit={submit} noValidate aria-busy={loading}>
+          <div className="auth-field">
+            <div className="auth-field-label-row">
+              <label htmlFor="verify-otp">Mã xác thực OTP (6 chữ số)</label>
+            </div>
+            <div className="auth-input-wrap">
+              <KeyRound size={19} strokeWidth={1.8} aria-hidden="true" className="auth-field-icon" />
+              <input
+                id="verify-otp"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                required
+                className="auth-input auth-otp-input"
+                placeholder="••••••"
+                value={otp}
+                onChange={(e) => {
+                  setOtp(e.target.value.replace(/\D/g, ''))
+                  if (error) setError('')
+                }}
+                autoFocus
+              />
+            </div>
+          </div>
+
+          <div className="auth-resend-row">
+            <span>Không nhận được mã?</span>
+            {resendSeconds > 0 ? (
+              <span>Gửi lại sau <strong>{resendSeconds}s</strong></span>
+            ) : (
+              <button
+                type="button"
+                onClick={handleResend}
+                disabled={loading || !email}
+                className="auth-resend-button"
+              >
+                Gửi lại mã OTP
+              </button>
+            )}
+          </div>
+
+          <button className="auth-submit" disabled={loading || otp.length !== 6 || !email} type="submit">
+            {loading ? <LoaderCircle size={20} aria-hidden="true" className="auth-spinner" /> : null}
+            <span>{loading ? 'Đang xác thực...' : 'Hoàn tất kích hoạt'}</span>
+            {!loading && <ArrowRight size={20} aria-hidden="true" />}
+          </button>
+        </form>
+      ) : (
+        <div className="space-y-6">
+          <div className="auth-success-box">
+            <div className="auth-success-icon">
+              <CheckCircle2 size={32} strokeWidth={2.2} />
+            </div>
+            <h2 className="auth-success-title">Tài khoản đã được kích hoạt thành công</h2>
+            <p className="auth-success-desc">
+              Chào mừng bạn đến với Hirify! Đang tự động chuyển hướng tới trang đăng nhập...
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className="auth-submit"
+            onClick={() => navigate('/login', { replace: true, viewTransition: true })}
+          >
+            <span>Đăng nhập ngay</span>
+            <ArrowRight size={20} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      <div className="auth-switch">
+        <span>Cần chỉnh sửa thông tin?</span>
+        <Link to="/register" viewTransition>
+          Đăng ký lại với email khác <ArrowRight aria-hidden="true" size={16} />
+        </Link>
+      </div>
+    </AuthShell>
   )
 }

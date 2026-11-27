@@ -110,6 +110,29 @@ export default function RecruiterCompany() {
     }
   }
 
+  async function handleDeleteCompany(c) {
+    if (!c || !c.companyId) return
+    const isMainRole = c.role === 'MAIN_HR'
+    const confirmMsg = isMainRole
+      ? `Bạn có chắc chắn muốn xóa công ty "${c.name}" không?\n\nToàn bộ dữ liệu tin tuyển dụng và thông tin liên quan sẽ bị xóa vĩnh viễn. Hành động này không thể hoàn tác.`
+      : `Bạn có chắc chắn muốn rời khỏi công ty "${c.name}" không?`
+
+    if (!window.confirm(confirmMsg)) return
+
+    setError('')
+    setSuccess('')
+    try {
+      await companyService.deleteCompany(c.companyId)
+      if (companyId === c.companyId && user?.id) {
+        companyService.clearCurrentCompany(user.id)
+      }
+      await reload()
+      setSuccess(`Đã ${isMainRole ? 'xóa' : 'rời khỏi'} công ty "${c.name}" thành công.`)
+    } catch (e) {
+      setError(msg(e))
+    }
+  }
+
   const isMain = company?.role === 'MAIN_HR'
 
   return (
@@ -156,33 +179,67 @@ export default function RecruiterCompany() {
         {companies.length ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {companies.map((c) => (
-              <button
-                type="button"
+              <div
                 key={c.companyId}
                 onClick={() => {
                   selectCompany(c.companyId)
                   setMode('detail')
                 }}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    selectCompany(c.companyId)
+                    setMode('detail')
+                  }
+                }}
                 aria-pressed={companyId === c.companyId}
-                className={`workspace-company-card rounded-xl border p-4 text-left transition-colors ${
+                className={`workspace-company-card group relative flex cursor-pointer items-start justify-between rounded-xl border p-4 text-left transition-all ${
                   companyId === c.companyId
-                    ? 'border-jade-600 bg-jade-50'
-                    : 'border-slate-200 hover:border-jade-300'
+                    ? 'border-jade-600 bg-jade-50 ring-1 ring-jade-600/30'
+                    : 'border-slate-200 hover:border-jade-300 hover:bg-slate-50/60'
                 }`}
               >
-                <span className="flex items-center gap-2 font-semibold">
-                  <Building2 size={18} />
-                  {c.name}
-                </span>
-                <span className="mt-2 block text-sm text-slate-500">
-                  {c.role === 'MAIN_HR' ? 'Main HR' : 'HR'} ·{' '}
-                  {c.companyStatus === 'APPROVED'
-                    ? 'Đã duyệt'
-                    : c.companyStatus === 'REJECTED'
-                    ? 'Từ chối'
-                    : 'Chờ duyệt'}
-                </span>
-              </button>
+                <div className="flex-1 min-w-0 pr-2">
+                  <span className="flex items-center gap-2 font-semibold text-slate-900 truncate">
+                    <Building2 size={18} className="shrink-0 text-slate-700" />
+                    <span className="truncate">{c.name}</span>
+                  </span>
+                  <span className="mt-2 block text-sm text-slate-500">
+                    {c.role === 'MAIN_HR' ? 'Main HR' : 'HR'} ·{' '}
+                    <span
+                      className={`font-medium ${
+                        c.companyStatus === 'APPROVED'
+                          ? 'text-emerald-700'
+                          : c.companyStatus === 'REJECTED'
+                          ? 'text-rose-700'
+                          : 'text-amber-700'
+                      }`}
+                    >
+                      {c.companyStatus === 'APPROVED'
+                        ? 'Đã duyệt'
+                        : c.companyStatus === 'REJECTED'
+                        ? 'Từ chối'
+                        : 'Chờ duyệt'}
+                    </span>
+                  </span>
+                </div>
+
+                {/* Nút Thùng rác để recruiter tự xóa công ty */}
+                <button
+                  type="button"
+                  title={c.role === 'MAIN_HR' ? 'Xóa công ty' : 'Rời khỏi công ty'}
+                  aria-label={`Xóa công ty ${c.name}`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleDeleteCompany(c)
+                  }}
+                  className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors shrink-0"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
             ))}
           </div>
         ) : (
@@ -285,7 +342,17 @@ export default function RecruiterCompany() {
               </label>
 
               {(mode === 'create' || isMain) && (
-                <div className="flex justify-end">
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                  {mode !== 'create' && isMain ? (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCompany(company)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100 transition-colors"
+                    >
+                      <Trash2 size={16} /> Xóa công ty này
+                    </button>
+                  ) : <div />}
+
                   <button className="btn-primary" disabled={saving}>
                     <Save size={17} />
                     {saving ? 'Đang lưu...' : mode === 'create' ? 'Tạo công ty' : 'Lưu thay đổi'}

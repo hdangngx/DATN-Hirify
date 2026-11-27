@@ -1,0 +1,69 @@
+# ==============================================================================
+# HIRIFY RECRUITMENT PLATFORM - DOCKER COMPOSE CONFIGURATION
+# ==============================================================================
+# Khởi chạy hạ tầng PostgreSQL 16 và Redis 7 cho hệ thống Hirify.
+# Sử dụng:
+#   docker compose up -d              # Khởi động PostgreSQL và Redis ngầm
+#   docker compose ps                 # Kiểm tra trạng thái các container
+#   docker compose down               # Dừng container (dữ liệu CSDL và Redis được bảo toàn an toàn)
+# LƯU Ý BẢO VỆ DỮ LIỆU:
+#   docker-compose KHÔNG tự động xóa sạch hoặc ghi đè database cũ.
+#   Dữ liệu được lưu trữ độc lập và lâu dài trong volume 'hirify_postgres_data'.
+#   Nếu muốn nạp lại dữ liệu, bạn chỉ cần chủ động chạy lệnh SQL qua terminal.
+# ==============================================================================
+
+services:
+  # ----------------------------------------------------------------------------
+  # 1. PostgreSQL Database Service (Port: 5432)
+  # ----------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: hirify-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-jobportal_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-root}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - hirify_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-jobportal_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - hirify-network
+
+  # ----------------------------------------------------------------------------
+  # 2. Redis In-Memory Cache Service (Port: 6379)
+  #    Quản lý mã xác thực OTP, Reset Token, Session và Rate Limiting cho Chatbot
+  # ----------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: hirify-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - hirify_redis_data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - hirify-network
+
+volumes:
+  hirify_postgres_data:
+    driver: local
+  hirify_redis_data:
+    driver: local
+
+networks:
+  hirify-network:
+    driver: bridge

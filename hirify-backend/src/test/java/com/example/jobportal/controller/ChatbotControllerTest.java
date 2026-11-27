@@ -171,4 +171,52 @@ class ChatbotControllerTest {
                 .andExpect(jsonPath("$.message").value("Đã ghi nhận đánh giá của bạn. Cảm ơn bạn!"));
     }
 
+    @Test
+    @DisplayName("POST /api/v1/chat/message - Hỗ trợ vai trò Nhà tuyển dụng (ROLE_RECRUITER)")
+    void sendMessage_RecruiterRole_Success() throws Exception {
+        UserPrincipal recruiter = UserPrincipal.builder()
+                .id(2L)
+                .email("recruiter@hirify.vn")
+                .password("Password123!")
+                .isActive(true)
+                .authorities(List.of(new SimpleGrantedAuthority("ROLE_RECRUITER")))
+                .build();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(recruiter, null, recruiter.getAuthorities()));
+
+        when(geminiChatService.chatWithSession(eq("Viết JD Java"), eq(true), eq("recruiter@hirify.vn"), isNull()))
+                .thenReturn(new GeminiChatService.ChatResult("Mẫu JD hoàn chỉnh...", 12L));
+
+        mockMvc.perform(post("/api/v1/chat/message")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new ChatbotController.ChatRequest("Viết JD Java"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.reply").value("Mẫu JD hoàn chỉnh..."));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/chat/message - Hỗ trợ vai trò Quản trị viên (ROLE_ADMIN)")
+    void sendMessage_AdminRole_Success() throws Exception {
+        UserPrincipal admin = UserPrincipal.builder()
+                .id(3L)
+                .email("admin@hirify.vn")
+                .password("Password123!")
+                .isActive(true)
+                .authorities(List.of(new SimpleGrantedAuthority("ROLE_ADMIN")))
+                .build();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(admin, null, admin.getAuthorities()));
+
+        when(geminiChatService.chatWithSessionForRole(eq("Tiêu chí duyệt tin"), eq("ADMIN"), eq("admin@hirify.vn"), isNull()))
+                .thenReturn(new GeminiChatService.ChatResult("Bộ tiêu chí kiểm duyệt...", 15L));
+
+        mockMvc.perform(post("/api/v1/chat/message")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new ChatbotController.ChatRequest("Tiêu chí duyệt tin"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.reply").value("Bộ tiêu chí kiểm duyệt..."));
+    }
+
 }

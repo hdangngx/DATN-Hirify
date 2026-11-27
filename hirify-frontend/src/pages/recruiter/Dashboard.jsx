@@ -1,4 +1,4 @@
-import { Briefcase, Users, FileText, UserCheck, Plus } from 'lucide-react'
+import { Briefcase, Users, FileText, UserCheck, Plus, Building2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageHeader from '../../components/PageHeader'
@@ -6,9 +6,10 @@ import StatCard from '../../components/StatCard'
 import recruiterApi from '../../services/recruiterApi'
 import { useCompany } from '../../context/CompanyContext'
 import applicationApi from '../../services/applicationApi'
+import CompanyApprovalGuard from '../../components/CompanyApprovalGuard'
 
 export default function RecruiterDashboard() {
-  const { company: selectedCompany } = useCompany()
+  const { company: selectedCompany, isApproved, reload } = useCompany()
   const [stats, setStats] = useState({
     openJobs: 0,
     newCandidates: 0,
@@ -22,12 +23,24 @@ export default function RecruiterDashboard() {
 
   useEffect(() => {
     loadDashboardData()
-  }, [selectedCompany?.companyId])
+  }, [selectedCompany?.companyId, isApproved])
 
   async function loadDashboardData() {
     try {
       setLoading(true)
       setError('')
+      if (!isApproved) {
+        setCompany(selectedCompany)
+        setRecentApplications([])
+        setStats({
+          openJobs: 0,
+          newCandidates: 0,
+          pendingReviews: 0,
+          acceptedCandidates: 0,
+        })
+        setLoading(false)
+        return
+      }
       if (!selectedCompany) {
         setCompany(null)
         setError('Hãy tạo hoặc chọn công ty trước.')
@@ -85,20 +98,30 @@ export default function RecruiterDashboard() {
         title="Tổng quan tuyển dụng"
         description="Theo dõi tin tuyển dụng và hồ sơ ứng viên của doanh nghiệp."
         action={
-          <Link
-            to="/recruiter/jobs/new"
-            className="btn-primary flex items-center gap-2 rounded-lg bg-[#42503d] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#344030]"
-          >
-            <Plus size={18} /> Đăng tin mới
-          </Link>
+          isApproved ? (
+            <Link
+              to="/recruiter/jobs/new"
+              className="btn-primary flex items-center gap-2 rounded-lg bg-[#42503d] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#344030]"
+            >
+              <Plus size={18} /> Đăng tin mới
+            </Link>
+          ) : null
         }
       />
 
-      {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800">
-          {error}
-        </div>
-      )}
+      {!isApproved ? (
+        <CompanyApprovalGuard
+          company={selectedCompany}
+          reload={reload}
+          featureName="Đăng bài, Xem hồ sơ ứng viên và Thống kê"
+        />
+      ) : (
+        <>
+          {error && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800">
+              {error}
+            </div>
+          )}
 
       {/* Grid 4 Thẻ Thống Kê */}
       <div className="workspace-metrics">
@@ -215,6 +238,8 @@ export default function RecruiterDashboard() {
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   )
 }

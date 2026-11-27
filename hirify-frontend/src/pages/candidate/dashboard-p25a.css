@@ -155,17 +155,19 @@
   animation: p25a-dot-breath 2.4s ease-in-out infinite;
 }
 
-.p25a-welcome-title {
+.p25a-welcome-title,
+.p26a-shell .workspace-page .p25a-welcome-title,
+.p26a-shell .p25a-welcome-title {
   font-size: clamp(1.6rem, 4vw, 2.5rem);
   font-weight: 700;
   letter-spacing: -.04em;
   line-height: 1.1;
-  color: #f0f4ee;
+  color: #a3d4a9 !important;
   margin: 0 0 10px;
 }
 
 .p25a-welcome-title span {
-  color: #a3d4a9;
+  color: #a3d4a9 !important;
 }
 
 .p25a-welcome-sub {

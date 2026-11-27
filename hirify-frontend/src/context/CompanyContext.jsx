@@ -58,17 +58,23 @@ export function CompanyProvider({ children }) {
   }
 
   const company = companies.find(c => c.companyId === companyId) || null
+  const companyStatus = !company
+    ? 'NO_COMPANY'
+    : (company.companyStatus || (company.role ? 'PENDING' : company.status) || 'PENDING')
+  const isApproved = Boolean(company && companyStatus === 'APPROVED')
 
   const value = useMemo(() => ({ 
     companies, 
     company, 
     companyId, 
+    companyStatus,
+    isApproved,
     loading, 
     error, 
     reload, 
     selectCompany,
     updateCompany: updateCompanyData
-  }), [companies, company, companyId, loading, error, reload])
+  }), [companies, company, companyId, companyStatus, isApproved, loading, error, reload])
 
   return <CompanyContext.Provider value={value}>{children}</CompanyContext.Provider>
 }

@@ -86,9 +86,9 @@ public class SecurityConfig {
                     "/api/v1/home/**"
                 ).permitAll()
 
-                // Chatbot AI
+                // Chatbot AI - Hỗ trợ đầy đủ tất cả vai trò (Ứng viên, Nhà tuyển dụng, Quản trị viên)
                 .requestMatchers("/api/v1/chat/**")
-                    .hasAnyAuthority("ROLE_CANDIDATE", "ROLE_RECRUITER")
+                    .hasAnyAuthority("ROLE_CANDIDATE", "ROLE_RECRUITER", "ROLE_ADMIN", "ADMIN")
 
                 // Candidate
                 .requestMatchers(

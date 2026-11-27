@@ -44,4 +44,9 @@ public interface RecruiterCompanyService {
             Long companyId,
             Long membershipId
     );
+
+    void deleteCompany(
+            String recruiterEmail,
+            Long companyId
+    );
 }

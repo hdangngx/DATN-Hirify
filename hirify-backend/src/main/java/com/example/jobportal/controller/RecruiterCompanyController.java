@@ -80,6 +80,15 @@ public class RecruiterCompanyController {
         return ResponseEntity.ok(ApiResponse.success("Đã xóa HR khỏi công ty", null));
     }
 
+    @DeleteMapping("/{companyId}")
+    public ResponseEntity<ApiResponse<Void>> deleteCompany(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long companyId
+    ) {
+        recruiterCompanyService.deleteCompany(principal.getUsername(), companyId);
+        return ResponseEntity.ok(ApiResponse.success("Xóa công ty thành công", null));
+    }
+
     @GetMapping("/search")
     public ResponseEntity<ApiResponse<List<CompanyDTO>>> searchCompanies(
             @RequestParam(defaultValue = "") String keyword

@@ -26,6 +26,8 @@ import {
 import api from '../../services/api';
 import candidateService from '../../services/candidateService';
 import Pagination from '../../components/Pagination';
+import { useCompany } from '../../context/CompanyContext';
+import CompanyApprovalGuard from '../../components/CompanyApprovalGuard';
 
 /**
  * CandidateRecommendations Component
@@ -42,6 +44,8 @@ import Pagination from '../../components/Pagination';
  * - Kinh nghiệm: 5%
  */
 const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }) => {
+  const { company: activeCompany, isApproved, reload } = useCompany();
+
   // State quản lý công ty & bài đăng
   const [companies, setCompanies] = useState([]);
   const [selectedCompanyId, setSelectedCompanyId] = useState(propCompanyId || '');
@@ -67,21 +71,30 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
 
   // 1. Tải danh sách công ty của Recruiter khi component mount
   useEffect(() => {
+    if (!isApproved) {
+      setCompanies([]);
+      setJobs([]);
+      setCandidates([]);
+      setLoading(false);
+      return;
+    }
     fetchMyCompanies();
-  }, []);
+  }, [isApproved]);
 
   // 2. Tải danh sách bài đăng khi công ty được chọn
   useEffect(() => {
+    if (!isApproved) return;
     if (selectedCompanyId) {
       fetchCompanyJobs(selectedCompanyId);
     } else {
       setJobs([]);
       setSelectedJobId('');
     }
-  }, [selectedCompanyId]);
+  }, [selectedCompanyId, isApproved]);
 
   // 3. Tải danh sách ứng viên gợi ý khi bài đăng được chọn
   useEffect(() => {
+    if (!isApproved) return;
     if (selectedCompanyId && selectedJobId) {
       fetchRecommendedCandidates(selectedCompanyId, selectedJobId, page);
     } else {
@@ -89,7 +102,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
       setTotalPages(1);
       setTotalElements(0);
     }
-  }, [selectedCompanyId, selectedJobId, page]);
+  }, [selectedCompanyId, selectedJobId, page, isApproved]);
 
   // Lấy danh sách công ty của Recruiter
   const fetchMyCompanies = async () => {
@@ -229,17 +242,27 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
             So sánh ứng viên theo kỹ năng, vị trí, địa điểm, mức lương và kinh nghiệm.
           </p>
         </div>
-        <button
-          onClick={() => fetchRecommendedCandidates(selectedCompanyId, selectedJobId, page)}
-          disabled={loading || !selectedJobId}
-          className="btn-secondary flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold transition-all shrink-0 self-start md:self-auto disabled:opacity-50"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          <span>Cập nhật gợi ý</span>
-        </button>
+        {isApproved && (
+          <button
+            onClick={() => fetchRecommendedCandidates(selectedCompanyId, selectedJobId, page)}
+            disabled={loading || !selectedJobId}
+            className="btn-secondary flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold transition-all shrink-0 self-start md:self-auto disabled:opacity-50"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <span>Cập nhật gợi ý</span>
+          </button>
+        )}
       </div>
 
-      {/* Thanh lựa chọn Công ty & Tin tuyển dụng */}
+      {!isApproved ? (
+        <CompanyApprovalGuard
+          company={activeCompany}
+          reload={reload}
+          featureName="Gợi ý ứng viên phù hợp bằng AI"
+        />
+      ) : (
+        <>
+          {/* Thanh lựa chọn Công ty & Tin tuyển dụng */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm workspace-filters">
         {/* Chọn công ty */}
         <div>
@@ -575,6 +598,8 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
             </div>
           </div>
         </DashboardDialog>
+      )}
+        </>
       )}
     </div>
   );

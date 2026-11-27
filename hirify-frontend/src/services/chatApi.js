@@ -2,33 +2,76 @@ import api from './api'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1'
 
+async function refreshAccessToken() {
+  const refreshToken = localStorage.getItem('hirify_refresh_token')
+  if (!refreshToken) return null
+
+  const refreshEndpoint = API_BASE_URL.endsWith('/v1')
+    ? `${API_BASE_URL}/auth/refresh`
+    : `${API_BASE_URL}/v1/auth/refresh`
+
+  const res = await fetch(refreshEndpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken }),
+  })
+  if (!res.ok) return null
+
+  const resData = await res.json()
+  const newAccessToken = resData?.accessToken || resData?.data?.accessToken
+  const newRefreshToken = resData?.refreshToken || resData?.data?.refreshToken
+  if (!newAccessToken) return null
+
+  localStorage.setItem('hirify_access_token', newAccessToken)
+  localStorage.setItem('hirify_token', newAccessToken)
+  if (newRefreshToken) {
+    localStorage.setItem('hirify_refresh_token', newRefreshToken)
+  }
+  return newAccessToken
+}
+
 const chatApi = {
   /**
    * Truyền phát phản hồi thời gian thực qua chuẩn SSE Stream (Server-Sent Events)
-   * Giúp chữ bắt đầu xuất hiện trên màn hình sau khoảng 1 giây (hiệu ứng gõ chữ mượt mà)
+   * Có cơ chế refresh token khi 401, flush buffer cuối và phát hiện ngắt luồng giữa chừng.
    */
   async streamMessage({ message, sessionId = null, signal, onMeta, onChunk, onError, onDone }) {
+    const buildHeaders = (jwtToken) => {
+      const headers = {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+      }
+      if (jwtToken) {
+        headers.Authorization = `Bearer ${jwtToken}`
+      }
+      return headers
+    }
+
     const token =
       localStorage.getItem('hirify_access_token') ||
       localStorage.getItem('hirify_token') ||
       ''
 
-    const headers = {
-      'Content-Type': 'application/json',
-      Accept: 'text/event-stream',
-    }
-    if (token) {
-      headers.Authorization = `Bearer ${token}`
-    }
-
     let response
     try {
       response = await fetch(`${API_BASE_URL}/chat/stream`, {
         method: 'POST',
-        headers,
+        headers: buildHeaders(token),
         body: JSON.stringify({ message, sessionId }),
         signal,
       })
+
+      if (response.status === 401 && !signal?.aborted) {
+        const refreshed = await refreshAccessToken().catch(() => null)
+        if (refreshed) {
+          response = await fetch(`${API_BASE_URL}/chat/stream`, {
+            method: 'POST',
+            headers: buildHeaders(refreshed),
+            body: JSON.stringify({ message, sessionId }),
+            signal,
+          })
+        }
+      }
     } catch (err) {
       if (err.name === 'AbortError' || signal?.aborted) return
       if (onError) onError(err.message || 'Không thể kết nối tới máy chủ AI.')
@@ -55,74 +98,111 @@ const chatApi = {
       return
     }
 
+    if (!response.body) {
+      if (onError) onError('Trình duyệt không hỗ trợ đọc luồng phản hồi SSE.')
+      return
+    }
+
     const reader = response.body.getReader()
     const decoder = new TextDecoder('utf-8')
     let buffer = ''
     let currentEvent = 'message'
+    let receivedDoneEvent = false
+    let receivedErrorEvent = false
+    let receivedChunk = false
+
+    const processLine = async (line) => {
+      const trimmed = line.trim()
+      if (!trimmed) {
+        currentEvent = 'message'
+        return 'continue'
+      }
+      if (trimmed.startsWith('event:')) {
+        currentEvent = trimmed.slice(6).trim()
+        return 'continue'
+      }
+      if (trimmed.startsWith('data:')) {
+        const rawData = trimmed.slice(5).trim()
+        if (!rawData) return 'continue'
+
+        try {
+          const dataObj = JSON.parse(rawData)
+          if (currentEvent === 'meta' || (dataObj.sessionId && !dataObj.text && dataObj.messageId === undefined)) {
+            if (dataObj.sessionId && onMeta) {
+              onMeta(dataObj.sessionId)
+            }
+          } else if (currentEvent === 'chunk' || dataObj.text !== undefined) {
+            if (dataObj.text && onChunk) {
+              receivedChunk = true
+              onChunk(dataObj.text)
+            }
+          } else if (currentEvent === 'error' || (dataObj.code && dataObj.code >= 400)) {
+            receivedErrorEvent = true
+            if (onError) {
+              onError(dataObj.message || 'Lỗi xử lý phản hồi từ AI.', dataObj.code || 500)
+            }
+            return 'stop'
+          } else if (currentEvent === 'done' || (dataObj.sessionId && dataObj.messageId !== undefined)) {
+            receivedDoneEvent = true
+            if (onDone) {
+              onDone(dataObj.sessionId, dataObj.messageId)
+            }
+            return 'stop'
+          }
+        } catch {
+          if (currentEvent === 'chunk' && onChunk) {
+            receivedChunk = true
+            onChunk(rawData)
+          } else if (rawData === '[DONE]' || currentEvent === 'done') {
+            receivedDoneEvent = true
+            if (onDone) onDone()
+            return 'stop'
+          }
+        }
+      }
+      return 'continue'
+    }
 
     try {
       while (true) {
         const { value, done } = await reader.read()
         if (done) break
         buffer += decoder.decode(value, { stream: true })
-        const lines = buffer.split('\n')
-        buffer = lines.pop() || '' // Giữ lại phần dở dang ở cuối vào buffer
+        const lines = buffer.split(/\r?\n/)
+        buffer = lines.pop() || ''
 
         for (const line of lines) {
-          const trimmed = line.trim()
-          if (!trimmed) {
-            currentEvent = 'message'
-            continue
-          }
-          if (trimmed.startsWith('event:')) {
-            currentEvent = trimmed.replace('event:', '').trim()
-            continue
-          }
-          if (trimmed.startsWith('data:')) {
-            const rawData = trimmed.replace('data:', '').trim()
-            if (!rawData) continue
-
-            // Xử lý dữ liệu theo từng sự kiện SSE
-            try {
-              const dataObj = JSON.parse(rawData)
-              if (currentEvent === 'meta' || (dataObj.sessionId && !dataObj.text && !dataObj.messageId)) {
-                if (dataObj.sessionId && onMeta) {
-                  onMeta(dataObj.sessionId)
-                }
-              } else if (currentEvent === 'chunk' || dataObj.text !== undefined) {
-                if (dataObj.text && onChunk) {
-                  onChunk(dataObj.text)
-                }
-              } else if (currentEvent === 'error' || (dataObj.code && dataObj.code >= 400)) {
-                if (onError) {
-                  onError(dataObj.message || 'Lỗi xử lý phản hồi từ AI.', dataObj.code || 500)
-                }
-                await reader.cancel().catch(() => {})
-                return
-              } else if (currentEvent === 'done' || (dataObj.sessionId && dataObj.messageId !== undefined)) {
-                if (onDone) {
-                  onDone(dataObj.sessionId, dataObj.messageId)
-                }
-                await reader.cancel().catch(() => {})
-                return
-              }
-            } catch {
-              // Dự phòng nếu server trả text thô không phải JSON
-              if (currentEvent === 'chunk' && onChunk) {
-                onChunk(rawData)
-              } else if (rawData === '[DONE]' || currentEvent === 'done') {
-                if (onDone) onDone()
-                await reader.cancel().catch(() => {})
-                return
-              }
-            }
+          const action = await processLine(line)
+          if (action === 'stop') {
+            await reader.cancel().catch(() => {})
+            return
           }
         }
       }
-      if (onDone) onDone()
+
+      // Xử lý nốt phần còn lại sau khi decoder flush
+      buffer += decoder.decode()
+      if (buffer.trim()) {
+        for (const tailLine of buffer.split(/\r?\n/)) {
+          const action = await processLine(tailLine)
+          if (action === 'stop') {
+            return
+          }
+        }
+      }
+
+      if (!receivedDoneEvent && !receivedErrorEvent) {
+        if (onError) {
+          onError(
+            receivedChunk
+              ? 'Kết nối luồng phản hồi AI bị ngắt đột ngột trước khi hoàn tất.'
+              : 'Không nhận được phản hồi hoàn chỉnh từ máy chủ AI.'
+          )
+        }
+      }
     } catch (err) {
       if (err.name === 'AbortError' || signal?.aborted) {
-        return // Người dùng bấm dừng, kết thúc bình thường
+        return
       }
       if (onError) onError(err.message || 'Lỗi luồng truyền dữ liệu SSE.')
     } finally {
