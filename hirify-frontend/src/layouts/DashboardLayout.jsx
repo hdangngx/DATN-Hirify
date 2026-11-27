@@ -31,6 +31,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import DashboardDialog from '../components/DashboardDialog'
+import ErrorBoundary from '../components/ErrorBoundary'
 import NotificationDropdown from '../components/NotificationDropdown'
 import { useAuth } from '../context/AuthContext'
 import { useCompany } from '../context/CompanyContext'
@@ -619,7 +620,13 @@ function DashboardShell({ companyState = null }) {
 
         <main id="workspace-content" tabIndex={-1} className="workspace-main min-w-0">
           <div key={location.pathname} className="route-content">
-            <Outlet />
+            <ErrorBoundary
+              scope="page"
+              resetKey={location.pathname}
+              homePath={`/${user?.role || ''}`}
+            >
+              <Outlet />
+            </ErrorBoundary>
           </div>
         </main>
 

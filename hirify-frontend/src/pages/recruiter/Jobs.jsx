@@ -188,7 +188,7 @@ export default function RecruiterJobs() {
                           Chỉnh sửa
                         </Link>
 
-                        {/* Hiện Đóng tin khi chưa đóng, hiện Mở lại khi đã đóng */}
+                        {/* Hiện Mở lại khi CLOSED, Đóng tin khi đang nháp/chờ duyệt/đang tuyển */}
                         {job.status === 'CLOSED' ? (
                           <button
                             type="button"
@@ -199,7 +199,7 @@ export default function RecruiterJobs() {
                           >
                             <Power size={13} /> Mở lại
                           </button>
-                        ) : (
+                        ) : ['PUBLISHED', 'DRAFT', 'PENDING_APPROVAL'].includes(job.status) ? (
                           <button
                             type="button"
                             disabled={actionId === job.id}
@@ -209,7 +209,7 @@ export default function RecruiterJobs() {
                           >
                             <PowerOff size={13} /> Đóng tin
                           </button>
-                        )}
+                        ) : null}
 
                         {/* Nút Xóa tin tuyển dụng */}
                         <button
