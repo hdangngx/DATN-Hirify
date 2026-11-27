@@ -2,8 +2,10 @@ package com.example.jobportal.service.impl;
 
 import com.example.jobportal.dto.request.CandidateProfileRequest;
 import com.example.jobportal.dto.response.CandidateProfileResponse;
+import com.example.jobportal.dto.response.ResumeFileResponse;
 import com.example.jobportal.entity.*;
 import com.example.jobportal.exception.BadRequestException;
+import com.example.jobportal.exception.UnauthorizedException;
 import com.example.jobportal.repository.*;
 import com.example.jobportal.service.CvExtractorService;
 import com.example.jobportal.service.CvParsingService;
@@ -16,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.util.HashSet;
@@ -33,6 +36,7 @@ import static org.mockito.Mockito.*;
 class CandidateServiceImplTest {
 
     @Mock private UserRepository userRepository;
+    @Mock private ApplicationRepository applicationRepository;
     @Mock private CandidateProfileRepository candidateProfileRepository;
     @Mock private ResumeRepository resumeRepository;
     @Mock private SkillRepository skillRepository;
@@ -165,6 +169,74 @@ class CandidateServiceImplTest {
         assertThat(sampleProfile.getSkills()).extracting(Skill::getName).containsExactlyInAnyOrder("Java", "Spring Boot");
         assertThat(sampleProfile.getSkills()).extracting(Skill::getName).doesNotContain("Python");
         verify(candidateProfileRepository, times(1)).save(sampleProfile);
+    }
+
+    @Test
+    @DisplayName("Nhà tuyển dụng KHÔNG được xem CV của ứng viên chưa từng nộp hồ sơ vào công ty")
+    void getResumeFile_WhenRecruiterAndCandidateNotApplied_ThrowsUnauthorizedException() {
+        User recruiterUser = User.builder()
+                .id(2L)
+                .email("hr@techcorp.vn")
+                .role(Role.builder().name(RoleName.ROLE_RECRUITER).build())
+                .build();
+
+        Resume resume = Resume.builder()
+                .id(10L)
+                .storedFileName("candidate-cv.pdf")
+                .fileUrl("/api/v1/resumes/files/candidate-cv.pdf")
+                .originalFileName("CV_Original.pdf")
+                .candidateInfo(sampleProfile)
+                .build();
+
+        when(resumeRepository.findByStoredFileName("candidate-cv.pdf")).thenReturn(Optional.of(resume));
+        when(userRepository.findByEmail("hr@techcorp.vn")).thenReturn(Optional.of(recruiterUser));
+        when(applicationRepository.canRecruiterViewResume(
+                eq("/api/v1/resumes/files/candidate-cv.pdf"),
+                eq(100L),
+                eq(2L),
+                eq(CompanyRecruiterStatus.APPROVED)
+        )).thenReturn(false);
+
+        assertThatThrownBy(() -> candidateService.getResumeFile("candidate-cv.pdf", "hr@techcorp.vn"))
+                .isInstanceOf(UnauthorizedException.class)
+                .hasMessageContaining("Bạn không có quyền xem CV của ứng viên chưa ứng tuyển vào công ty bạn.");
+    }
+
+    @Test
+    @DisplayName("Nhà tuyển dụng ĐƯỢC XEM CV khi ứng viên đã nộp hồ sơ hợp lệ vào công ty của họ")
+    void getResumeFile_WhenRecruiterAndCandidateApplied_Success() {
+        User recruiterUser = User.builder()
+                .id(2L)
+                .email("hr@techcorp.vn")
+                .role(Role.builder().name(RoleName.ROLE_RECRUITER).build())
+                .build();
+
+        Resume resume = Resume.builder()
+                .id(10L)
+                .storedFileName("candidate-cv.pdf")
+                .fileUrl("/api/v1/resumes/files/candidate-cv.pdf")
+                .originalFileName("CV_Original.pdf")
+                .contentType("application/pdf")
+                .candidateInfo(sampleProfile)
+                .build();
+
+        ByteArrayResource mockResource = new ByteArrayResource("PDF Content".getBytes());
+
+        when(resumeRepository.findByStoredFileName("candidate-cv.pdf")).thenReturn(Optional.of(resume));
+        when(userRepository.findByEmail("hr@techcorp.vn")).thenReturn(Optional.of(recruiterUser));
+        when(applicationRepository.canRecruiterViewResume(
+                eq("/api/v1/resumes/files/candidate-cv.pdf"),
+                eq(100L),
+                eq(2L),
+                eq(CompanyRecruiterStatus.APPROVED)
+        )).thenReturn(true);
+        when(resumeStorageService.load("candidate-cv.pdf")).thenReturn(mockResource);
+
+        ResumeFileResponse response = candidateService.getResumeFile("candidate-cv.pdf", "hr@techcorp.vn");
+
+        assertThat(response).isNotNull();
+        assertThat(response.getFileName()).isEqualTo("CV_Original.pdf");
+        assertThat(response.getResource()).isEqualTo(mockResource);
     }
 
 }

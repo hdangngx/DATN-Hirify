@@ -11,13 +11,16 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
 public interface ApplicationRepository extends JpaRepository<Application, Long> {
     Page<Application> findByCandidateInfoId(Long candidateInfoId, Pageable pageable);
     Page<Application> findByJobId(Long jobId, Pageable pageable);
+    List<Application> findByJobId(Long jobId);
     Page<Application> findByJob_Company_Id(Long companyId, Pageable pageable);
+    List<Application> findByJob_Company_Id(Long companyId);
     Boolean existsByJobIdAndCandidateInfoId(Long jobId, Long candidateInfoId);
     Optional<Application> findByJobIdAndCandidateInfoId(Long jobId, Long candidateInfoId);
 
@@ -33,7 +36,7 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     @Query("""
         SELECT CASE WHEN COUNT(a) > 0 THEN TRUE ELSE FALSE END
         FROM Application a, CompanyRecruiter cr
-        WHERE a.resumeUrl = :fileUrl
+        WHERE (a.resumeUrl = :fileUrl OR a.resumeUrl LIKE CONCAT('%', :fileUrl) OR :fileUrl LIKE CONCAT('%', a.resumeUrl))
         AND a.candidateInfo.id = :candidateId
         AND cr.company.id = a.job.company.id
         AND cr.recruiter.id = :recruiterId

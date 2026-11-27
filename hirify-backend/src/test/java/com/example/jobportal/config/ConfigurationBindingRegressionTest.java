@@ -3,6 +3,7 @@ package com.example.jobportal.config;
 import com.example.jobportal.dto.response.CvParsedDataResponse;
 import com.example.jobportal.exception.RateLimitExceededException;
 import com.example.jobportal.exception.RedisUnavailableException;
+import com.example.jobportal.repository.ApplicationRepository;
 import com.example.jobportal.repository.CandidateProfileRepository;
 import com.example.jobportal.repository.CompanyRecruiterRepository;
 import com.example.jobportal.repository.JobRepository;
@@ -148,6 +149,7 @@ class ConfigurationBindingRegressionTest {
                 .withBean(CandidateProfileRepository.class, () -> mock(CandidateProfileRepository.class))
                 .withBean(CompanyRecruiterRepository.class, () -> mock(CompanyRecruiterRepository.class))
                 .withBean(JobRepository.class, () -> mock(JobRepository.class))
+                .withBean(ApplicationRepository.class, () -> mock(ApplicationRepository.class))
                 .withUserConfiguration(
                         CvParsingServiceImpl.class,
                         AiJobMatchingServiceImpl.class,
@@ -201,6 +203,7 @@ class ConfigurationBindingRegressionTest {
                 .withBean(CandidateProfileRepository.class, () -> mock(CandidateProfileRepository.class))
                 .withBean(CompanyRecruiterRepository.class, () -> mock(CompanyRecruiterRepository.class))
                 .withBean(JobRepository.class, () -> mock(JobRepository.class))
+                .withBean(ApplicationRepository.class, () -> mock(ApplicationRepository.class))
                 .withUserConfiguration(
                         CvParsingServiceImpl.class,
                         AiJobMatchingServiceImpl.class,

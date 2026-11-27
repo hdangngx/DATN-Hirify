@@ -1,4 +1,4 @@
-import { Info, Search, Tags, X } from 'lucide-react'
+import { Info, Search, Tags, X, ArrowUpRight } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import EmptyState from '../../components/EmptyState'
@@ -32,15 +32,17 @@ export default function AdminCategories() {
 
   const filtered = useMemo(() => {
     const q = keyword.trim().toLowerCase()
-    if (!q) return categories
-    return categories.filter(
-      (c) =>
-        (c.label || '').toLowerCase().includes(q) || (c.code || '').toLowerCase().includes(q)
-    )
+    const list = !q
+      ? categories
+      : categories.filter(
+          (c) =>
+            (c.label || '').toLowerCase().includes(q) || (c.code || '').toLowerCase().includes(q)
+        )
+    return [...list].sort((a, b) => Number(b.publishedJobs || 0) - Number(a.publishedJobs || 0))
   }, [categories, keyword])
 
-  const maxJobs = useMemo(
-    () => Math.max(1, ...categories.map((c) => Number(c.publishedJobs || 0))),
+  const totalJobs = useMemo(
+    () => categories.reduce((sum, c) => sum + Number(c.publishedJobs || 0), 0),
     [categories]
   )
 
@@ -101,7 +103,7 @@ export default function AdminCategories() {
 
         {!loading && (
           <span className="admin-result-count">
-            {filtered.length.toLocaleString('vi-VN')} ngành nghề
+            {filtered.length.toLocaleString('vi-VN')} ngành nghề · Tổng: {totalJobs.toLocaleString('vi-VN')} tin
           </span>
         )}
       </div>
@@ -143,7 +145,8 @@ export default function AdminCategories() {
                 <tbody role="rowgroup">
                   {filtered.map((item, index) => {
                     const count = Number(item.publishedJobs || 0)
-                    const pct = Math.round((count / maxJobs) * 100)
+                    const pct = totalJobs > 0 ? (count / totalJobs) * 100 : 0
+                    const pctText = totalJobs > 0 ? `${(Math.round(pct * 10) / 10).toFixed(1)}%` : '0%'
                     return (
                       <tr role="row" key={item.code || item.id || index}>
                         <td role="cell" className="font-mono text-xs text-muted">
@@ -158,16 +161,29 @@ export default function AdminCategories() {
                         </th>
                         <td role="cell">
                           <span className="admin-cell-label" aria-hidden="true">Mật độ</span>
-                          <div className="p26c-trust-track" aria-hidden="true">
-                            <div
-                              className="p26c-trust-fill is-safe"
-                              style={{ width: `${Math.max(count > 0 ? 6 : 0, pct)}%` }}
-                            />
+                          <div className="flex items-center gap-3">
+                            <div className="p26c-trust-track flex-1 max-w-[200px]" aria-hidden="true">
+                              <div
+                                className="p26c-trust-fill is-safe"
+                                style={{ width: `${Math.max(count > 0 ? 5 : 0, Math.round(pct))}%` }}
+                              />
+                            </div>
+                            <span className="text-xs font-semibold text-slate-600 min-w-10">
+                              {pctText}
+                            </span>
                           </div>
                         </td>
                         <td role="cell" className="text-right font-semibold tabular-nums">
                           <span className="admin-cell-label" aria-hidden="true">Tin đang tuyển</span>
-                          <div>{count.toLocaleString('vi-VN')}</div>
+                          <Link
+                            to={`/admin/jobs?keyword=${encodeURIComponent(item.label)}`}
+                            viewTransition
+                            className="inline-flex items-center gap-1 text-jade-700 hover:text-jade-900 hover:underline"
+                            title={`Xem các tin tuyển dụng ngành ${item.label}`}
+                          >
+                            <span>{count.toLocaleString('vi-VN')}</span>
+                            <ArrowUpRight size={13} className="opacity-70" />
+                          </Link>
                         </td>
                       </tr>
                     )

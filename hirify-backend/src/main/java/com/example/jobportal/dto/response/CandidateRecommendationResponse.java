@@ -19,4 +19,7 @@ public class CandidateRecommendationResponse {
     private Double titleCategoryMatchScore;
     private Double salaryMatchScore; // BỔ SUNG: Điểm khớp mức lương (10%)
     private Double experienceMatchScore;
+    private Boolean hasApplied;
+    private Boolean canViewCv;
+    private String jobTitle; // Vị trí tin tuyển dụng ứng tuyển
 }

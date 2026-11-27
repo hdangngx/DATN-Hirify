@@ -31,7 +31,8 @@ public class AdminCategoryController {
                 .map(category -> new CategorySummary(
                         category.name(),
                         labelFor(category),
-                        jobRepository.countByStatusAndCategory(JobStatus.PUBLISHED, category)))
+                        jobRepository.countPublishedAndApprovedByCategory(JobStatus.PUBLISHED, category)))
+                .sorted((a, b) -> Long.compare(b.publishedJobs(), a.publishedJobs()))
                 .toList();
         return ResponseEntity.ok(ApiResponse.success(categories));
     }

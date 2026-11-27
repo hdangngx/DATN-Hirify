@@ -143,10 +143,10 @@ public class RecruiterController {
         );
     }
 
-    // 7. GET /api/v1/recruiter/companies/{companyId}/jobs/{jobId}/recommended-candidates (MỚI)
+    // 7. GET /api/v1/recruiter/companies/{companyId}/jobs/{jobId}/recommended-candidates
     // Gợi ý danh sách Ứng viên phù hợp cho 1 bài đăng tuyển dụng cụ thể
     @GetMapping("/companies/{companyId}/jobs/{jobId}/recommended-candidates")
-    public ResponseEntity<ApiResponse<Page<CandidateRecommendationResponse>>> getRecommendedCandidates(
+    public ResponseEntity<ApiResponse<Page<CandidateRecommendationResponse>>> getRecommendedCandidatesForJob(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @PathVariable Long companyId,
             @PathVariable Long jobId,
@@ -162,7 +162,31 @@ public class RecruiterController {
         );
         return ResponseEntity.ok(
                 ApiResponse.success(
-                        "Lấy danh sách ứng viên gợi ý AI thành công",
+                        "Lấy danh sách ứng viên gợi ý AI theo tin tuyển dụng thành công",
+                        recommendations
+                )
+        );
+    }
+
+    // 8. GET /api/v1/recruiter/companies/{companyId}/recommended-candidates
+    // Gợi ý danh sách Ứng viên cho "Tất cả bài đăng tuyển dụng" của công ty
+    @GetMapping("/companies/{companyId}/recommended-candidates")
+    public ResponseEntity<ApiResponse<Page<CandidateRecommendationResponse>>> getAllRecommendedCandidates(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @PathVariable Long companyId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        Page<CandidateRecommendationResponse> recommendations = aiJobMatchingService.getRecommendedCandidatesForJob(
+                userPrincipal.getUsername(),
+                companyId,
+                null,
+                page,
+                size
+        );
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "Lấy danh sách tất cả ứng viên gợi ý AI thành công",
                         recommendations
                 )
         );

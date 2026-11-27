@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import PageHeader from '../../components/PageHeader';
 import { candidateService } from '../../services/candidateService';
-import Pagination from '../../components/Pagination';
 
 export default function CandidateRecommendations() {
   const [recommendations, setRecommendations] = useState([]);
@@ -133,7 +132,7 @@ export default function CandidateRecommendations() {
         }
       />
 
-      <p className="text-xs text-muted" role="status">Bộ lọc áp dụng cho trang gợi ý đang tải; chuyển trang để xem thêm. {!loading && !error && `${filteredJobs.length}/${recommendations.length} kết quả trên trang.`}</p>
+      <p className="text-xs text-muted" role="status">Hiển thị Top 10 việc làm phù hợp nhất từ phân tích AI. {!loading && !error && `${filteredJobs.length}/${recommendations.length} việc làm.`}</p>
       {/* Thanh tìm kiếm & Bộ lọc */}
       <div className="card p-4 md:p-6 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -289,8 +288,6 @@ export default function CandidateRecommendations() {
 
         </>
       )}
-
-      {!loading && !error && <Pagination page={page} totalPages={totalPages} totalElements={totalElements} pageSize={10} onPageChange={setPage} showInfo={false} />}
 
       {/* Modal Chi tiết AI Match Detail (Hiển thị đầy đủ 5 tiêu chí theo Kế hoạch Mục 4.7) */}
       {selectedJob && (
