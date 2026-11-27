@@ -85,6 +85,11 @@ app:
       base-url: ${ML_MODERATION_BASE_URL:http://127.0.0.1:8091}
       api-key: ${ML_MODERATION_API_KEY:}
       timeout-ms: ${ML_MODERATION_TIMEOUT_MS:2000}
+    hybrid-moderation:
+      enabled: ${ML_HYBRID_ENABLED:false}
+      base-url: ${ML_HYBRID_BASE_URL:http://127.0.0.1:8001}
+      connect-timeout-ms: ${ML_HYBRID_CONNECT_TIMEOUT_MS:2000}
+      read-timeout-ms: ${ML_HYBRID_READ_TIMEOUT_MS:30000}
     rate-limit:
       chat:
         enabled: ${CHAT_RATE_LIMIT_ENABLED:true}

@@ -1,0 +1,186 @@
+package com.example.jobportal.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Local, experimental v3 contract. Never maps a score to a fraud verdict. */
+@Service
+public class HybridModerationClient {
+    private static final Logger log = LoggerFactory.getLogger(HybridModerationClient.class);
+    private static final Set<String> RULE_IDS = Set.of("R01", "R02", "R03", "R04", "R05", "R06");
+    private static final String SCOPE = "EXPLORATORY_EN_TRAINED_VI_UNVALIDATED";
+    private final boolean enabled;
+    private final String baseUrl;
+    private final RestClient client;
+    private final ObjectMapper mapper;
+
+    public HybridModerationClient(ObjectMapper mapper,
+            @Value("${app.ai.hybrid-moderation.enabled:false}") boolean enabled,
+            @Value("${app.ai.hybrid-moderation.base-url:http://127.0.0.1:8001}") String baseUrl,
+            @Value("${app.ai.hybrid-moderation.connect-timeout-ms:2000}") int connectTimeout,
+            @Value("${app.ai.hybrid-moderation.read-timeout-ms:30000}") int readTimeout) {
+        this.mapper = mapper;
+        this.enabled = enabled;
+        this.baseUrl = baseUrl;
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Math.max(1, connectTimeout));
+        factory.setReadTimeout(Math.max(1, readTimeout));
+        this.client = RestClient.builder().requestFactory(factory).build();
+    }
+
+    public record RuleHit(String ruleId, String severity, String label, String reviewGuidance, int matchCount) {}
+    public record ModelInfo(String model, String baseRevision, int bestEpoch, int maxLength,
+                            double englishThreshold, String scoreType, String scope, String device) {}
+    public record Assessment(String analysisVersion, double mlScore, String mlSignal, int windowCount,
+                             int originalTokenCount, int coveredContentTokens, boolean fullContentCovered,
+                             ModelInfo modelInfo, String ruleVersion, List<RuleHit> ruleHits,
+                             String reviewPriority, List<String> priorityReasons, String priorityPolicyVersion) {}
+    public record Result(String status, String message, Assessment assessment) {
+        public static Result unavailable(String message) { return new Result("UNAVAILABLE", message, null); }
+        public static Result disabled() { return new Result("DISABLED", "Hybrid moderation is disabled.", null); }
+        public static Result completed(Assessment assessment) {
+            return new Result("COMPLETED", "Experimental review signal only.", assessment);
+        }
+    }
+
+    public boolean isEnabled() { return enabled; }
+
+    public Result analyze(String text) {
+        if (!enabled) return Result.disabled();
+        // Deliberate conservative local input limit; never truncate the submitted content.
+        if (text == null || text.isBlank() || text.length() < 3 || text.length() > 20000) {
+            return Result.unavailable("Job text is blank or exceeds the supported input limit.");
+        }
+        try {
+            URI endpoint = localEndpoint(baseUrl);
+            String body = client.post().uri(endpoint)
+                    .contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON)
+                    .body(Map.of("text", text)).retrieve().body(String.class);
+            if (body == null || body.length() > 1000000) return Result.unavailable("Invalid ML response.");
+            return Result.completed(parse(mapper.readTree(body)));
+        } catch (RestClientResponseException ex) {
+            log.warn("Hybrid moderation unavailable: HTTP {}", ex.getStatusCode().value());
+            return Result.unavailable("ML service returned HTTP " + ex.getStatusCode().value() + ".");
+        } catch (Exception ex) {
+            // Never include job text, a response body, or secrets in logs or public errors.
+            log.warn("Hybrid moderation unavailable: {}", ex.getClass().getSimpleName());
+            return Result.unavailable("ML service unavailable or returned an incompatible response.");
+        }
+    }
+
+    static URI localEndpoint(String base) {
+        URI u = URI.create(base);
+        if (!"http".equalsIgnoreCase(u.getScheme()) ||
+                !Set.of("127.0.0.1", "localhost").contains(u.getHost() == null ? "" : u.getHost()) ||
+                u.getPort() < 1 || u.getUserInfo() != null || u.getQuery() != null || u.getFragment() != null ||
+                !(u.getPath().isEmpty() || "/".equals(u.getPath()))) {
+            throw new IllegalArgumentException("Experimental ML URL must be local HTTP with an explicit port.");
+        }
+        return u.resolve("/v3/analyze");
+    }
+
+    static Assessment parse(JsonNode root) {
+        require(root != null && root.isObject(), "response");
+        String version = string(root, "analysis_version", 32);
+        require("0.3.0".equals(version), "analysis version");
+        manualOnly(root);
+        JsonNode ml = root.path("ml");
+        manualOnly(ml);
+        require(ml.path("full_content_covered").isBoolean() && ml.path("full_content_covered").booleanValue(), "coverage");
+        int tokens = positiveInt(ml, "original_token_count");
+        int content = positiveInt(ml, "content_token_count");
+        int covered = positiveInt(ml, "covered_content_tokens");
+        int windows = positiveInt(ml, "window_count");
+        require(covered == content && tokens >= content && ml.path("windows").isArray()
+                && ml.path("windows").size() == windows, "window coverage");
+        double score = score(ml, "max_window_score");
+        String signal = string(ml, "review_signal", 80);
+        int flagged = nonnegativeInt(ml, "windows_at_or_above_en_threshold");
+        require(flagged <= windows, "flagged windows");
+        JsonNode model = ml.path("model_info");
+        require(model.path("automated_action_allowed").isBoolean() && !model.path("automated_action_allowed").booleanValue(), "model automation");
+        String modelName = string(model, "model", 150);
+        String scope = string(model, "scope", 100);
+        String scoreType = string(model, "score_type", 100);
+        require("FacebookAI/xlm-roberta-base".equals(modelName) && SCOPE.equals(scope)
+                && "weighted_softmax_uncalibrated".equals(scoreType), "model contract");
+        double threshold = score(model, "threshold_from_english_validation");
+        require((score >= threshold) == (flagged > 0), "threshold consistency");
+        ModelInfo info = new ModelInfo(modelName, string(model, "base_revision", 100),
+                positiveInt(model, "best_epoch"), positiveInt(model, "max_length"), threshold, scoreType, scope,
+                string(model, "device", 40));
+        JsonNode rules = root.path("rules");
+        String ruleVersion = string(rules, "rule_version", 64);
+        JsonNode matches = rules.path("matches");
+        require(matches.isArray() && matches.size() <= RULE_IDS.size()
+                && nonnegativeInt(rules, "matched_rule_count") == matches.size(), "rule count");
+        var hits = new ArrayList<RuleHit>();
+        var seen = new HashSet<String>();
+        for (JsonNode hit : matches) {
+            String id = string(hit, "rule_id", 12);
+            String severity = string(hit, "severity", 12);
+            require(RULE_IDS.contains(id) && seen.add(id) && Set.of("HIGH", "MEDIUM", "LOW").contains(severity), "rule identity");
+            hits.add(new RuleHit(id, severity, string(hit, "label", 400),
+                    string(hit, "review_guidance", 1000), positiveInt(hit, "match_count")));
+        }
+        String priority = string(root, "review_priority", 16);
+        String policy = string(root, "priority_policy_version", 64);
+        require("hybrid-queue-0.1.0".equals(policy) && "vi-text-rules-0.1.0".equals(ruleVersion), "policy version");
+        String expected = hits.stream().anyMatch(h -> h.severity().equals("HIGH")) ? "HIGH"
+                : flagged > 0 || hits.stream().anyMatch(h -> h.severity().equals("MEDIUM")) ? "ELEVATED" : "STANDARD";
+        require(expected.equals(priority), "review priority");
+        JsonNode reasonsNode = root.path("priority_reasons");
+        require(reasonsNode.isArray() && reasonsNode.size() <= 12, "priority reasons");
+        var reasons = new ArrayList<String>();
+        for (JsonNode reason : reasonsNode) {
+            require(reason.isTextual() && reason.textValue().length() <= 80, "reason");
+            reasons.add(reason.textValue());
+        }
+        return new Assessment(version, score, signal, windows, tokens, covered, true, info, ruleVersion,
+                List.copyOf(hits), priority, List.copyOf(reasons), policy);
+    }
+
+    private static void manualOnly(JsonNode node) {
+        require(node.path("manual_review_required").isBoolean() && node.path("manual_review_required").booleanValue()
+                && node.path("automated_action_allowed").isBoolean() && !node.path("automated_action_allowed").booleanValue(), "manual-only contract");
+    }
+    private static double score(JsonNode node, String key) {
+        JsonNode value = node.path(key);
+        double number = value.doubleValue();
+        require(value.isNumber() && Double.isFinite(number) && number >= 0 && number <= 1, key);
+        return number;
+    }
+    private static int nonnegativeInt(JsonNode node, String key) {
+        JsonNode value = node.path(key);
+        require(value.isIntegralNumber() && value.canConvertToInt() && value.intValue() >= 0, key);
+        return value.intValue();
+    }
+    private static int positiveInt(JsonNode node, String key) {
+        int value = nonnegativeInt(node, key);
+        require(value > 0, key);
+        return value;
+    }
+    private static String string(JsonNode node, String key, int maxLength) {
+        JsonNode value = node.path(key);
+        require(value.isTextual() && !value.textValue().isBlank() && value.textValue().length() <= maxLength, key);
+        return value.textValue();
+    }
+    private static void require(boolean condition, String field) {
+        if (!condition) throw new IllegalArgumentException("Invalid hybrid response: " + field);
+    }
+}

@@ -9,6 +9,7 @@ DROP TABLE IF EXISTS notifications CASCADE;
 DROP TABLE IF EXISTS resumes CASCADE;
 DROP TABLE IF EXISTS job_skills CASCADE;
 DROP TABLE IF EXISTS saved_jobs CASCADE;
+DROP TABLE IF EXISTS job_moderation_assessments CASCADE;
 DROP TABLE IF EXISTS jobs CASCADE;
 DROP TABLE IF EXISTS company_recruiters CASCADE;
 DROP TABLE IF EXISTS candidate_skills CASCADE;
@@ -177,6 +178,22 @@ CREATE TABLE jobs (
         REFERENCES companies(id)
         ON DELETE CASCADE
 );
+
+-- Experimental job review assessments; no automated job decisions.
+CREATE TABLE IF NOT EXISTS job_moderation_assessments (
+    id BIGSERIAL PRIMARY KEY,
+    job_id BIGINT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    content_hash VARCHAR(64) NOT NULL,
+    analysis_status VARCHAR(24) NOT NULL,
+    message VARCHAR(255) NOT NULL,
+    ml_score DOUBLE PRECISION,
+    review_priority VARCHAR(16),
+    analysis_version VARCHAR(32),
+    result_json TEXT,
+    created_at TIMESTAMP NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_job_moderation_current
+    ON job_moderation_assessments(job_id, content_hash, id);
 
 -- Saved jobs belong to the authenticated user, not the browser.
 CREATE TABLE saved_jobs (

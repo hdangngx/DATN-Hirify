@@ -22,6 +22,7 @@ import com.example.jobportal.service.NotificationService;
 import com.example.jobportal.service.SecurityTransformerScannerService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -54,6 +55,10 @@ public class JobServiceImpl implements JobService {
     // Cổng kết nối mở rộng tới Service ML nội bộ (hirify-ml) - Tự động autowire nếu có
     @Autowired(required = false)
     private JobModerationGateway jobModerationGateway;
+
+    // Hybrid runs separately via the admin review API; never route its scores into legacy auto-rejection.
+    @Value("${app.ai.hybrid-moderation.enabled:false}")
+    private boolean hybridModerationEnabled;
 
     @Autowired(required = false)
     private NotificationService notificationService;
@@ -370,7 +375,7 @@ public class JobServiceImpl implements JobService {
                 securityScannerService.scanContent(fullJobContent, null);
 
         // 2. KẾT NỐI MỞ RỘNG VỚI MODULE ML NỘI BỘ (Mục 6.1)
-        if (jobModerationGateway != null) {
+        if (!hybridModerationEnabled && jobModerationGateway != null) {
             JobModerationGateway.ModerationDecision mlDecision = jobModerationGateway.checkJob(fullJobContent);
             if (mlDecision.available() && "SCAM".equalsIgnoreCase(mlDecision.label())
                     && mlDecision.confidence() != null && mlDecision.confidence() >= 0.80) {
