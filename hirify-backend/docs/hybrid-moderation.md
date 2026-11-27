@@ -54,3 +54,28 @@ Java characters; oversized text is unavailable, never silently truncated.
   authorization are unchanged.
 - This development service is loopback only. For remote deployment implement
   authentication/TLS, capacity limits, and operational controls first.
+
+## Verified PostgreSQL integration (step 9.4B)
+
+See [the integration report](../../docs/verification/ML_HYBRID_INTEGRATION_REPORT.md)
+for the executed local checks and limitations. Use a restored, migrated
+`jobportal_ml_test` database for verification; do not migrate the primary database
+as part of this workflow.
+
+```bash
+# From the repository root; use the PostgreSQL role verified on your machine.
+POSTGRES_USER=your_local_role JAVA_HOME=/path/to/java17 bash hirify-backend/run-hybrid-postgres-test.sh
+
+# Opt-in real HTTP / PostgreSQL / FastAPI tests (FastAPI must be on port 8001).
+HIRIFY_LIVE_HYBRID_TEST=true HIRIFY_TEST_DB_USER=your_local_role \
+  JAVA_HOME=/path/to/java17 mvn -f hirify-backend/pom.xml \
+  -Dtest=HybridModerationPostgresIntegrationTest test
+```
+
+Supply `POSTGRES_PASSWORD` for the launcher or `HIRIFY_TEST_DB_PASSWORD` for the
+live tests if required by local PostgreSQL authentication. Do not commit either.
+The launcher uses loopback port 8082, disables SQL initialization, validates the
+schema without updating it, and does not source `.env.local`. If `JWT_SECRET` is
+not supplied, it generates a fresh ephemeral secret. The live tests retain
+synthetic fixtures in the test database for audit and never initialize its schema.
+Ordinary `mvn test` retains existing H2 coverage and skips the opt-in live suite.
