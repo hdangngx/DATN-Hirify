@@ -27,6 +27,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import DashboardDialog from '../../components/DashboardDialog'
 import StatusBadge from '../../components/StatusBadge'
 import adminApi from '../../services/adminApi'
+import CompanyVerificationSection from './CompanyVerificationSection'
 import {
   formatCategory,
   formatCompanyStatus,
@@ -729,17 +730,20 @@ export default function JobModerationDrawer({
               <div className="rounded-lg border border-[#e5ebe1] bg-[#f8f9f6] px-3 py-2 text-xs text-muted">
                 <strong>Ranh giới quy tắc:</strong> Kết quả R01–R06 độc lập với dự đoán của XLM-R (không suy
                 diễn nguyên nhân điểm XLM-R từ rule hits). Các quy tắc xác minh doanh nghiệp{' '}
-                <strong>R07 và R08 chưa được triển khai</strong> và không được tính là đã đánh giá đạt.
+                <strong>R07 và R08</strong> được đánh giá độc lập ở Nhóm 3 bên dưới.
               </div>
             </div>
           </section>
 
-          {/* Nhóm 3: Cảnh báo bảo mật kỹ thuật hiện có */}
+          {/* Nhóm 3: Xác minh doanh nghiệp (R07 / R08) */}
+          <CompanyVerificationSection jobId={currentJob.id} />
+
+          {/* Nhóm 4: Cảnh báo bảo mật kỹ thuật hiện có */}
           <section className="hybrid-section" aria-labelledby="hybrid-sec-scanner">
             <div className="hybrid-section-head">
               <h3 id="hybrid-sec-scanner" className="hybrid-section-title">
                 <ShieldAlert size={15} className="text-jade-700" aria-hidden="true" />
-                Nhóm 3 · Cảnh báo bảo mật kỹ thuật (Heuristic Scanner)
+                Nhóm 4 · Cảnh báo bảo mật kỹ thuật (Heuristic Scanner)
               </h3>
               <span className="hybrid-badge" data-tone={scannerMeta.tone}>
                 {scannerMeta.label}

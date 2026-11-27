@@ -182,7 +182,7 @@ export function formatCategory(category) {
 export function formatCompanyStatus(status) {
   switch (status) {
     case 'APPROVED':
-      return { label: 'Doanh nghiệp đã xác minh', tone: 'positive' }
+      return { label: 'Hồ sơ DN đã duyệt nội bộ', tone: 'positive' }
     case 'REJECTED':
       return { label: 'Doanh nghiệp bị từ chối', tone: 'danger' }
     default:

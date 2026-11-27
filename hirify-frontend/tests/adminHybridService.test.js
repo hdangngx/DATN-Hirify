@@ -63,4 +63,14 @@ test('adminApi hybrid endpoints call expected routes and unwrap ApiResponse payl
   assert.equal(calls[4].method, 'POST')
   assert.equal(calls[4].url, '/admin/moderation/jobs/12/hybrid')
   assert.equal(triggered.automation.state, 'PENDING')
+
+  const verified = await adminApi.getJobCompanyVerification(12)
+  assert.equal(calls[5].method, 'GET')
+  assert.equal(calls[5].url, '/admin/moderation/jobs/12/company-verification')
+  assert.equal(verified.jobId, 12)
+
+  const refreshed = await adminApi.refreshJobCompanyVerification(12)
+  assert.equal(calls[6].method, 'POST')
+  assert.equal(calls[6].url, '/admin/moderation/jobs/12/company-verification/refresh')
+  assert.equal(refreshed.jobId, 12)
 })
