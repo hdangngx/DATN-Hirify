@@ -1,5 +1,5 @@
 import StatusBadge from '../../components/StatusBadge'
-import { Briefcase, Plus, Power, PowerOff } from 'lucide-react'
+import { Briefcase, Plus, Power, PowerOff, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageHeader from '../../components/PageHeader'
@@ -100,16 +100,16 @@ export default function RecruiterJobs() {
   // Xóa tin tuyển dụng
   const handleDeleteJob = async (jobId) => {
     if (!companyId) return
-    if (!window.confirm('Bạn có chắc chắn muốn đóng bài đăng tuyển dụng này không?')) return
+    if (!window.confirm('Bạn có chắc chắn muốn xóa tin tuyển dụng này không? Thao tác này sẽ xóa vĩnh viễn và không thể hoàn tác.')) return
     try {
       setActionId(jobId)
       setError('')
       setSuccess('')
       await recruiterApi.deleteJob(companyId, jobId)
-      setSuccess('Đã đóng tin tuyển dụng thành công.')
+      setSuccess('Đã xóa tin tuyển dụng thành công.')
       await initCompanyAndJobs()
     } catch (err) {
-      setError(err?.response?.data?.message || err.message || 'Không thể đóng tin tuyển dụng.')
+      setError(err?.response?.data?.message || err.message || 'Không thể xóa tin tuyển dụng.')
     } finally {
       setActionId(null)
     }
@@ -180,7 +180,7 @@ export default function RecruiterJobs() {
                       <td className="p-4">
                         <StatusBadge status={job.status} />
                       </td>
-                      <td className="workspace-table-actions p-4 text-right">
+                      <td className="workspace-table-actions p-4 text-right space-x-3">
                         <Link
                           to={`/recruiter/jobs/${job.id}/edit`}
                           className="inline-flex items-center text-xs font-semibold text-jade-700 hover:underline"
@@ -188,41 +188,39 @@ export default function RecruiterJobs() {
                           Chỉnh sửa
                         </Link>
 
-                        {/* Chỉ hiện Đóng tin khi PUBLISHED */}
-                        {job.status === 'PUBLISHED' && (
-                          <button
-                            type="button"
-                            disabled={actionId === job.id}
-                            onClick={() => handleCloseJob(job.id)}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:underline disabled:opacity-50"
-                          >
-                            <PowerOff size={13} /> Đóng tin
-                          </button>
-                        )}
-
-                        {/* Chỉ hiện Mở lại khi CLOSED (PENDING_APPROVAL không hiển thị) */}
-                        {job.status === 'CLOSED' && (
+                        {/* Hiện Đóng tin khi chưa đóng, hiện Mở lại khi đã đóng */}
+                        {job.status === 'CLOSED' ? (
                           <button
                             type="button"
                             disabled={actionId === job.id}
                             onClick={() => handlePublishJob(job.id)}
                             className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:underline disabled:opacity-50"
+                            title="Mở lại tin tuyển dụng"
                           >
                             <Power size={13} /> Mở lại
                           </button>
-                        )}
-
-                        {['DRAFT', 'PENDING_APPROVAL'].includes(job.status) && (
+                        ) : (
                           <button
                             type="button"
                             disabled={actionId === job.id}
-                            onClick={() => handleDeleteJob(job.id)}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-rose-600 hover:underline disabled:opacity-50"
-                            title="Đóng tin đăng"
+                            onClick={() => handleCloseJob(job.id)}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600 hover:underline disabled:opacity-50"
+                            title="Đóng tin tuyển dụng"
                           >
                             <PowerOff size={13} /> Đóng tin
                           </button>
                         )}
+
+                        {/* Nút Xóa tin tuyển dụng */}
+                        <button
+                          type="button"
+                          disabled={actionId === job.id}
+                          onClick={() => handleDeleteJob(job.id)}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-800 hover:underline disabled:opacity-50"
+                          title="Xóa tin tuyển dụng"
+                        >
+                          <Trash2 size={13} /> Xóa
+                        </button>
                       </td>
                     </tr>
                   ))}

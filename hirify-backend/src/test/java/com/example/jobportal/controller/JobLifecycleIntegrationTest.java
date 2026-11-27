@@ -96,13 +96,22 @@ class JobLifecycleIntegrationTest {
             }
         }
         long closeId = job(initial, 1);
-        var close = mvc.perform(delete(COMPANY + "/" + closeId).header("Authorization", token("recruiter")));
+        var close = mvc.perform(patch(COMPANY + "/" + closeId + "/close").header("Authorization", token("recruiter")));
         if (initial == JobStatus.CLOSED || initial == JobStatus.REJECTED) {
             close.andExpect(status().isBadRequest());
         } else {
             close.andExpect(status().isOk());
             assertThat(db.queryForObject("select status from jobs where id=?", String.class, closeId)).isEqualTo("CLOSED");
         }
+    }
+
+    @Test
+    void recruiterCanDeleteJob() throws Exception {
+        long id = job(JobStatus.PENDING_APPROVAL, 1);
+        mvc.perform(delete(COMPANY + "/" + id).header("Authorization", token("recruiter")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Xóa tin tuyển dụng thành công"));
+        assertThat(db.queryForObject("select count(*) from jobs where id=?", Integer.class, id)).isZero();
     }
 
     @Test

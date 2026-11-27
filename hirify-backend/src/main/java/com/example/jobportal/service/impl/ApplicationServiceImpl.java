@@ -98,14 +98,26 @@ public class ApplicationServiceImpl implements ApplicationService {
                 .build();
 
         Application saved = applicationRepository.save(application);
-        if (notificationService != null && job.getCompany() != null) {
-            companyRecruiterRepository.findByCompany_IdAndStatus(job.getCompany().getId(), CompanyRecruiterStatus.APPROVED)
-                    .stream()
-                    .map(CompanyRecruiter::getRecruiter)
-                    .distinct()
-                    .forEach(recruiter -> notificationService.createNotification(recruiter,
-                            "Có ứng viên mới", user.getFullName() + " đã nộp hồ sơ cho vị trí " + job.getTitle(),
-                            NotificationType.APPLICATION, saved.getId(), "/recruiter/applications"));
+        if (notificationService != null) {
+            // 1. Thông báo cho HR của công ty
+            if (job.getCompany() != null) {
+                companyRecruiterRepository.findByCompany_IdAndStatus(job.getCompany().getId(), CompanyRecruiterStatus.APPROVED)
+                        .stream()
+                        .map(CompanyRecruiter::getRecruiter)
+                        .distinct()
+                        .forEach(recruiter -> notificationService.createNotification(recruiter,
+                                "Có ứng viên mới", user.getFullName() + " đã nộp hồ sơ cho vị trí " + job.getTitle(),
+                                NotificationType.APPLICATION, saved.getId(), "/recruiter/applications"));
+            }
+            // 2. Thông báo xác nhận cho chính Ứng viên vừa nộp đơn
+            notificationService.createNotification(
+                    user,
+                    "Ứng tuyển thành công",
+                    "Bạn đã nộp hồ sơ thành công cho vị trí " + job.getTitle() + " tại " + (job.getCompany() != null ? job.getCompany().getName() : "công ty") + ".",
+                    NotificationType.APPLICATION,
+                    saved.getId(),
+                    "/candidate/applications"
+            );
         }
         return mapToResponse(saved);
     }

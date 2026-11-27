@@ -148,7 +148,29 @@ public class InterviewServiceImpl implements InterviewService {
         }
 
         interview.setStatus(newStatus);
-        return mapToResponse(interviewRepository.save(interview));
+        Interview saved = interviewRepository.save(interview);
+
+        if (notificationService != null && interview.getApplication() != null
+                && interview.getApplication().getCandidateInfo() != null) {
+            User candidateUser = interview.getApplication().getCandidateInfo().getUser();
+            if (candidateUser != null) {
+                String statusLabel = switch (newStatus) {
+                    case COMPLETED -> "đã hoàn thành";
+                    case CANCELLED -> "đã bị hủy";
+                    default -> "được cập nhật sang " + newStatus.name();
+                };
+                notificationService.createNotification(
+                        candidateUser,
+                        "Cập nhật lịch phỏng vấn",
+                        "Lịch phỏng vấn cho vị trí " + interview.getApplication().getJob().getTitle() + " " + statusLabel + ".",
+                        NotificationType.INTERVIEW,
+                        saved.getId(),
+                        "/candidate/applications"
+                );
+            }
+        }
+
+        return mapToResponse(saved);
     }
 
     private InterviewResponse mapToResponse(Interview interview) {

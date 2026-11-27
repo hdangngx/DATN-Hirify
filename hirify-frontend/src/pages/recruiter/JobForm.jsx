@@ -51,19 +51,39 @@ function getMinDeadlineDate() {
 }
 
 export default function RecruiterJobForm() {
-  const { company: selectedCompany, isApproved, reload } = useCompany()
+  const { company: selectedCompany, isApproved, reload, loading: companyLoading } = useCompany()
   const { id } = useParams()
-  return <CompanyJobForm key={`${selectedCompany?.companyId}:${id}`} selectedCompany={selectedCompany} id={id} />
+
+  if (companyLoading) {
+    return (
+      <div className="workspace-page max-w-4xl p-8">
+        <div className="card p-8 text-center text-muted flex items-center justify-center gap-3">
+          <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
+          <span>Đang tải thông tin doanh nghiệp...</span>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <CompanyJobForm
+      key={`${selectedCompany?.companyId || 'no-comp'}:${id || 'new'}`}
+      selectedCompany={selectedCompany}
+      isApproved={isApproved}
+      reload={reload}
+      id={id}
+    />
+  )
 }
 
-function CompanyJobForm({ selectedCompany, id }) {
+function CompanyJobForm({ selectedCompany, isApproved, reload, id }) {
   const navigate = useNavigate()
   const editing = Boolean(id)
   const company = selectedCompany
   const [loadError, setLoadError] = useState('')
 
   const [form, setForm] = useState(emptyForm)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(editing)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -78,12 +98,10 @@ function CompanyJobForm({ selectedCompany, id }) {
     try {
       setLoading(true)
       setError('')
-      setCompany(selectedCompany || null)
-      if (!isApproved) {
+      if (!isApproved || !selectedCompany) {
         setLoading(false)
         return
       }
-      if (!selectedCompany) return
 
       if (editing) {
         const job = await jobService.getCompanyJob(selectedCompany.companyId, Number(id))
@@ -140,6 +158,25 @@ function CompanyJobForm({ selectedCompany, id }) {
       }
     }
 
+    const minSal = form.minSalary === '' ? null : Number(form.minSalary)
+    const maxSal = form.maxSalary === '' ? null : Number(form.maxSalary)
+
+    if (minSal !== null && minSal < 0) {
+      setError('Lương tối thiểu không được là số âm.')
+      isSubmittingRef.current = false
+      return
+    }
+    if (maxSal !== null && maxSal < 0) {
+      setError('Lương tối đa không được là số âm.')
+      isSubmittingRef.current = false
+      return
+    }
+    if (minSal !== null && maxSal !== null && minSal > maxSal) {
+      setError('Lương tối thiểu luôn luôn phải nhỏ hơn hoặc bằng lương tối đa.')
+      isSubmittingRef.current = false
+      return
+    }
+
     try {
       setSaving(true)
       setError('')
@@ -152,8 +189,8 @@ function CompanyJobForm({ selectedCompany, id }) {
         location: form.location.trim(),
         category: form.category,
         jobType: form.jobType,
-        minSalary: form.minSalary === '' ? null : Number(form.minSalary),
-        maxSalary: form.maxSalary === '' ? null : Number(form.maxSalary),
+        minSalary: minSal,
+        maxSalary: maxSal,
         deadline: form.deadline || null,
       }
 
@@ -225,7 +262,7 @@ function CompanyJobForm({ selectedCompany, id }) {
 
       <div className="mb-6 flex items-center gap-3 rounded-xl border border-jade-200 bg-jade-50 px-5 py-4">
         <div className="grid h-10 w-10 place-items-center rounded-lg bg-white font-semibold text-jade-800">
-          {company.name?.charAt(0).toUpperCase()}
+          {company.name?.charAt(0)?.toUpperCase() || 'C'}
         </div>
         <div>
           <p className="font-semibold">{company.name}</p>
@@ -302,6 +339,13 @@ function CompanyJobForm({ selectedCompany, id }) {
               placeholder="15000000"
               disabled={saving}
               min="0"
+              error={
+                form.minSalary !== '' &&
+                form.maxSalary !== '' &&
+                Number(form.minSalary) > Number(form.maxSalary)
+                  ? 'Lương tối thiểu không được lớn hơn lương tối đa'
+                  : null
+              }
             />
 
             <Field
@@ -314,6 +358,14 @@ function CompanyJobForm({ selectedCompany, id }) {
               disabled={saving}
               min="0"
             />
+
+            {form.minSalary !== '' &&
+              form.maxSalary !== '' &&
+              Number(form.minSalary) > Number(form.maxSalary) && (
+                <div className="sm:col-span-2 -mt-2 p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-xs font-semibold flex items-center gap-2">
+                  <span>⚠️ Lương tối thiểu ({Number(form.minSalary).toLocaleString('vi-VN')} đ) luôn luôn phải nhỏ hơn hoặc bằng lương tối đa ({Number(form.maxSalary).toLocaleString('vi-VN')} đ).</span>
+                </div>
+            )}
           </div>
         </section>
 
@@ -381,12 +433,15 @@ function CompanyJobForm({ selectedCompany, id }) {
   )
 }
 
-function Field({ label, name, value, onChange, placeholder, type = 'text', required = false, min, disabled = false }) {
+function Field({ label, name, value, onChange, placeholder, type = 'text', required = false, min, disabled = false, error }) {
   return (
     <div>
-      <label className="label">{label}</label>
+      <label className="label">
+        {label}
+        {required && <span className="text-red-500 font-bold ml-1">*</span>}
+      </label>
       <input
-        className="input disabled:bg-slate-50"
+        className={`input disabled:bg-slate-50 ${error ? 'border-red-500 focus:ring-red-500' : ''}`}
         type={type}
         name={name}
         value={value}
@@ -396,6 +451,7 @@ function Field({ label, name, value, onChange, placeholder, type = 'text', requi
         min={min}
         disabled={disabled}
       />
+      {error && <p className="text-xs text-red-500 mt-1 font-medium">{error}</p>}
     </div>
   )
 }
@@ -403,7 +459,10 @@ function Field({ label, name, value, onChange, placeholder, type = 'text', requi
 function SelectField({ label, name, value, onChange, options, placeholder, required = false, disabled = false }) {
   return (
     <div>
-      <label className="label">{label}</label>
+      <label className="label">
+        {label}
+        {required && <span className="text-red-500 font-bold ml-1">*</span>}
+      </label>
       <select className="input disabled:bg-slate-50" name={name} value={value} onChange={onChange} required={required} disabled={disabled}>
         <option value="">{placeholder}</option>
         {options.map((option) => (
@@ -419,7 +478,10 @@ function SelectField({ label, name, value, onChange, options, placeholder, requi
 function Area({ label, name, value, onChange, placeholder, required = false, disabled = false }) {
   return (
     <div>
-      <label className="label">{label}</label>
+      <label className="label">
+        {label}
+        {required && <span className="text-red-500 font-bold ml-1">*</span>}
+      </label>
       <textarea
         className="input min-h-36 resize-y disabled:bg-slate-50"
         name={name}
