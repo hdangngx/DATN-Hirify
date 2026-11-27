@@ -14,8 +14,9 @@ export SPRING_JPA_HIBERNATE_DDL_AUTO=validate
 export SERVER_ADDRESS=127.0.0.1
 export SERVER_PORT=8082
 export ML_HYBRID_ENABLED=true
+export ML_HYBRID_AUTOMATIC_ENABLED="${ML_HYBRID_AUTOMATIC_ENABLED:-true}"
 export ML_MODERATION_ENABLED=false
-export ML_HYBRID_BASE_URL=http://127.0.0.1:8001
+export ML_HYBRID_BASE_URL="${ML_HYBRID_BASE_URL:-http://127.0.0.1:8001}"
 export ML_HYBRID_READ_TIMEOUT_MS=30000
 export JWT_SECRET="${JWT_SECRET:-$(openssl rand -hex 32)}"
 actual_db=$(PGPASSWORD="${POSTGRES_PASSWORD:-}" psql -X -h localhost -p 5432 -U "$POSTGRES_USER" -w -d jobportal_ml_test -Atc 'SELECT current_database()')
