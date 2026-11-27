@@ -275,10 +275,12 @@ class GeminiChatServiceTest {
         when(chatPersistenceService.saveChatSession(eq("recruiter@hirify.vn"), eq(99L), anyString(), anyString()))
                 .thenAnswer(inv -> {
                     savedFullReply.set(inv.getArgument(3));
-                    completedLatch.countDown();
                     return 99L;
                 });
-        when(chatPersistenceService.getLatestAiMessageId(99L)).thenReturn(500L);
+        when(chatPersistenceService.getLatestAiMessageId(99L)).thenAnswer(inv -> {
+            completedLatch.countDown();
+            return 500L;
+        });
 
         SseEmitter emitter = localService.streamChatForRole(
                 "Cách đánh giá ứng viên phù hợp",
