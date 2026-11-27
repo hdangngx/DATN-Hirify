@@ -1,0 +1,59 @@
+{
+  "analysis_version": "0.3.0",
+  "ml": {
+    "original_token_count": 27,
+    "content_token_count": 25,
+    "covered_content_tokens": 25,
+    "special_tokens_per_window": 2,
+    "windows": [
+      {
+        "index": 0,
+        "content_token_start": 0,
+        "content_token_end_exclusive": 25,
+        "evaluated_token_count": 27,
+        "score": 0.0050346944481134415
+      }
+    ],
+    "window_count": 1,
+    "window_overlap_content_tokens": 64,
+    "prefix_window_score": 0.0050346944481134415,
+    "max_window_score": 0.0050346944481134415,
+    "max_score_window_index": 0,
+    "windows_at_or_above_en_threshold": 0,
+    "review_signal": "NO_WINDOW_SIGNAL",
+    "coverage_warning": null,
+    "full_content_covered": true,
+    "manual_review_required": true,
+    "automated_action_allowed": false,
+    "model_info": {
+      "model": "FacebookAI/xlm-roberta-base",
+      "base_revision": "e73636d4f797dec63c3081bb6ed5c7b0bb3f2089",
+      "best_epoch": 3,
+      "max_length": 256,
+      "threshold_from_english_validation": 0.5122622847557068,
+      "score_type": "weighted_softmax_uncalibrated",
+      "scope": "EXPLORATORY_EN_TRAINED_VI_UNVALIDATED",
+      "automated_action_allowed": false,
+      "device": "mps"
+    },
+    "aggregation": "max_window_score_exploratory_only",
+    "note": "English prefix threshold is not validated for windows or Vietnamese. More windows may increase false alerts. No signal does not mean SAFE. Scores are not calibrated probabilities."
+  },
+  "rules": {
+    "rule_version": "vi-text-rules-0.1.0",
+    "scope": "VI_TEXT_CUES_EXPERIMENTAL",
+    "matched_rule_count": 0,
+    "matches": [],
+    "not_evaluated": [
+      "R07_COMPANY_CONSISTENCY",
+      "R08_IMPERSONATION"
+    ],
+    "note": "Heuristic text cues only; context, quotation and negation may cause false alerts or misses. No match does not mean SAFE."
+  },
+  "review_priority": "STANDARD",
+  "priority_reasons": [],
+  "priority_policy_version": "hybrid-queue-0.1.0",
+  "manual_review_required": true,
+  "automated_action_allowed": false,
+  "note": "Experimental queue priority only; not a fraud verdict. Vietnamese effectiveness, window threshold and priority policy are unvalidated. All jobs require human review."
+}

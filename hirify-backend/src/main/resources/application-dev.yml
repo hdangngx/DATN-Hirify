@@ -85,6 +85,17 @@ app:
       base-url: ${ML_MODERATION_BASE_URL:http://127.0.0.1:8091}
       api-key: ${ML_MODERATION_API_KEY:}
       timeout-ms: ${ML_MODERATION_TIMEOUT_MS:2000}
+    hybrid-moderation:
+      enabled: ${ML_HYBRID_ENABLED:false}
+      base-url: ${ML_HYBRID_BASE_URL:http://127.0.0.1:8001}
+      connect-timeout-ms: ${ML_HYBRID_CONNECT_TIMEOUT_MS:2000}
+      read-timeout-ms: ${ML_HYBRID_READ_TIMEOUT_MS:30000}
+      automatic-enabled: ${ML_HYBRID_AUTOMATIC_ENABLED:false}
+      concurrency: ${ML_HYBRID_CONCURRENCY:1}
+      poll-ms: ${ML_HYBRID_POLL_MS:1000}
+      max-attempts: ${ML_HYBRID_MAX_ATTEMPTS:3}
+      retry-base-seconds: ${ML_HYBRID_RETRY_BASE_SECONDS:10}
+      lease-seconds: ${ML_HYBRID_LEASE_SECONDS:120}
     rate-limit:
       chat:
         enabled: ${CHAT_RATE_LIMIT_ENABLED:true}

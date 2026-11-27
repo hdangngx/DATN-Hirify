@@ -12,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.Optional;
@@ -142,4 +143,38 @@ public interface JobRepository extends JpaRepository<Job, Long> {
             @Param("status") JobStatus status,
             @Param("category") JobCategory category
     );
+
+    @Query("""
+            SELECT j
+            FROM Job j
+            LEFT JOIN FETCH j.company c
+            WHERE j.status IN :statuses
+            AND (
+                :keyword = ''
+                OR LOWER(j.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR LOWER(j.description) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR LOWER(COALESCE(j.location, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR LOWER(c.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR EXISTS (
+                    SELECT 1 FROM j.skills s
+                    WHERE LOWER(s.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                )
+            )
+            """)
+    List<Job> findForAdminModeration(
+            @Param("statuses") List<JobStatus> statuses,
+            @Param("keyword") String keyword
+    );
+
+    @Query("SELECT j FROM Job j LEFT JOIN FETCH j.company WHERE j.status = :status")
+    List<Job> findWithCompanyByStatus(@Param("status") JobStatus status);
+
+    @Query("SELECT j FROM Job j LEFT JOIN FETCH j.company WHERE j.id = :id")
+    Optional<Job> findWithCompanyById(@Param("id") Long id);
+
+    @Query("SELECT j.id, s FROM Job j JOIN j.skills s WHERE j.id IN :jobIds")
+    List<Object[]> findSkillPairsByJobIds(@Param("jobIds") Collection<Long> jobIds);
+
+    @Query("SELECT j.status, COUNT(j) FROM Job j GROUP BY j.status")
+    List<Object[]> countGroupedByStatus();
 }

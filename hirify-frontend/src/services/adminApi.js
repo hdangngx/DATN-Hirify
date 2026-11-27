@@ -1,4 +1,4 @@
-import api from './api'
+import api from './api.js'
 
 const adminApi = {
   // ==========================================
@@ -141,6 +141,34 @@ const adminApi = {
   },
 
   // ==========================================
+  // 4.1. KIỂM DUYỆT HYBRID ML (Hybrid Moderation)
+  // ==========================================
+  getHybridModerationJobs: async (params = {}, { signal } = {}) => {
+    const response = await api.get('/admin/moderation/jobs/hybrid', { params, signal })
+    return response.data?.data ?? response.data
+  },
+
+  getHybridModerationSummary: async ({ signal } = {}) => {
+    const response = await api.get('/admin/moderation/jobs/hybrid/summary', { signal })
+    return response.data?.data ?? response.data
+  },
+
+  getHybridModerationJobDetail: async (jobId, { signal } = {}) => {
+    const response = await api.get(`/admin/moderation/jobs/hybrid/${jobId}`, { signal })
+    return response.data?.data ?? response.data
+  },
+
+  getJobHybridModeration: async (jobId, { signal } = {}) => {
+    const response = await api.get(`/admin/moderation/jobs/${jobId}/hybrid`, { signal })
+    return response.data?.data ?? response.data
+  },
+
+  analyzeJobHybridModeration: async (jobId) => {
+    const response = await api.post(`/admin/moderation/jobs/${jobId}/hybrid`)
+    return response.data?.data ?? response.data
+  },
+
+  // ==========================================
   // 5. QUẢN LÝ KỸ NĂNG (Skills Management)
   // ==========================================
   getSkills: async (params) => {
@@ -177,6 +205,19 @@ const adminApi = {
   getApplications: async (params) => {
     const response = await api.get('/admin/applications', { params })
     return response
+  },
+
+  // ==========================================
+  // 8. XÁC MINH DOANH NGHIỆP (Step 9.7 R07/R08)
+  // ==========================================
+  getJobCompanyVerification: async (jobId, config = {}) => {
+    const response = await api.get(`/admin/moderation/jobs/${jobId}/company-verification`, config)
+    return response.data?.data ?? response.data
+  },
+
+  refreshJobCompanyVerification: async (jobId, config = {}) => {
+    const response = await api.post(`/admin/moderation/jobs/${jobId}/company-verification/refresh`, {}, config)
+    return response.data?.data ?? response.data
   },
 }
 

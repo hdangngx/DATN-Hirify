@@ -126,12 +126,11 @@ public class ApplicationServiceImpl implements ApplicationService {
     @Transactional(readOnly = true)
     public Page<ApplicationHistoryResponse> getMyApplications(String candidateEmail, int page, int size) {
         User user = getUserByEmail(candidateEmail);
-        CandidateInfo candidateInfo = candidateProfileRepository.findByUserId(user.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Hồ sơ ứng viên", "userId", user.getId()));
-
         Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), Sort.by("createdAt").descending());
-        return applicationRepository.findByCandidateInfoId(candidateInfo.getId(), pageable)
-                .map(this::mapToResponse);
+        return candidateProfileRepository.findByUserId(user.getId())
+                .map(candidateInfo -> applicationRepository.findByCandidateInfoId(candidateInfo.getId(), pageable)
+                        .map(this::mapToResponse))
+                .orElseGet(() -> Page.empty(pageable));
     }
 
     @Override
