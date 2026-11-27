@@ -134,10 +134,10 @@ public class RecruiterController {
             @PathVariable Long companyId,
             @PathVariable Long jobId
     ) {
-        jobService.closeJob(userPrincipal.getUsername(), companyId, jobId);
+        jobService.deleteJob(userPrincipal.getUsername(), companyId, jobId);
         return ResponseEntity.ok(
                 ApiResponse.success(
-                        "Đã đóng tin tuyển dụng",
+                        "Xóa tin tuyển dụng thành công",
                         null
                 )
         );

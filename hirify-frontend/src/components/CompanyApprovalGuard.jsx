@@ -141,9 +141,11 @@ export default function CompanyApprovalGuard({ company, reload, featureName = 't
       <div className="flex flex-wrap items-center justify-center gap-3">
         <Link
           to="/recruiter/company"
-          className="inline-flex items-center gap-2 rounded-xl bg-[#42503d] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#344030] shadow-sm transition-colors"
+          className="btn-primary inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold shadow-sm transition-colors !text-white"
+          style={{ color: '#ffffff', backgroundColor: '#2f5235' }}
         >
-          <Building2 size={16} /> Xem hồ sơ công ty
+          <Building2 size={16} style={{ color: '#ffffff' }} />
+          <span style={{ color: '#ffffff' }}>Xem hồ sơ công ty</span>
         </Link>
         {reload && (
           <button

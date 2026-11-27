@@ -27,6 +27,7 @@ import com.example.jobportal.repository.ChatSessionRepository;
 import com.example.jobportal.repository.CompanyRecruiterRepository;
 import com.example.jobportal.repository.CompanyRepository;
 import com.example.jobportal.repository.JobRepository;
+import com.example.jobportal.repository.SavedJobRepository;
 import com.example.jobportal.repository.SkillRepository;
 import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.service.AdminService;
@@ -68,6 +69,8 @@ public class AdminServiceImpl implements AdminService {
     private final ObjectMapper objectMapper = new ObjectMapper();
     @Autowired(required = false)
     private NotificationService notificationService;
+    @Autowired(required = false)
+    private SavedJobRepository savedJobRepository;
 
     private void notifyCompanyRecruiters(Company company, String title, String content,
                                          NotificationType type, Long referenceId, String referenceUrl) {
@@ -121,7 +124,24 @@ public class AdminServiceImpl implements AdminService {
         }
 
         user.setIsActive(!Boolean.TRUE.equals(user.getIsActive()));
-        return mapToUserAdminResponse(userRepository.save(user));
+        User savedUser = userRepository.save(user);
+
+        if (notificationService != null) {
+            String title = Boolean.TRUE.equals(savedUser.getIsActive()) ? "Tài khoản đã được mở khóa" : "Tài khoản đã bị tạm khóa";
+            String content = Boolean.TRUE.equals(savedUser.getIsActive())
+                    ? "Tài khoản của bạn đã được Quản trị viên kích hoạt lại. Bạn có thể sử dụng đầy đủ các tính năng."
+                    : "Tài khoản của bạn đã bị Quản trị viên tạm khóa. Vui lòng liên hệ hỗ trợ nếu cần giải đáp.";
+            notificationService.createNotification(
+                    savedUser,
+                    title,
+                    content,
+                    NotificationType.SYSTEM_ALERT,
+                    savedUser.getId(),
+                    null
+            );
+        }
+
+        return mapToUserAdminResponse(savedUser);
     }
 
     @Override
@@ -282,6 +302,9 @@ public class AdminServiceImpl implements AdminService {
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
 
+        if (savedJobRepository != null) {
+            savedJobRepository.deleteByJobId(jobId);
+        }
         applicationRepository.deleteByJobId(jobId);
         job.getSkills().clear();
         jobRepository.save(job);

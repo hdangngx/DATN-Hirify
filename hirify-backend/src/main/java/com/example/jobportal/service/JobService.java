@@ -54,4 +54,10 @@ public interface JobService {
     JobResponse getJobById(
             Long id
     );
+
+    void deleteJob(
+            String recruiterEmail,
+            Long companyId,
+            Long jobId
+    );
 }

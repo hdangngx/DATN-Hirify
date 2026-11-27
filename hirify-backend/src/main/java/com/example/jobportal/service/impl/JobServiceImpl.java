@@ -10,12 +10,15 @@ import com.example.jobportal.exception.BadRequestException;
 import com.example.jobportal.exception.JobRejectedException;
 import com.example.jobportal.exception.ResourceNotFoundException;
 import com.example.jobportal.exception.UnauthorizedException;
+import com.example.jobportal.repository.ApplicationRepository;
 import com.example.jobportal.repository.CompanyRecruiterRepository;
 import com.example.jobportal.repository.JobRepository;
+import com.example.jobportal.repository.SavedJobRepository;
 import com.example.jobportal.repository.SkillRepository;
 import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.service.JobModerationGateway;
 import com.example.jobportal.service.JobService;
+import com.example.jobportal.service.NotificationService;
 import com.example.jobportal.service.SecurityTransformerScannerService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -50,6 +54,30 @@ public class JobServiceImpl implements JobService {
     // Cổng kết nối mở rộng tới Service ML nội bộ (hirify-ml) - Tự động autowire nếu có
     @Autowired(required = false)
     private JobModerationGateway jobModerationGateway;
+
+    @Autowired(required = false)
+    private NotificationService notificationService;
+
+    @Autowired(required = false)
+    private ApplicationRepository applicationRepository;
+
+    @Autowired(required = false)
+    private SavedJobRepository savedJobRepository;
+
+    private void notifyAdmins(String title, String content, NotificationType type, Long referenceId, String referenceUrl) {
+        if (notificationService == null) return;
+        List<User> admins = userRepository.findByRole_NameAndIsActiveTrue(RoleName.ROLE_ADMIN);
+        if (admins != null) {
+            for (User admin : admins) {
+                notificationService.createNotification(admin, title, content, type, referenceId, referenceUrl);
+            }
+        }
+    }
+
+    private void notifyRecruiter(User recruiter, String title, String content, NotificationType type, Long referenceId, String referenceUrl) {
+        if (notificationService == null || recruiter == null) return;
+        notificationService.createNotification(recruiter, title, content, type, referenceId, referenceUrl);
+    }
 
     private User getUserByEmail(String email) {
         return userRepository.findByEmail(email)
@@ -88,6 +116,7 @@ public class JobServiceImpl implements JobService {
     @Override
     @Transactional(noRollbackFor = JobRejectedException.class)
     public JobResponse createJob(String recruiterEmail, Long companyId, JobCreateRequest request) {
+        validateSalaryRange(request.getMinSalary(), request.getMaxSalary());
         CompanyRecruiter membership = requireCompanyMembership(recruiterEmail, companyId);
         Company company = membership.getCompany();
 
@@ -118,12 +147,33 @@ public class JobServiceImpl implements JobService {
             throw new JobRejectedException("Tạo bài đăng thất bại: Bài đăng bị hệ thống từ chối tự động do vi phạm tiêu chuẩn an toàn ("
                     + scanResult.details() + ")");
         }
+
+        // 1. Thông báo cho Quản trị viên (Admin) duyệt tin tuyển dụng mới
+        notifyAdmins(
+                "Tin tuyển dụng mới cần duyệt",
+                "Công ty " + company.getName() + " vừa tạo tin tuyển dụng: " + savedJob.getTitle() + ". Vui lòng phê duyệt.",
+                NotificationType.JOB_STATUS,
+                savedJob.getId(),
+                "/admin/jobs"
+        );
+
+        // 2. Thông báo xác nhận cho Recruiter vừa tạo tin
+        notifyRecruiter(
+                membership.getRecruiter(),
+                "Đăng tin tuyển dụng thành công",
+                "Tin tuyển dụng '" + savedJob.getTitle() + "' đã được gửi và đang chờ Admin phê duyệt.",
+                NotificationType.JOB_STATUS,
+                savedJob.getId(),
+                "/recruiter/jobs"
+        );
+
         return mapToJobResponse(savedJob);
     }
 
     @Override
     @Transactional(noRollbackFor = JobRejectedException.class)
     public JobResponse updateJob(String recruiterEmail, Long companyId, Long jobId, JobCreateRequest request) {
+        validateSalaryRange(request.getMinSalary(), request.getMaxSalary());
         requireCompanyMembership(recruiterEmail, companyId);
         Job job = requireCompanyJob(companyId, jobId, jobRepository.findForUpdate(jobId));
 
@@ -158,6 +208,26 @@ public class JobServiceImpl implements JobService {
         job.setStatus(JobStatus.PENDING_APPROVAL);
 
         Job updatedJob = jobRepository.save(job);
+
+        // 1. Thông báo cho Admin duyệt lại tin đã chỉnh sửa
+        notifyAdmins(
+                "Tin tuyển dụng đã cập nhật",
+                "Công ty " + job.getCompany().getName() + " vừa cập nhật tin: " + job.getTitle() + ". Vui lòng phê duyệt lại.",
+                NotificationType.JOB_STATUS,
+                updatedJob.getId(),
+                "/admin/jobs"
+        );
+
+        // 2. Thông báo cho Recruiter
+        notifyRecruiter(
+                userRepository.findByEmail(recruiterEmail).orElse(null),
+                "Cập nhật tin tuyển dụng",
+                "Tin tuyển dụng '" + job.getTitle() + "' đã được cập nhật thành công và đang chờ Admin duyệt lại.",
+                NotificationType.JOB_STATUS,
+                updatedJob.getId(),
+                "/recruiter/jobs"
+        );
+
         return mapToJobResponse(updatedJob);
     }
 
@@ -188,6 +258,28 @@ public class JobServiceImpl implements JobService {
         }
         job.setStatus(status);
         Job updatedJob = jobRepository.save(job);
+
+        if (status == JobStatus.PENDING_APPROVAL) {
+            // Recruiter mở lại tin -> Báo cho Admin duyệt
+            notifyAdmins(
+                    "Tin tuyển dụng yêu cầu mở lại",
+                    "Công ty " + job.getCompany().getName() + " yêu cầu mở lại tin: " + job.getTitle() + ". Vui lòng phê duyệt.",
+                    NotificationType.JOB_STATUS,
+                    updatedJob.getId(),
+                    "/admin/jobs"
+            );
+        } else if (status == JobStatus.CLOSED) {
+            // Thông báo cho Recruiter xác nhận tin đã đóng
+            notifyRecruiter(
+                    userRepository.findByEmail(recruiterEmail).orElse(null),
+                    "Đã đóng tin tuyển dụng",
+                    "Tin tuyển dụng '" + job.getTitle() + "' đã được đóng thành công.",
+                    NotificationType.JOB_STATUS,
+                    updatedJob.getId(),
+                    "/recruiter/jobs"
+            );
+        }
+
         return mapToJobResponse(updatedJob);
     }
 
@@ -340,6 +432,18 @@ public class JobServiceImpl implements JobService {
                 .build();
     }
 
+    private void validateSalaryRange(BigDecimal minSalary, BigDecimal maxSalary) {
+        if (minSalary != null && minSalary.compareTo(BigDecimal.ZERO) < 0) {
+            throw new BadRequestException("Lương tối thiểu không được là số âm!");
+        }
+        if (maxSalary != null && maxSalary.compareTo(BigDecimal.ZERO) < 0) {
+            throw new BadRequestException("Lương tối đa không được là số âm!");
+        }
+        if (minSalary != null && maxSalary != null && minSalary.compareTo(maxSalary) > 0) {
+            throw new BadRequestException("Lương tối thiểu luôn luôn phải nhỏ hơn hoặc bằng lương tối đa!");
+        }
+    }
+
     private JobResponse mapToJobResponse(Job job) {
         Set<SkillResponse> skills = job.getSkills() == null
                 ? new HashSet<>()
@@ -370,5 +474,22 @@ public class JobServiceImpl implements JobService {
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())
                 .build();
+    }
+
+    @Override
+    @Transactional
+    public void deleteJob(String recruiterEmail, Long companyId, Long jobId) {
+        requireCompanyMembership(recruiterEmail, companyId);
+        Job job = requireCompanyJob(companyId, jobId, jobRepository.findById(jobId));
+
+        if (savedJobRepository != null) {
+            savedJobRepository.deleteByJobId(jobId);
+        }
+        if (applicationRepository != null) {
+            applicationRepository.deleteByJobId(jobId);
+        }
+        job.getSkills().clear();
+        jobRepository.save(job);
+        jobRepository.delete(job);
     }
 }

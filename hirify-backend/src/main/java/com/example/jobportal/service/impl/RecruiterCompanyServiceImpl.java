@@ -90,6 +90,28 @@ public class RecruiterCompanyServiceImpl implements RecruiterCompanyService {
                     .build();
 
             CompanyRecruiter savedMembership = companyRecruiterRepository.save(membership);
+
+            // 1. Thông báo cho Admin duyệt công ty mới
+            notifyAdmins(
+                    "Doanh nghiệp mới chờ phê duyệt",
+                    "Nhà tuyển dụng " + recruiter.getFullName() + " vừa đăng ký doanh nghiệp: " + savedCompany.getName() + ". Vui lòng phê duyệt.",
+                    NotificationType.COMPANY_STATUS,
+                    savedCompany.getId(),
+                    "/admin/companies"
+            );
+
+            // 2. Thông báo xác nhận cho Recruiter vừa tạo công ty
+            if (notificationService != null) {
+                notificationService.createNotification(
+                        recruiter,
+                        "Đăng ký công ty thành công",
+                        "Hồ sơ công ty " + savedCompany.getName() + " đã được tạo và đang chờ Admin phê duyệt.",
+                        NotificationType.COMPANY_STATUS,
+                        savedCompany.getId(),
+                        "/recruiter/company"
+                );
+            }
+
             return mapToResponse(savedMembership);
         }
 
@@ -117,6 +139,28 @@ public class RecruiterCompanyServiceImpl implements RecruiterCompanyService {
                         
                 CompanyMembershipResponse response = mapToResponse(membership);
                 response.setCompanyStatus(updatedCompany.getStatus()); // Đảm bảo trả về đúng PENDING cho Frontend
+
+                // 1. Thông báo cho Admin duyệt lại công ty đã cập nhật
+                notifyAdmins(
+                        "Doanh nghiệp cập nhật thông tin",
+                        "Doanh nghiệp " + updatedCompany.getName() + " vừa cập nhật thông tin và đang chờ phê duyệt lại.",
+                        NotificationType.COMPANY_STATUS,
+                        updatedCompany.getId(),
+                        "/admin/companies"
+                );
+
+                // 2. Thông báo xác nhận cho Recruiter
+                if (notificationService != null) {
+                    notificationService.createNotification(
+                            recruiter,
+                            "Cập nhật công ty thành công",
+                            "Thông tin công ty " + updatedCompany.getName() + " đã được lưu và đang chờ Admin duyệt lại.",
+                            NotificationType.COMPANY_STATUS,
+                            updatedCompany.getId(),
+                            "/recruiter/company"
+                    );
+                }
+
                 return response;
         }
 
@@ -211,6 +255,16 @@ public class RecruiterCompanyServiceImpl implements RecruiterCompanyService {
         return response;
     }
 
+    private void notifyAdmins(String title, String content, NotificationType type, Long referenceId, String referenceUrl) {
+        if (notificationService == null) return;
+        List<User> admins = userRepository.findByRole_NameAndIsActiveTrue(RoleName.ROLE_ADMIN);
+        if (admins != null) {
+            for (User admin : admins) {
+                notificationService.createNotification(admin, title, content, type, referenceId, referenceUrl);
+            }
+        }
+    }
+
     private void notifyMainHr(Company company, User requester) {
         if (notificationService == null) {
             return;
@@ -275,9 +329,20 @@ public class RecruiterCompanyServiceImpl implements RecruiterCompanyService {
                 CompanyRecruiterRole.HR
         );
 
-        return mapJoinRequest(
-                companyRecruiterRepository.save(membership)
-        );
+        CompanyRecruiter saved = companyRecruiterRepository.save(membership);
+        if (notificationService != null && saved.getRecruiter() != null) {
+            String compName = saved.getCompany() != null ? saved.getCompany().getName() : "công ty";
+            notificationService.createNotification(
+                    saved.getRecruiter(),
+                    "Yêu cầu gia nhập được chấp thuận",
+                    "Chúc mừng! Yêu cầu gia nhập " + compName + " của bạn đã được phê duyệt.",
+                    NotificationType.HR_REQUEST,
+                    companyId,
+                    "/recruiter/company"
+            );
+        }
+
+        return mapJoinRequest(saved);
     }
 
     @Override
@@ -304,9 +369,20 @@ public class RecruiterCompanyServiceImpl implements RecruiterCompanyService {
                 CompanyRecruiterStatus.REJECTED
         );
 
-        return mapJoinRequest(
-                companyRecruiterRepository.save(membership)
-        );
+        CompanyRecruiter saved = companyRecruiterRepository.save(membership);
+        if (notificationService != null && saved.getRecruiter() != null) {
+            String compName = saved.getCompany() != null ? saved.getCompany().getName() : "công ty";
+            notificationService.createNotification(
+                    saved.getRecruiter(),
+                    "Yêu cầu gia nhập bị từ chối",
+                    "Yêu cầu gia nhập " + compName + " của bạn đã bị từ chối.",
+                    NotificationType.HR_REQUEST,
+                    companyId,
+                    "/recruiter/company"
+            );
+        }
+
+        return mapJoinRequest(saved);
     }
 
     private void requireMainHr(

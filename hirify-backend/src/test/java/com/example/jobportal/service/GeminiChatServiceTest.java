@@ -346,8 +346,6 @@ class GeminiChatServiceTest {
                     completedLatch.countDown();
                     return 101L;
                 });
-        when(chatPersistenceService.getLatestAiMessageId(101L)).thenReturn(501L);
-
         SseEmitter emitter = localService.streamChatForRole(
                 "Viết JD tuyển dụng Java Backend Developer",
                 "ADMIN",
