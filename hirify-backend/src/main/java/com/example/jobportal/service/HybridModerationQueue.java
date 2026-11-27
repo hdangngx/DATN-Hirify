@@ -6,6 +6,8 @@ import com.example.jobportal.exception.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
@@ -54,6 +56,7 @@ public class HybridModerationQueue {
     public record Automation(Long taskId, String state, int attemptCount, int retryCount, int maxAttempts,
             Instant requestedAt, Instant lastAttemptAt, Instant lastAnalyzedAt, Instant nextAttemptAt, String lastErrorCode,
             String lastError, String policyVersion) {}
+    public record TaskKey(long jobId, String contentHash) {}
     public record Claim(long id, long jobId, String contentHash, String token, int attempt) {}
     private record Task(Automation view, Long assessmentId) {}
 
@@ -101,6 +104,28 @@ public class HybridModerationQueue {
             WHERE t.job_id=? AND t.content_hash=? AND t.policy_version=?
             """,(r,n)->task(r),jobId,hash,POLICY);
         return rows.isEmpty()?null:rows.get(0).view();
+    }
+
+    public Map<TaskKey, Automation> statuses(Collection<Long> jobIds) {
+        if (!isEnabled() || jobIds == null || jobIds.isEmpty()) return Map.of();
+        NamedParameterJdbcTemplate named = new NamedParameterJdbcTemplate(jdbc);
+        List<Long> ids = new ArrayList<>(jobIds);
+        Map<TaskKey, Automation> result = new HashMap<>();
+        for (int start = 0; start < ids.size(); start += 500) {
+            List<Long> batch = ids.subList(start, Math.min(start + 500, ids.size()));
+            var params = new MapSqlParameterSource()
+                    .addValue("policy", POLICY)
+                    .addValue("jobIds", batch);
+            named.query("""
+                    SELECT t.*, a.created_at AS last_analyzed_at
+                    FROM job_moderation_tasks t
+                    LEFT JOIN job_moderation_assessments a ON a.id = t.assessment_id
+                    WHERE t.policy_version = :policy AND t.job_id IN (:jobIds)
+                    """, params, r -> {
+                result.put(new TaskKey(r.getLong("job_id"), r.getString("content_hash")), task(r).view());
+            });
+        }
+        return result;
     }
     private Task task(ResultSet r) throws SQLException {
         return new Task(new Automation(r.getLong("id"),r.getString("state"),r.getInt("attempt_count"),

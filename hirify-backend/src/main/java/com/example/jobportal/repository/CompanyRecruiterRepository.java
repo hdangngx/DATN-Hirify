@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -24,4 +25,10 @@ public interface CompanyRecruiterRepository extends JpaRepository<CompanyRecruit
     @Modifying
     @Query("DELETE FROM CompanyRecruiter cr WHERE cr.company.id = :companyId")
     void deleteByCompanyId(@Param("companyId") Long companyId);
+
+    @Query("SELECT cr FROM CompanyRecruiter cr JOIN FETCH cr.recruiter WHERE cr.company.id IN :companyIds AND cr.status = :status")
+    List<CompanyRecruiter> findWithRecruiterByCompanyIdsAndStatus(
+            @Param("companyIds") Collection<Long> companyIds,
+            @Param("status") CompanyRecruiterStatus status
+    );
 }

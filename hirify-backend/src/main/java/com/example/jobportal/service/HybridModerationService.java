@@ -86,22 +86,31 @@ public class HybridModerationService {
             Job job = find(jobId);
             String contentHash = hash(text(job));
             var automation = queue == null ? null : queue.status(jobId, contentHash);
-            if (automation != null && !"COMPLETED".equals(automation.state())) {
-                String status = Set.of("FAILED", "RETRY_PENDING").contains(automation.state()) ? "UNAVAILABLE" : "NOT_ANALYZED";
-                return new View(null, jobId, contentHash, status,
+            JobModerationAssessment assessmentRow = (automation == null || "COMPLETED".equals(automation.state()))
+                    ? assessments.findFirstByJob_IdAndContentHashAndPolicyVersionOrderByIdDesc(jobId, contentHash, HybridModerationQueue.POLICY).orElse(null)
+                    : null;
+            return resolveView(jobId, contentHash, automation, assessmentRow, client.isEnabled(), mapper);
+        }));
+    }
+
+    static View resolveView(Long jobId, String contentHash, HybridModerationQueue.Automation automation,
+                            JobModerationAssessment assessmentRow, boolean clientEnabled, ObjectMapper mapper) {
+        if (automation != null && !"COMPLETED".equals(automation.state())) {
+            String status = Set.of("FAILED", "RETRY_PENDING").contains(automation.state()) ? "UNAVAILABLE" : "NOT_ANALYZED";
+            return new View(null, jobId, contentHash, status,
                     automation.lastError() == null
-                        ? ("STALE".equals(automation.state()) ? "Analysis no longer applies; manual decision is unchanged." : "Analysis queued; manual review remains available.")
-                        : automation.lastError(),
+                            ? ("STALE".equals(automation.state()) ? "Analysis no longer applies; manual decision is unchanged." : "Analysis queued; manual review remains available.")
+                            : automation.lastError(),
                     null, automation.lastAnalyzedAt() == null ? null : LocalDateTime.ofInstant(automation.lastAnalyzedAt(), java.time.ZoneOffset.UTC),
                     true, false, automation);
-            }
-            View current = assessments.findFirstByJob_IdAndContentHashAndPolicyVersionOrderByIdDesc(jobId, contentHash, HybridModerationQueue.POLICY)
-                    .map(row -> view(row, jobId))
-                    .orElseGet(() -> empty(jobId, contentHash, client.isEnabled() ? "NOT_ANALYZED" : "DISABLED",
-                            "No assessment for the current job content."));
-            return new View(current.assessmentId(), current.jobId(), current.contentHash(), current.analysisStatus(),
-                current.message(), current.assessment(), current.analyzedAt(), true, false, automation);
-        }));
+        }
+        if (assessmentRow != null) {
+            View parsed = view(assessmentRow, jobId, mapper);
+            return new View(parsed.assessmentId(), parsed.jobId(), parsed.contentHash(), parsed.analysisStatus(),
+                    parsed.message(), parsed.assessment(), parsed.analyzedAt(), true, false, automation);
+        }
+        return empty(jobId, contentHash, clientEnabled ? "NOT_ANALYZED" : "DISABLED",
+                "No assessment for the current job content.");
     }
 
     private Job find(Long id) {
@@ -127,6 +136,10 @@ public class HybridModerationService {
         catch (JsonProcessingException ex) { throw new IllegalStateException("Cannot serialize hybrid assessment"); }
     }
     private View view(JobModerationAssessment row, Long jobId) {
+        return view(row, jobId, mapper);
+    }
+
+    private static View view(JobModerationAssessment row, Long jobId, ObjectMapper mapper) {
         try {
             var a = row.getResultJson() == null ? null : mapper.readValue(row.getResultJson(), HybridModerationClient.Assessment.class);
             return new View(row.getId(), jobId, row.getContentHash(), row.getAnalysisStatus(), row.getMessage(),
