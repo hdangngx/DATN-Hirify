@@ -25,6 +25,9 @@ public class JobModerationAssessment {
     private Job job;
     @Column(name = "content_hash", nullable = false, length = 64)
     private String contentHash;
+    @Builder.Default
+    @Column(name = "policy_version", nullable = false, length = 160)
+    private String policyVersion = "legacy";
     @Column(name = "analysis_status", nullable = false, length = 24)
     private String analysisStatus;
     @Column(nullable = false, length = 255)

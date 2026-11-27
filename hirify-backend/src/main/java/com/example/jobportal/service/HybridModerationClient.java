@@ -10,6 +10,8 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.client.RestClientException;
+import com.fasterxml.jackson.core.JsonProcessingException;
 
 import java.net.URI;
 import java.util.ArrayList;
@@ -50,7 +52,11 @@ public class HybridModerationClient {
                              int originalTokenCount, int coveredContentTokens, boolean fullContentCovered,
                              ModelInfo modelInfo, String ruleVersion, List<RuleHit> ruleHits,
                              String reviewPriority, List<String> priorityReasons, String priorityPolicyVersion) {}
-    public record Result(String status, String message, Assessment assessment) {
+    public record Result(String status, String message, Assessment assessment, boolean retryable, String errorCode) {
+        public Result(String status, String message, Assessment assessment) { this(status,message,assessment,false,null); }
+        public static Result failed(String code, String message, boolean retryable) {
+            return new Result("UNAVAILABLE",message,null,retryable,code);
+        }
         public static Result unavailable(String message) { return new Result("UNAVAILABLE", message, null); }
         public static Result disabled() { return new Result("DISABLED", "Hybrid moderation is disabled.", null); }
         public static Result completed(Assessment assessment) {
@@ -64,22 +70,28 @@ public class HybridModerationClient {
         if (!enabled) return Result.disabled();
         // Deliberate conservative local input limit; never truncate the submitted content.
         if (text == null || text.isBlank() || text.length() < 3 || text.length() > 20000) {
-            return Result.unavailable("Job text is blank or exceeds the supported input limit.");
+            return Result.failed("INVALID_INPUT", "Job text is blank or exceeds the supported input limit.", false);
         }
         try {
             URI endpoint = localEndpoint(baseUrl);
             String body = client.post().uri(endpoint)
                     .contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON)
                     .body(Map.of("text", text)).retrieve().body(String.class);
-            if (body == null || body.length() > 1000000) return Result.unavailable("Invalid ML response.");
+            if (body == null || body.length() > 1000000) return Result.failed("INVALID_RESPONSE", "Invalid ML response.", false);
             return Result.completed(parse(mapper.readTree(body)));
         } catch (RestClientResponseException ex) {
             log.warn("Hybrid moderation unavailable: HTTP {}", ex.getStatusCode().value());
-            return Result.unavailable("ML service returned HTTP " + ex.getStatusCode().value() + ".");
+            int status = ex.getStatusCode().value();
+            return Result.failed("HTTP_" + status, "ML service returned HTTP " + status + ".",
+                    status == 408 || status == 429 || status >= 500);
+        } catch (JsonProcessingException | IllegalArgumentException ex) {
+            return Result.failed("INVALID_RESPONSE", "ML service returned an incompatible response.", false);
+        } catch (RestClientException ex) {
+            return Result.failed("TRANSPORT_ERROR", "ML service unavailable or request timed out.", true);
         } catch (Exception ex) {
             // Never include job text, a response body, or secrets in logs or public errors.
             log.warn("Hybrid moderation unavailable: {}", ex.getClass().getSimpleName());
-            return Result.unavailable("ML service unavailable or returned an incompatible response.");
+            return Result.failed("INTERNAL_ERROR", "ML service unavailable or returned an incompatible response.", false);
         }
     }
 

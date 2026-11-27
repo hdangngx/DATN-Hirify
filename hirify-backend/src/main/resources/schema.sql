@@ -184,6 +184,7 @@ CREATE TABLE IF NOT EXISTS job_moderation_assessments (
     id BIGSERIAL PRIMARY KEY,
     job_id BIGINT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
     content_hash VARCHAR(64) NOT NULL,
+    policy_version VARCHAR(160) NOT NULL DEFAULT 'legacy',
     analysis_status VARCHAR(24) NOT NULL,
     message VARCHAR(255) NOT NULL,
     ml_score DOUBLE PRECISION,

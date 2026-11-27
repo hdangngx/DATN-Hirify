@@ -461,6 +461,9 @@ public class AdminServiceImpl implements AdminService {
                 .build();
     }
 
+    @org.springframework.beans.factory.annotation.Value("${app.ai.hybrid-moderation.enabled:false}")
+    private boolean hybridModerationEnabled;
+
     private JobResponse mapToJobResponse(Job job) {
         Set<SkillResponse> skills = job.getSkills() == null ? new HashSet<>() :
                 job.getSkills().stream()
@@ -469,7 +472,9 @@ public class AdminServiceImpl implements AdminService {
 
         // Quét an toàn nội dung bài đăng để tính điểm tin cậy cho Admin
         SecurityTransformerScannerService.SecurityResult result = 
-                securityScannerService.scanContent((job.getTitle() != null ? job.getTitle() : "") + " " + (job.getDescription() != null ? job.getDescription() : ""), null);
+                hybridModerationEnabled
+                    ? securityScannerService.scanJobForHybrid((job.getTitle() != null ? job.getTitle() : "") + " " + (job.getDescription() != null ? job.getDescription() : ""))
+                    : securityScannerService.scanContent((job.getTitle() != null ? job.getTitle() : "") + " " + (job.getDescription() != null ? job.getDescription() : ""), null);
         double trustScore = Math.round((1.0 - result.score()) * 100.0);
 
         return JobResponse.builder()

@@ -307,11 +307,11 @@ class JobModerationSecurityRegressionTest {
     void hybridPreservesIndependentSecurityScanner(SecurityRiskLevel risk) {
         ReflectionTestUtils.setField(jobService, "hybridModerationEnabled", true);
         var scan = new SecurityTransformerScannerService.SecurityResult(risk, 0.8, "Existing scanner");
-        when(securityScannerService.scanContent(anyString(), isNull())).thenReturn(scan);
+        when(securityScannerService.scanJobForHybrid(anyString())).thenReturn(scan);
         SecurityTransformerScannerService.SecurityResult result =
                 ReflectionTestUtils.invokeMethod(jobService, "assess", safeRequest());
         assertThat(result).isSameAs(scan);
-        verify(securityScannerService).scanContent(anyString(), isNull());
+        verify(securityScannerService).scanJobForHybrid(anyString());
         verifyNoInteractions(jobModerationGateway);
     }
 }

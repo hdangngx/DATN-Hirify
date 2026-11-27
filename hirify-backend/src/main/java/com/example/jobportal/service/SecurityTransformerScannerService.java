@@ -50,6 +50,9 @@ public class SecurityTransformerScannerService {
             "(?i)(casino|cá\\s+độ|cá\\s+cược|nhà\\s+cái|click\\s+here\\s+to\\s+win|kiếm\\s+tiền\\s+nhanh|việc\\s+nhẹ\\s+lương\\s+cao|nạp\\s+tiền|rút\\s+tiền|chuyển\\s+khoản\\s+đặt\\s+cọc)"
     );
 
+    private static final Pattern RECRUITMENT_CUE_PATTERN = Pattern.compile(
+            "(?iu)(thu\\s+phí|đóng\\s+phí|đặt\\s+cọc|ký\\s+quỹ|nạp\\s+tiền|việc\\s+nhẹ\\s+lương\\s+cao)");
+
     // 5. Pattern phát hiện chuỗi Base64 dài nghi vấn (Base64 Smuggling)
     private static final Pattern BASE64_CANDIDATE_PATTERN = Pattern.compile(
             "([A-Za-z0-9+/]{28,}={0,2})"
@@ -61,6 +64,15 @@ public class SecurityTransformerScannerService {
      * Tự động quét CV / Nội dung bài đăng / Tin nhắn bằng Mô hình An toàn Đa lớp
      */
     public SecurityResult scanContent(String textContent, byte[] fileBytes) {
+        return scan(textContent, fileBytes, false);
+    }
+
+    /** Job-only Hybrid policy: recruitment cues require review; technical threats still block. */
+    public SecurityResult scanJobForHybrid(String textContent) {
+        return scan(textContent, null, true);
+    }
+
+    private SecurityResult scan(String textContent, byte[] fileBytes, boolean hybridJob) {
         List<String> detectedDetails = new ArrayList<>();
         double maxRiskScore = 0.05; // Mức điểm mặc định an toàn
 
@@ -100,9 +112,10 @@ public class SecurityTransformerScannerService {
             }
 
             // 7. Kiểm tra Spam / Quảng cáo rác / Lừa đảo
-            if (SPAM_PHISHING_PATTERN.matcher(normalizedContent).find()) {
-                maxRiskScore = Math.max(maxRiskScore, 0.85);
-                detectedDetails.add("Từ khóa Spam/Lừa đảo nghiêm trọng");
+            if (SPAM_PHISHING_PATTERN.matcher(normalizedContent).find()
+                    || (hybridJob && RECRUITMENT_CUE_PATTERN.matcher(normalizedContent).find())) {
+                maxRiskScore = Math.max(maxRiskScore, hybridJob ? 0.60 : 0.85);
+                detectedDetails.add(hybridJob ? "Dấu hiệu tuyển dụng cần Admin xem xét" : "Từ khóa Spam/Lừa đảo nghiêm trọng");
             }
         }
 

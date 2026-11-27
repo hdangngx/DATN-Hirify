@@ -68,4 +68,19 @@ class HybridModerationClientTest {
             assertThat(result.assessment()).isNull();
         } finally { server.stop(0); }
     }
+    @Test void classifiesHttpFailuresForBoundedRetries() throws Exception {
+        for (int status : new int[]{400, 401, 422, 408, 429, 500, 503}) {
+            var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            server.createContext("/v3/analyze", e -> {
+                e.getRequestBody().readAllBytes(); e.sendResponseHeaders(status, -1); e.close();
+            }); server.start();
+            try {
+                var client = new HybridModerationClient(mapper, true, "http://127.0.0.1:"+server.getAddress().getPort(), 100, 100);
+                var result = client.analyze("test classification");
+                assertThat(result.assessment()).isNull();
+                assertThat(result.retryable()).isEqualTo(status == 408 || status == 429 || status >= 500);
+                assertThat(result.errorCode()).isEqualTo("HTTP_"+status);
+            } finally { server.stop(0); }
+        }
+    }
 }

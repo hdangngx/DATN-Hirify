@@ -56,7 +56,10 @@ public class JobServiceImpl implements JobService {
     @Autowired(required = false)
     private JobModerationGateway jobModerationGateway;
 
-    // Hybrid runs separately via the admin review API; never route its scores into legacy auto-rejection.
+    @Autowired(required = false)
+    private com.example.jobportal.service.HybridModerationQueue hybridQueue;
+
+    // Hybrid runs via a durable queue; never route its scores into legacy auto-rejection.
     @Value("${app.ai.hybrid-moderation.enabled:false}")
     private boolean hybridModerationEnabled;
 
@@ -153,6 +156,8 @@ public class JobServiceImpl implements JobService {
                     + scanResult.details() + ")");
         }
 
+        if (hybridQueue != null) hybridQueue.enqueue(savedJob);
+
         // 1. Thông báo cho Quản trị viên (Admin) duyệt tin tuyển dụng mới
         notifyAdmins(
                 "Tin tuyển dụng mới cần duyệt",
@@ -214,6 +219,8 @@ public class JobServiceImpl implements JobService {
 
         Job updatedJob = jobRepository.save(job);
 
+        if (hybridQueue != null) hybridQueue.enqueue(updatedJob);
+
         // 1. Thông báo cho Admin duyệt lại tin đã chỉnh sửa
         notifyAdmins(
                 "Tin tuyển dụng đã cập nhật",
@@ -265,6 +272,7 @@ public class JobServiceImpl implements JobService {
         Job updatedJob = jobRepository.save(job);
 
         if (status == JobStatus.PENDING_APPROVAL) {
+            if (hybridQueue != null) hybridQueue.enqueue(updatedJob);
             // Recruiter mở lại tin -> Báo cho Admin duyệt
             notifyAdmins(
                     "Tin tuyển dụng yêu cầu mở lại",
@@ -372,7 +380,8 @@ public class JobServiceImpl implements JobService {
                 + (request.getBenefits() != null ? request.getBenefits() : "");
 
         SecurityTransformerScannerService.SecurityResult scanResult =
-                securityScannerService.scanContent(fullJobContent, null);
+                hybridModerationEnabled ? securityScannerService.scanJobForHybrid(fullJobContent)
+                    : securityScannerService.scanContent(fullJobContent, null);
 
         // 2. KẾT NỐI MỞ RỘNG VỚI MODULE ML NỘI BỘ (Mục 6.1)
         if (!hybridModerationEnabled && jobModerationGateway != null) {

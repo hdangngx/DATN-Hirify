@@ -21,9 +21,12 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.Objects;
+import java.util.Set;
 
 @Service
 public class HybridModerationService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private HybridModerationQueue queue;
     private final JobRepository jobs;
     private final JobModerationAssessmentRepository assessments;
     private final HybridModerationClient client;
@@ -46,11 +49,12 @@ public class HybridModerationService {
 
     public record View(Long assessmentId, Long jobId, String contentHash, String analysisStatus, String message,
                        HybridModerationClient.Assessment assessment, LocalDateTime analyzedAt,
-                       boolean manualReviewRequired, boolean automatedActionAllowed) {}
+                       boolean manualReviewRequired, boolean automatedActionAllowed, HybridModerationQueue.Automation automation) {}
     private record Snapshot(String text, String hash) {}
 
     /** No database lock or transaction while waiting for HTTP. */
     public View analyzePendingJob(Long jobId) {
+        if (queue != null && queue.isEnabled()) { queue.request(jobId); return latest(jobId); }
         Snapshot snapshot = Objects.requireNonNull(read.execute(tx -> {
             Job job = find(jobId);
             requirePending(job);
@@ -68,7 +72,7 @@ public class HybridModerationService {
             }
             var a = result.assessment();
             JobModerationAssessment row = JobModerationAssessment.builder()
-                    .job(current).contentHash(snapshot.hash()).analysisStatus(result.status()).message(result.message())
+                    .job(current).contentHash(snapshot.hash()).policyVersion(HybridModerationQueue.POLICY).analysisStatus(result.status()).message(result.message())
                     .mlScore(a == null ? null : a.mlScore()).reviewPriority(a == null ? null : a.reviewPriority())
                     .analysisVersion(a == null ? null : a.analysisVersion()).resultJson(serialize(a))
                     .createdAt(LocalDateTime.now(Clock.systemUTC())).build();
@@ -81,10 +85,22 @@ public class HybridModerationService {
         return Objects.requireNonNull(read.execute(tx -> {
             Job job = find(jobId);
             String contentHash = hash(text(job));
-            return assessments.findFirstByJob_IdAndContentHashOrderByIdDesc(jobId, contentHash)
+            var automation = queue == null ? null : queue.status(jobId, contentHash);
+            if (automation != null && !"COMPLETED".equals(automation.state())) {
+                String status = Set.of("FAILED", "RETRY_PENDING").contains(automation.state()) ? "UNAVAILABLE" : "NOT_ANALYZED";
+                return new View(null, jobId, contentHash, status,
+                    automation.lastError() == null
+                        ? ("STALE".equals(automation.state()) ? "Analysis no longer applies; manual decision is unchanged." : "Analysis queued; manual review remains available.")
+                        : automation.lastError(),
+                    null, automation.lastAnalyzedAt() == null ? null : LocalDateTime.ofInstant(automation.lastAnalyzedAt(), java.time.ZoneOffset.UTC),
+                    true, false, automation);
+            }
+            View current = assessments.findFirstByJob_IdAndContentHashAndPolicyVersionOrderByIdDesc(jobId, contentHash, HybridModerationQueue.POLICY)
                     .map(row -> view(row, jobId))
                     .orElseGet(() -> empty(jobId, contentHash, client.isEnabled() ? "NOT_ANALYZED" : "DISABLED",
                             "No assessment for the current job content."));
+            return new View(current.assessmentId(), current.jobId(), current.contentHash(), current.analysisStatus(),
+                current.message(), current.assessment(), current.analyzedAt(), true, false, automation);
         }));
     }
 
@@ -114,10 +130,10 @@ public class HybridModerationService {
         try {
             var a = row.getResultJson() == null ? null : mapper.readValue(row.getResultJson(), HybridModerationClient.Assessment.class);
             return new View(row.getId(), jobId, row.getContentHash(), row.getAnalysisStatus(), row.getMessage(),
-                    a, row.getCreatedAt(), true, false);
+                    a, row.getCreatedAt(), true, false, null);
         } catch (JsonProcessingException ex) { throw new IllegalStateException("Stored hybrid assessment is invalid"); }
     }
     private static View empty(Long id, String hash, String status, String message) {
-        return new View(null, id, hash, status, message, null, null, true, false);
+        return new View(null, id, hash, status, message, null, null, true, false, null);
     }
 }
