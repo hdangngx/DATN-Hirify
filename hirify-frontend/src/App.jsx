@@ -10,6 +10,7 @@ import Jobs from './pages/public/Jobs'
 import JobDetail from './pages/public/JobDetail'
 import Companies from './pages/public/Companies'
 import CompanyDetail from './pages/public/CompanyDetail'
+import { AboutPage, PrivacyPage, TermsPage } from './pages/public/InfoPages'
 import Login from './pages/public/Login'
 import Register from './pages/public/Register'
 import VerifyRegistration from './pages/public/VerifyRegistration'
@@ -53,6 +54,9 @@ export default function App() {
           <Route path="jobs/:id" element={<JobDetail />} />
           <Route path="companies" element={<Companies />} />
           <Route path="companies/:id" element={<CompanyDetail />} />
+          <Route path="about" element={<AboutPage />} />
+          <Route path="terms" element={<TermsPage />} />
+          <Route path="privacy" element={<PrivacyPage />} />
         </Route>
 
         {/* Luồng Xác thực (Authentication) */}

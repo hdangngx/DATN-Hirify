@@ -45,6 +45,7 @@ import java.util.Set;
  * assessments/tasks by current job contentHash and active policy version.
  */
 @Service
+@SuppressWarnings("null")
 public class HybridModerationQueryService {
 
     private final JobRepository jobs;

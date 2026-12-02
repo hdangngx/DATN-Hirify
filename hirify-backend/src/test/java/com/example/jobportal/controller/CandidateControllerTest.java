@@ -23,6 +23,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.List;
 
@@ -95,6 +96,28 @@ class CandidateControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.id").value(10))
                 .andExpect(jsonPath("$.data.parsingStatus").value("SUCCESS"));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/candidate/resumes/upload - Vượt quá 5MB trả về HTTP 400 (DEF-01 / TC-CAND-08)")
+    void uploadResume_MaxUploadSizeExceeded_Returns400() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "oversize.pdf",
+                "application/pdf",
+                "%PDF-1.4 content".getBytes()
+        );
+
+        when(candidateService.uploadResume(any(), eq("CV Quá Lớn"), eq(false), any()))
+                .thenThrow(new MaxUploadSizeExceededException(5L * 1024 * 1024));
+
+        mockMvc.perform(multipart("/api/v1/candidate/resumes/upload")
+                .file(file)
+                .param("title", "CV Quá Lớn")
+                .param("isDefault", "false"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("CV không được vượt quá 5 MB"));
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.example.jobportal.service.impl;
 
+import com.example.jobportal.dto.request.ChangePasswordRequest;
 import com.example.jobportal.dto.request.LoginRequest;
 import com.example.jobportal.dto.request.RegisterRequest;
 import com.example.jobportal.dto.response.AuthResponse;
@@ -168,6 +169,26 @@ class AuthServiceImplTest {
         assertThatThrownBy(() -> authService.register(request))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("Email đã được sử dụng!");
+    }
+
+    @Test
+    @DisplayName("Đổi mật khẩu thu hồi refreshToken cũ (DEF-02 / TC-REG-01)")
+    void changePassword_ClearsRefreshToken() {
+        sampleUser.setRefreshToken("old_refresh_token");
+        ChangePasswordRequest request = new ChangePasswordRequest();
+        request.setCurrentPassword("Password123!");
+        request.setNewPassword("NewPass123!");
+
+        when(userRepository.findByEmail("candidate@hirify.vn")).thenReturn(Optional.of(sampleUser));
+        when(passwordEncoder.matches("Password123!", "encoded_password")).thenReturn(true);
+        when(passwordEncoder.matches("NewPass123!", "encoded_password")).thenReturn(false);
+        when(passwordEncoder.encode("NewPass123!")).thenReturn("encoded_new_password");
+
+        authService.changePassword("candidate@hirify.vn", request);
+
+        assertThat(sampleUser.getPassword()).isEqualTo("encoded_new_password");
+        assertThat(sampleUser.getRefreshToken()).isNull();
+        verify(userRepository).save(sampleUser);
     }
 
     @Test

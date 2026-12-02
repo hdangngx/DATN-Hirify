@@ -34,6 +34,15 @@ export default function PublicLayout() {
     navigate('/', { viewTransition: true })
   }
 
+  const handleRoleLinkClick = (event, item) => {
+    if (!item.role) return
+    if (user?.role === item.role) return
+
+    event.preventDefault()
+    const loginPath = item.role === 'recruiter' ? '/login?role=recruiter' : '/login'
+    navigate(loginPath, { viewTransition: true, state: { from: item.to, switchRole: item.role } })
+  }
+
   return (
     <div className="public-layout public-redesign min-h-screen bg-canvas">
       <a href="#public-content" className="market-skip">Đến nội dung chính</a>
@@ -128,9 +137,33 @@ export default function PublicLayout() {
             <Logo inverse />
             <p className="mt-5 max-w-sm text-base leading-7 text-[#bdc4ba]">Nền tảng tuyển dụng giúp ứng viên và doanh nghiệp kết nối rõ ràng, thuận tiện và hiệu quả hơn.</p>
           </div>
-          <FooterColumn title="Ứng viên" items={[[ 'Tìm việc', '/jobs'], ['Quản lý CV', '/candidate/cv'], ['Việc làm gợi ý', '/candidate/recommendations']]} />
-          <FooterColumn title="Nhà tuyển dụng" items={[[ 'Đăng tin tuyển dụng', '/login?role=recruiter'], ['Danh sách công ty', '/companies'], ['Quản lý ứng viên', '/login?role=recruiter']]} />
-          <FooterColumn title="Hirify" items={[[ 'Về chúng tôi', '/' ], [ 'Điều khoản sử dụng', '/' ], [ 'Chính sách bảo mật', '/' ]]} />
+          <FooterColumn
+            title="Ứng viên"
+            onItemClick={handleRoleLinkClick}
+            items={[
+              { label: 'Tìm việc', to: '/jobs' },
+              { label: 'Quản lý CV', to: '/candidate/cv', role: 'candidate' },
+              { label: 'Việc làm gợi ý', to: '/candidate/recommendations', role: 'candidate' },
+            ]}
+          />
+          <FooterColumn
+            title="Nhà tuyển dụng"
+            onItemClick={handleRoleLinkClick}
+            items={[
+              { label: 'Đăng tin tuyển dụng', to: '/recruiter/jobs/new', role: 'recruiter' },
+              { label: 'Danh sách công ty', to: '/companies' },
+              { label: 'Quản lý ứng viên', to: '/recruiter/applications', role: 'recruiter' },
+            ]}
+          />
+          <FooterColumn
+            title="Hirify"
+            onItemClick={handleRoleLinkClick}
+            items={[
+              { label: 'Về chúng tôi', to: '/about' },
+              { label: 'Điều khoản sử dụng', to: '/terms' },
+              { label: 'Chính sách bảo mật', to: '/privacy' },
+            ]}
+          />
         </div>
         <div className="border-t border-white/10 py-5 text-center text-base text-[#aeb6aa]">© 2026 Hirify. All rights reserved.</div>
       </footer>
@@ -138,12 +171,22 @@ export default function PublicLayout() {
   )
 }
 
-function FooterColumn({ title, items }) {
+function FooterColumn({ title, items, onItemClick }) {
   return (
     <div>
       <h4 className="text-base font-semibold text-white">{title}</h4>
       <div className="mt-4 grid gap-3 text-base text-[#bdc4ba]">
-        {items.map(([label, to]) => <Link viewTransition key={label} to={to} className="transition-colors hover:text-white">{label}</Link>)}
+        {items.map((item) => (
+          <Link
+            viewTransition
+            key={item.label}
+            to={item.to}
+            onClick={(event) => onItemClick?.(event, item)}
+            className="transition-colors hover:text-white"
+          >
+            {item.label}
+          </Link>
+        ))}
       </div>
     </div>
   )
