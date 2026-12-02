@@ -22,6 +22,7 @@ import java.util.Set;
 
 /** Local, experimental v3 contract. Never maps a score to a fraud verdict. */
 @Service
+@SuppressWarnings("null")
 public class HybridModerationClient {
     private static final Logger log = LoggerFactory.getLogger(HybridModerationClient.class);
     private static final Set<String> RULE_IDS = Set.of("R01", "R02", "R03", "R04", "R05", "R06");

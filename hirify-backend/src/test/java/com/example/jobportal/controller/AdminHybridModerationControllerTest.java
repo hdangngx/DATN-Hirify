@@ -21,7 +21,6 @@ import com.example.jobportal.repository.UserRepository;
 import com.example.jobportal.security.UserPrincipal;
 import com.example.jobportal.service.HybridModerationClient;
 import com.example.jobportal.service.HybridModerationQueue;
-import com.example.jobportal.service.HybridModerationService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

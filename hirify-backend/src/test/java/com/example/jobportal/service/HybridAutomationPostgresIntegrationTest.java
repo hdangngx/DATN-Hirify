@@ -29,6 +29,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
 import static org.assertj.core.api.Assertions.*;
 
+@SuppressWarnings("null")
 @EnabledIfEnvironmentVariable(named="HIRIFY_LIVE_AUTOMATION_TEST",matches="true")
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={
  "server.address=127.0.0.1","spring.profiles.active=default",

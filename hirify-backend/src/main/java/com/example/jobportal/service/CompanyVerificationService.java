@@ -36,6 +36,7 @@ import java.util.Set;
  * Never alters XLM-R scores, R01-R06 rule hits, queue state, or job approval status.
  */
 @Service
+@SuppressWarnings("null")
 public class CompanyVerificationService {
 
     public static final String RULE_R07 = "R07";

@@ -24,6 +24,7 @@ import java.util.*;
 import java.util.concurrent.Executors;
 import static org.assertj.core.api.Assertions.*;
 
+@SuppressWarnings("null")
 /** Opt-in: requires an already restored and migrated local jobportal_ml_test database.
  * Starts a real loopback Spring HTTP server; never initializes or updates database schema.
  * Synthetic fixtures are retained only in the explicitly named test database for audit.

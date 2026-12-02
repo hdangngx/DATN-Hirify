@@ -24,6 +24,7 @@ import java.util.Objects;
 import java.util.Set;
 
 @Service
+@SuppressWarnings("null")
 public class HybridModerationService {
     @org.springframework.beans.factory.annotation.Autowired
     private HybridModerationQueue queue;

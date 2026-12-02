@@ -23,6 +23,7 @@ import java.util.*;
  * late results after lease recovery; no remote exactly-once guarantee is assumed.
  */
 @Service
+@SuppressWarnings("null")
 public class HybridModerationQueue {
     public static final String POLICY = "input-v1:xlmr-epoch3:v0.3.0:vi-text-rules-0.1.0:hybrid-queue-0.1.0";
     private final JdbcTemplate jdbc;

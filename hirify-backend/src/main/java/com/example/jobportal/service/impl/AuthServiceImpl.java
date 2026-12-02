@@ -231,6 +231,8 @@ public class AuthServiceImpl implements AuthService {
         }
 
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        // Xóa refreshToken hiện tại để vô hiệu hóa phiên làm mới cũ sau khi đổi mật khẩu
+        user.setRefreshToken(null);
         userRepository.save(user);
     }
 

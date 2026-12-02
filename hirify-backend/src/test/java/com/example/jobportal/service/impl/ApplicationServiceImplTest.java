@@ -1,0 +1,150 @@
+package com.example.jobportal.service.impl;
+
+import com.example.jobportal.dto.request.ApplicationStatusUpdateRequest;
+import com.example.jobportal.dto.request.ApplyJobRequest;
+import com.example.jobportal.dto.response.ApplicationHistoryResponse;
+import com.example.jobportal.entity.*;
+import com.example.jobportal.exception.BadRequestException;
+import com.example.jobportal.exception.UnauthorizedException;
+import com.example.jobportal.repository.*;
+import com.example.jobportal.service.NotificationService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+@SuppressWarnings("null")
+class ApplicationServiceImplTest {
+
+    @Mock private UserRepository userRepository;
+    @Mock private CandidateProfileRepository candidateProfileRepository;
+    @Mock private CompanyRecruiterRepository companyRecruiterRepository;
+    @Mock private JobRepository jobRepository;
+    @Mock private ResumeRepository resumeRepository;
+    @Mock private ApplicationRepository applicationRepository;
+    @Mock private NotificationService notificationService;
+
+    @InjectMocks
+    private ApplicationServiceImpl applicationService;
+
+    private User candidate;
+    private User recruiter;
+    private CandidateInfo candidateInfo;
+    private Company company;
+    private CompanyRecruiter membership;
+    private Job job;
+    private Resume resume;
+    private Application application;
+
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(applicationService, "notificationService", notificationService);
+
+        candidate = User.builder().id(1L).email("cand@hirify.vn").fullName("Nguyễn Văn A").build();
+        recruiter = User.builder().id(2L).email("hr@fpt.vn").fullName("HR FPT").build();
+        candidateInfo = CandidateInfo.builder().id(10L).user(candidate).location("Hà Nội").experienceYears(2).build();
+        company = Company.builder().id(20L).name("FPT Software").status("APPROVED").build();
+        membership = CompanyRecruiter.builder().id(30L).recruiter(recruiter).company(company).status(CompanyRecruiterStatus.APPROVED).build();
+        job = Job.builder().id(40L).title("Java Developer").company(company).status(JobStatus.PUBLISHED).build();
+        resume = Resume.builder().id(50L).candidateInfo(candidateInfo).fileUrl("/api/v1/resumes/files/cv.pdf").build();
+        application = Application.builder()
+                .id(60L)
+                .job(job)
+                .candidateInfo(candidateInfo)
+                .resumeUrl(resume.getFileUrl())
+                .status(ApplicationStatus.PENDING)
+                .build();
+    }
+
+    @Test
+    @DisplayName("Ứng tuyển thành công và gửi thông báo cho HR và ứng viên")
+    void applyJob_Success() {
+        ApplyJobRequest request = new ApplyJobRequest();
+        request.setJobId(40L);
+        request.setResumeId(50L);
+        request.setCoverLetter("Cover letter");
+
+        when(userRepository.findByEmail("cand@hirify.vn")).thenReturn(Optional.of(candidate));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(candidateInfo));
+        when(jobRepository.findById(40L)).thenReturn(Optional.of(job));
+        when(applicationRepository.existsByJobIdAndCandidateInfoId(40L, 10L)).thenReturn(false);
+        when(resumeRepository.findById(50L)).thenReturn(Optional.of(resume));
+        when(applicationRepository.save(any(Application.class))).thenReturn(application);
+        when(companyRecruiterRepository.findByCompany_IdAndStatus(20L, CompanyRecruiterStatus.APPROVED))
+                .thenReturn(List.of(membership));
+
+        ApplicationHistoryResponse response = applicationService.applyJob("cand@hirify.vn", request);
+
+        assertThat(response.getId()).isEqualTo(60L);
+        assertThat(response.getStatus()).isEqualTo(ApplicationStatus.PENDING);
+        verify(notificationService, times(2)).createNotification(any(), anyString(), anyString(), eq(NotificationType.APPLICATION), eq(60L), anyString());
+    }
+
+    @Test
+    @DisplayName("Chặn ứng tuyển trùng lặp vào cùng một vị trí")
+    void applyJob_Duplicate_ThrowsBadRequest() {
+        ApplyJobRequest request = new ApplyJobRequest();
+        request.setJobId(40L);
+        request.setResumeId(50L);
+
+        when(userRepository.findByEmail("cand@hirify.vn")).thenReturn(Optional.of(candidate));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(candidateInfo));
+        when(jobRepository.findById(40L)).thenReturn(Optional.of(job));
+        when(applicationRepository.existsByJobIdAndCandidateInfoId(40L, 10L)).thenReturn(true);
+
+        assertThatThrownBy(() -> applicationService.applyJob("cand@hirify.vn", request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("đã nộp CV");
+    }
+
+    @Test
+    @DisplayName("Chặn ứng tuyển bằng CV của người khác")
+    void applyJob_ForeignResume_ThrowsUnauthorized() {
+        CandidateInfo otherCandidate = CandidateInfo.builder().id(99L).build();
+        resume.setCandidateInfo(otherCandidate);
+
+        ApplyJobRequest request = new ApplyJobRequest();
+        request.setJobId(40L);
+        request.setResumeId(50L);
+
+        when(userRepository.findByEmail("cand@hirify.vn")).thenReturn(Optional.of(candidate));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(candidateInfo));
+        when(jobRepository.findById(40L)).thenReturn(Optional.of(job));
+        when(applicationRepository.existsByJobIdAndCandidateInfoId(40L, 10L)).thenReturn(false);
+        when(resumeRepository.findById(50L)).thenReturn(Optional.of(resume));
+
+        assertThatThrownBy(() -> applicationService.applyJob("cand@hirify.vn", request))
+                .isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test
+    @DisplayName("Cập nhật trạng thái đơn ứng tuyển thành công và thông báo ứng viên")
+    void updateApplicationStatus_Success() {
+        ApplicationStatusUpdateRequest request = new ApplicationStatusUpdateRequest();
+        request.setStatus(ApplicationStatus.ACCEPTED);
+
+        when(userRepository.findByEmail("hr@fpt.vn")).thenReturn(Optional.of(recruiter));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(2L, 20L)).thenReturn(Optional.of(membership));
+        when(applicationRepository.findById(60L)).thenReturn(Optional.of(application));
+        when(applicationRepository.save(application)).thenReturn(application);
+
+        ApplicationHistoryResponse response = applicationService.updateApplicationStatus("hr@fpt.vn", 20L, 60L, request);
+
+        assertThat(response.getStatus()).isEqualTo(ApplicationStatus.ACCEPTED);
+        verify(notificationService).createNotification(eq(candidate), eq("Cập nhật hồ sơ ứng tuyển"), contains("ACCEPTED"), eq(NotificationType.JOB_STATUS), eq(60L), eq("/candidate/applications"));
+    }
+}

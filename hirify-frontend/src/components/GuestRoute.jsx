@@ -13,7 +13,8 @@ export default function GuestRoute({ children }) {
       </div>
     )
   }
-  if (isAuthenticated) {
+  const switchRole = location.state?.switchRole
+  if (isAuthenticated && (!switchRole || user?.role === switchRole)) {
     return <Navigate to={getPostLoginPath(user?.role, location.state?.from)} replace />
   }
   return children
