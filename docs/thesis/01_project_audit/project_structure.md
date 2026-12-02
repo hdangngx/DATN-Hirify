@@ -2,7 +2,7 @@
 
 **Vai trò thực hiện:** Technical Auditor  
 **Ngày khảo sát:** 2026-12-02  
-**Phạm vi:** Toàn bộ cây thư mục gốc của repository (nhánh `main`, commit `ae5a057`).  
+**Phạm vi:** Toàn bộ cây thư mục gốc của repository trên nhánh `main` tại thời điểm khảo sát `2026-12-02` (cấu trúc tài liệu & skill sau commit `5abc997`; toàn bộ mã nguồn ứng dụng, test, dataset và báo cáo QA giữ nguyên từ commit `ae5a057`, có đối chiếu thêm các tệp audit/kế hoạch tạo mới trong `docs/`).  
 **Nguyên tắc:** Chỉ đọc và đối chiếu mã nguồn, cấu hình và tài liệu hiện có; không chỉnh sửa mã nguồn, không chạy migration, không thay đổi CSDL và ghi rõ những phần chưa thể xác minh từ mã nguồn trong repository.
 
 ---

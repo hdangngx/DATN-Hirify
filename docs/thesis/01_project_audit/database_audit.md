@@ -2,6 +2,7 @@
 
 **Vai trò thực hiện:** Technical Auditor  
 **Ngày kiểm toán:** 2026-12-02  
+**Phạm vi:** Nhánh `main` tại thời điểm kiểm toán `2026-12-02` (entity, SQL schema và migration giữ nguyên từ commit `ae5a057` qua commit tài liệu `5abc997`).  
 **Nguồn đối chiếu trực tiếp:**
 - 27 tệp trong `hirify-backend/src/main/java/com/example/jobportal/entity/` (16 `@Entity`, 1 `@MappedSuperclass` `BaseEntity`, 10 `enum`).
 - `hirify-backend/src/main/resources/schema.sql` (dùng cho H2 dev / tham chiếu lược đồ).
@@ -61,7 +62,7 @@
 
 ### 2.1. Nhóm Tài khoản, Phân quyền & Thông báo
 
-1. **`roles`** (`Role.java`)
+1. **`roles`** (`Role.java`, không kế thừa `BaseEntity`)
    - **PK:** `id` (`BIGSERIAL`).
    - **Cột:** `name` (`VARCHAR(50) NOT NULL UNIQUE`, enum `RoleName`: `ROLE_ADMIN`, `ROLE_RECRUITER`, `ROLE_CANDIDATE`), `description` (`VARCHAR(255)`).
 2. **`users`** (`User.java` kế thừa `BaseEntity`)
@@ -92,7 +93,7 @@
    - **PK:** `id` (`BIGSERIAL`).
    - **FK:** `user_id` -> `users(id)` (`UNIQUE NOT NULL`, `ON DELETE CASCADE`).
    - **Cột:** `headline` (`VARCHAR(255)`), `desired_position` (`VARCHAR(150)`), `summary` (`TEXT`), `experience_years` (`INT`), `location` (`VARCHAR(150)`), `resume_url` (`VARCHAR(255)`), `portfolio_url` (`VARCHAR(255)`), `created_at`, `updated_at`.
-7. **`skills`** (`Skill.java`)
+7. **`skills`** (`Skill.java`, không kế thừa `BaseEntity`)
    - **PK:** `id` (`BIGSERIAL`).
    - **Cột:** `name` (`VARCHAR(100) NOT NULL UNIQUE`), `category` (`VARCHAR(50)`).
 8. **`candidate_skills`** (bảng nối N:N khai báo trên `CandidateInfo`)

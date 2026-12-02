@@ -2,7 +2,7 @@
 
 **Vai trò thực hiện:** Technical Auditor  
 **Ngày kiểm toán:** 2026-12-02  
-**Phạm vi:** Toàn bộ mã nguồn tại `hirify-frontend/` (nhánh `main`, commit `ae5a057`), đối chiếu với Backend API (`hirify-backend`) và các báo cáo kiểm thử (`docs/verification/`, `HIRIFY_TEST_REPORT_FINAL/`).  
+**Phạm vi:** Toàn bộ mã nguồn tại `hirify-frontend/` trên nhánh `main` tại thời điểm kiểm toán `2026-12-02` (mã nguồn giữ nguyên từ commit `ae5a057` qua commit tài liệu `5abc997`), đối chiếu với Backend API (`hirify-backend`) và các báo cáo kiểm thử (`docs/verification/`, `HIRIFY_TEST_REPORT_FINAL/`).  
 **Nguyên tắc:** Chỉ đọc và đối chiếu mã nguồn thực tế; không mặc định có giao diện là đã có đầy đủ backend hoặc dữ liệu thực nghiệm; không chỉnh sửa code.
 
 ---
@@ -114,7 +114,7 @@ Xác minh từ `hirify-frontend/package.json`, `package-lock.json`, `vite.config
 ## 5. Tổng hợp các điểm cần lưu ý khi đưa vào báo cáo tốt nghiệp
 
 1. **Không đồng nhất giao diện với chức năng tự động hoàn toàn:**
-   - Giao diện `CandidateRecommendations` và `CandidateRecommendations` (Recruiter) hiển thị điểm AI nhưng thực tế ở tầng backend phụ thuộc `AI_MATCHING_STRATEGY` và `GEMINI_API_KEY`; bộ lọc trên giao diện chỉ lọc trên trang hiện tại (10 bản ghi).
+   - Giao diện `Recommendations` (Candidate, `pages/candidate/Recommendations.jsx`) và `CandidateRecommendations` (Recruiter, `pages/recruiter/CandidateRecommendations.jsx`) hiển thị điểm AI nhưng thực tế ở tầng backend phụ thuộc `AI_MATCHING_STRATEGY` và `GEMINI_API_KEY`; bộ lọc trên giao diện chỉ lọc trên trang hiện tại (10 bản ghi).
    - Giao diện `JobModerationDrawer` hiển thị điểm `XLM-R` (0–100) và `R01–R08`, nhưng trên giao diện đã ghi rõ lưu ý khoa học rằng điểm ML chưa hiệu chỉnh từ mô hình huấn luyện tiếng Anh và dịch vụ `:8001` là tùy chọn ngoài repo.
 2. **Tài liệu cũ trong Frontend chưa cập nhật:** `hirify-frontend/README.md` vẫn mô tả bản demo V7 có nút Admin demo tại `/login` — trái ngược với `Login.jsx` hiện tại dùng đăng nhập JWT thật.
 3. **Hàm thừa trong `adminApi.js`:** Có 10 method CRUD nâng cao trong `adminApi.js` chưa có endpoint tương ứng tại `AdminController.java` và không được gọi từ giao diện.
