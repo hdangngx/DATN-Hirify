@@ -2,6 +2,7 @@
 
 **Vai trò thực hiện:** Technical Auditor  
 **Ngày kiểm toán:** 2026-12-02  
+**Mốc đối chiếu:** Nhánh `main` tại thời điểm kiểm toán `2026-12-02` (mã nguồn `hirify-backend/`, `hirify-ml/`, `dataset/` và `HIRIFY_TEST_REPORT_FINAL/` giữ nguyên từ commit `ae5a057` qua commit tài liệu `5abc997`).  
 **Phạm vi:** Toàn bộ các module AI, LLM, Machine Learning, Heuristic Scanner và Xác minh doanh nghiệp trong `hirify-backend/`, `hirify-ml/`, `dataset/`, `docs/verification/` và `HIRIFY_TEST_REPORT_FINAL/`.  
 **Nguyên tắc:** Chỉ khẳng định những gì quan sát trực tiếp trong source code và báo cáo thực tế; phân biệt rõ mô hình tự huấn luyện, mô hình pretrained, dịch vụ API bên ngoài, rule-based, heuristic và hệ thống Hybrid nhiều tín hiệu; không kết luận mô hình đã được đánh giá nếu không có bằng chứng.
 

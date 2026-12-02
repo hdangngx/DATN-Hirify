@@ -2,7 +2,7 @@
 
 **Vai trò thực hiện:** Technical Auditor  
 **Ngày kiểm toán:** 2026-12-02  
-**Phạm vi:** `hirify-backend/` tại nhánh `main` (commit `ae5a057`), đối chiếu cùng bằng chứng test trong `src/test/`, `docs/verification/` và `HIRIFY_TEST_REPORT_FINAL/`.  
+**Phạm vi:** `hirify-backend/` trên nhánh `main` tại thời điểm kiểm toán `2026-12-02` (mã nguồn và bộ test chốt từ commit `ae5a057` sau `7a028f9` và `21912e1`; không thay đổi ở commit tài liệu `5abc997`), đối chiếu cùng bằng chứng test trong `src/test/`, `docs/verification/` và `HIRIFY_TEST_REPORT_FINAL/`.  
 **Quy ước phân loại trạng thái:**
 - **Đã triển khai và có bằng chứng:** Có code xử lý đầy đủ ở Controller/Service/Repository/Entity và có test tự động (`src/test/`) hoặc báo cáo E2E đã lưu (`docs/verification/`, `HIRIFY_TEST_REPORT_FINAL/`). *(Lưu ý: Audit này chỉ đọc code/báo cáo, chưa trực tiếp chạy lại `mvn test` trên commit `ae5a057`.)*
 - **Đã triển khai một phần:** Đã có code chạy được nhưng còn defect mở, thiếu dữ liệu/nguồn phụ thuộc ngoài, hoặc chưa phủ hết kịch bản test.
