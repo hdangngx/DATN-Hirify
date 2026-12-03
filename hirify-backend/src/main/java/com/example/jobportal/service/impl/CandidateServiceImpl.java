@@ -23,6 +23,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.core.io.Resource;
 
@@ -58,8 +61,32 @@ public class CandidateServiceImpl implements CandidateService {
     @Qualifier("cvParsingExecutor")
     private Executor cvParsingExecutor;
 
+    @Autowired(required = false)
+    private TransactionTemplate transactionTemplate;
+
     private Executor resolveCvParsingExecutor() {
         return (cvParsingExecutor != null) ? cvParsingExecutor : ForkJoinPool.commonPool();
+    }
+
+    private void runInTransaction(Runnable action) {
+        if (transactionTemplate != null) {
+            transactionTemplate.executeWithoutResult(status -> action.run());
+        } else {
+            action.run();
+        }
+    }
+
+    private void runAfterCommitOrNow(Runnable task) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
     }
 
     private User getUserByEmail(String email) {
@@ -266,56 +293,71 @@ public class CandidateServiceImpl implements CandidateService {
                 cvSecurityCheckRepository.save(securityCheck);
             } catch (Exception ignored) {}
 
-            // 4. LUỒNG BẤT ĐỒNG BỘ: Hoàn thiện trạng thái SUCCESS/FAILED trên ThreadPool riêng
+            // 4. LUỒNG BẤT ĐỒNG BỘ: Chỉ kích hoạt sau khi transaction upload commit
             if (willParse) {
                 final String textToParse = extractedText;
                 final Long profileId = profile.getId();
                 final Long resumeId = savedResume.getId();
 
-                try {
-                    CompletableFuture.runAsync(() -> {
-                        try {
-                            CvParsedDataResponse parsedData = cvParsingService.parseCvText(textToParse);
-                            if (parsedData != null && parsedData.getFullName() != null) {
-                                // Cập nhật Profile ngầm có kèm kiểm duyệt chéo chống ảo giác
-                                candidateProfileRepository.findById(profileId).ifPresent(p -> {
-                                    applyParsedDataToProfile(p, parsedData);
-                                    candidateProfileRepository.save(p);
-                                    AiJobMatchingServiceImpl.invalidateCandidateCache(p.getId());
-                                });
-
-                                // Đánh dấu phân tích thành công
-                                resumeRepository.findById(resumeId).ifPresent(r -> {
-                                    r.setParsingStatus("SUCCESS");
-                                    resumeRepository.save(r);
-                                });
-                            } else {
-                                resumeRepository.findById(resumeId).ifPresent(r -> {
-                                    r.setParsingStatus("FAILED");
-                                    resumeRepository.save(r);
-                                });
-                            }
-                        } catch (Exception ex) {
-                            log.error("[Hirify AI Worker] Lỗi phân tích ngầm CV (resumeId={}): {}", resumeId, ex.getMessage());
-                            resumeRepository.findById(resumeId).ifPresent(r -> {
-                                r.setParsingStatus("FAILED");
-                                resumeRepository.save(r);
-                            });
-                        }
-                    }, resolveCvParsingExecutor());
-                } catch (RejectedExecutionException rex) {
-                    log.warn("[Hirify AI Worker] Hàng đợi cvParsingExecutor đang đầy, chuyển resumeId={} về PENDING.", resumeId);
-                    resumeRepository.findById(resumeId).ifPresent(r -> {
-                        r.setParsingStatus("PENDING");
-                        resumeRepository.save(r);
-                    });
-                }
+                runAfterCommitOrNow(() -> submitAsyncCvParsing(textToParse, profileId, resumeId));
             }
 
             return mapToResumeResponse(savedResume);
         } catch (RuntimeException exception) {
             resumeStorageService.delete(storedFileName);
             throw exception;
+        }
+    }
+
+    private void submitAsyncCvParsing(String textToParse, Long profileId, Long resumeId) {
+        try {
+            CompletableFuture.runAsync(
+                    () -> processCvParsingAsync(textToParse, profileId, resumeId),
+                    resolveCvParsingExecutor()
+            );
+        } catch (RejectedExecutionException rex) {
+            log.warn("[Hirify AI Worker] Hàng đợi cvParsingExecutor đang đầy, chuyển resumeId={} về PENDING.", resumeId);
+            updateResumeParsingStatus(resumeId, "PENDING");
+        }
+    }
+
+    private void processCvParsingAsync(String textToParse, Long profileId, Long resumeId) {
+        try {
+            // Gọi LLM ngoài DB transaction để không giữ connection trong khi chờ phản hồi
+            CvParsedDataResponse parsedData = cvParsingService.parseCvText(textToParse);
+            if (parsedData == null || parsedData.getFullName() == null) {
+                updateResumeParsingStatus(resumeId, "FAILED");
+                return;
+            }
+
+            runInTransaction(() -> {
+                CandidateInfo p = candidateProfileRepository.findByIdWithSkills(profileId)
+                        .orElseThrow(() -> new ResourceNotFoundException("CandidateInfo", "id", profileId));
+                applyParsedDataToProfile(p, parsedData);
+                candidateProfileRepository.save(p);
+
+                Resume r = resumeRepository.findById(resumeId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Resume", "id", resumeId));
+                r.setParsingStatus("SUCCESS");
+                resumeRepository.save(r);
+            });
+
+            AiJobMatchingServiceImpl.invalidateCandidateCache(profileId);
+        } catch (Exception ex) {
+            log.error("[Hirify AI Worker] Lỗi phân tích ngầm CV (resumeId={}): {}", resumeId, ex.getMessage(), ex);
+            updateResumeParsingStatus(resumeId, "FAILED");
+        }
+    }
+
+    private void updateResumeParsingStatus(Long resumeId, String status) {
+        try {
+            runInTransaction(() -> resumeRepository.findById(resumeId).ifPresent(r -> {
+                r.setParsingStatus(status);
+                resumeRepository.save(r);
+            }));
+        } catch (Exception statusEx) {
+            log.error("[Hirify AI Worker] Không thể cập nhật trạng thái {} cho resumeId={}: {}",
+                    status, resumeId, statusEx.getMessage(), statusEx);
         }
     }
 
