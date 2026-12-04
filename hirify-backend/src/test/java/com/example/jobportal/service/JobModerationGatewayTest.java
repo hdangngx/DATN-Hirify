@@ -82,4 +82,58 @@ class JobModerationGatewayTest {
             server.stop(0);
         }
     }
+
+    @ParameterizedTest
+    @CsvSource({"503", "401", "500"})
+    void unavailableHttpKeepsManualReview(int status) throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/moderation/jobs", exchange -> {
+            exchange.sendResponseHeaders(status, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            ReflectionTestUtils.setField(gateway, "enabled", true);
+            ReflectionTestUtils.setField(gateway, "baseUrl", "http://127.0.0.1:" + server.getAddress().getPort());
+            var decision = gateway.checkJob("Tuyển nhân viên kế toán");
+            assertThat(decision.available()).isFalse();
+            assertThat(decision.label()).isNull();
+            assertThat(decision.confidence()).isNull();
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void binaryRiskAdapterPreservesWireContract() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var receivedKey = new java.util.concurrent.atomic.AtomicReference<String>();
+        var receivedBody = new java.util.concurrent.atomic.AtomicReference<String>();
+        server.createContext("/v1/moderation/jobs", exchange -> {
+            receivedKey.set(exchange.getRequestHeaders().getFirst("x-api-key"));
+            receivedBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] body = """
+                    {"label":"SUSPICIOUS","confidence":0.6,
+                     "scores":{"SAFE":0.4,"SUSPICIOUS":0.0,"SCAM":0.6},"model_version":"binary-fixture"}
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            try (var out = exchange.getResponseBody()) { out.write(body); }
+        });
+        server.start();
+        try {
+            ReflectionTestUtils.setField(gateway, "enabled", true);
+            ReflectionTestUtils.setField(gateway, "apiKey", "fixture-key");
+            ReflectionTestUtils.setField(gateway, "baseUrl", "http://127.0.0.1:" + server.getAddress().getPort());
+            var decision = gateway.checkJob("Tuyển nhân viên kế toán");
+            assertThat(decision.available()).isTrue();
+            assertThat(decision.label()).isEqualTo("SUSPICIOUS");
+            assertThat(decision.confidence()).isEqualTo(0.6);
+            assertThat(decision.scores()).containsEntry("SCAM", 0.6).containsEntry("SUSPICIOUS", 0.0);
+            assertThat(decision.modelVersion()).isEqualTo("binary-fixture");
+            assertThat(receivedKey.get()).isEqualTo("fixture-key");
+            assertThat(receivedBody.get()).contains("text", "Tuyển nhân viên kế toán");
+        } finally {
+            server.stop(0);
+        }
+    }
 }
