@@ -570,7 +570,7 @@
 
 @media (min-width: 1100px) {
   .hybrid-stats-grid {
-    grid-template-columns: 1.35fr repeat(6, minmax(0, 1fr));
+    grid-template-columns: 1.25fr repeat(5, minmax(0, 1fr));
   }
 }
 
@@ -600,8 +600,31 @@
   background: #f4f8f2;
 }
 
+.hybrid-stat-card[data-tone="warning"][aria-pressed="true"] {
+  border-color: #c96a14;
+  box-shadow: inset 0 0 0 1px #c96a14;
+  background: #fff8ec;
+}
+
+.hybrid-stat-card[data-tone="positive"][aria-pressed="true"] {
+  border-color: #245130;
+  box-shadow: inset 0 0 0 1px #245130;
+  background: #eef7f0;
+}
+
+.hybrid-stat-card[data-tone="info"][aria-pressed="true"] {
+  border-color: #254866;
+  box-shadow: inset 0 0 0 1px #254866;
+  background: #eff5fb;
+}
+
+.hybrid-stat-card[data-tone="danger"][aria-pressed="true"] {
+  border-color: #962b25;
+  box-shadow: inset 0 0 0 1px #962b25;
+  background: #fdf2f1;
+}
+
 .hybrid-stat-card--lead {
-  grid-column: 1 / -1;
   background: #16231b;
   border-color: #16231b;
   color: #f4f8f3;
@@ -683,9 +706,9 @@
 }
 
 .hybrid-badge[data-tone="warning"] {
-  color: #774b18;
-  background: #fbf0dc;
-  border-color: #ebd29d;
+  color: #9a4a0a;
+  background: #fff3df;
+  border-color: #f3c88b;
 }
 
 .hybrid-badge[data-tone="info"] {
@@ -762,6 +785,10 @@
   padding: 0;
 }
 
+.admin-table th[aria-sort] .hybrid-th-btn {
+  color: var(--p26c-ink);
+}
+
 .p26c-toolbar.p26c-toolbar--col {
   flex-direction: column;
   align-items: stretch;
@@ -779,16 +806,14 @@
   min-width: 170px;
 }
 
+.hybrid-jobs-table th:nth-child(5) {
+  min-width: 148px;
+}
+
 @container (width >= 36rem) {
   .hybrid-jobs-table :is(th, td) {
     overflow-wrap: break-word;
   }
-}
-
-.hybrid-score-cell {
-  display: grid;
-  gap: 5px;
-  min-width: 112px;
 }
 
 .hybrid-score-track {
@@ -806,9 +831,11 @@
   transition: width 260ms var(--p26c-ease);
 }
 
-.hybrid-score-fill.is-high { background: #b83a31; }
-.hybrid-score-fill.is-elevated { background: #c48422; }
-.hybrid-score-fill.is-standard { background: #5a7860; }
+.hybrid-score-fill.is-review,
+.hybrid-score-fill.is-high,
+.hybrid-score-fill.is-elevated { background: #d97706; }
+.hybrid-score-fill.is-safe,
+.hybrid-score-fill.is-standard { background: #2f6f44; }
 
 /* Right Inspection Drawer */
 .hybrid-drawer-shell {
