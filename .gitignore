@@ -11,3 +11,6 @@ dist/
 uploads/
 hirify-backend/uploads/
 hirify-backend/.env.local
+
+.local-logs/
+run-local.sh.backup

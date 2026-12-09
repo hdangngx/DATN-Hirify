@@ -1,11 +1,11 @@
 import {
-  AlertOctagon,
   AlertTriangle,
+  ArrowDown,
   ArrowDownUp,
+  ArrowUp,
   CheckCircle,
   Clock,
   Eye,
-  FileWarning,
   Loader2,
   MinusCircle,
   RefreshCw,
@@ -24,17 +24,14 @@ import PageHeader from '../../components/PageHeader'
 import Pagination from '../../components/Pagination'
 import StatusBadge from '../../components/StatusBadge'
 import adminApi from '../../services/adminApi'
-import { readPage } from '../../utils/dataIntegrity'
 import {
+  fetchModerationJobsPage,
   formatCategory,
   formatDateTime,
   formatJobType,
-  formatMlScore100,
-  formatMlScoreLabel,
   formatSalaryRange,
-  getAnalysisStateMeta,
-  getPriorityMeta,
-  getScannerMeta,
+  getAiResultMeta,
+  getSummaryResultCounts,
   isAutomationActive,
   sanitizeErrorMessage,
 } from '../../utils/hybridModeration'
@@ -44,75 +41,43 @@ import './admin-p26c.css'
 
 const PAGE_SIZE = 10
 const LIST_POLL_MS = 4000
+const NON_COMPLETED_ANALYSIS_STATES = new Set(['IN_PROGRESS', 'NOT_ANALYZED', 'FAILED', 'DISABLED'])
 
-function PriorityCell({ hybrid }) {
-  if (hybrid?.analysisStatus !== 'COMPLETED') {
-    return <span className="text-xs text-muted">Chưa có kết quả</span>
-  }
-  const meta = getPriorityMeta(hybrid.reviewPriority, hybrid.analysisStatus)
-  const score100 = formatMlScore100(hybrid.mlScore)
-  const Icon =
-    meta.code === 'HIGH' ? AlertOctagon : meta.code === 'ELEVATED' ? AlertTriangle : ShieldCheck
-
-  return (
-    <div className="hybrid-score-cell">
-      <div>
-        <span className="hybrid-badge" data-tone={meta.tone}>
-          <Icon size={13} aria-hidden="true" />
-          <span>{meta.shortLabel}</span>
-        </span>
-      </div>
-      {score100 != null && (
-        <>
-          <div className="flex items-center justify-between gap-2 text-xs text-muted tabular-nums">
-            <span>XLM-R:</span>
-            <strong className="text-ink">{formatMlScoreLabel(hybrid.mlScore)}</strong>
-          </div>
-          <div className="hybrid-score-track" aria-hidden="true">
-            <div
-              className={`hybrid-score-fill ${
-                meta.code === 'HIGH'
-                  ? 'is-high'
-                  : meta.code === 'ELEVATED'
-                  ? 'is-elevated'
-                  : 'is-standard'
-              }`}
-              style={{ width: `${Math.max(4, score100)}%` }}
-            />
-          </div>
-        </>
-      )}
-    </div>
+function SortDirectionIcon({ active, dir }) {
+  if (!active) return <ArrowDownUp size={13} aria-hidden="true" />
+  return dir === 'asc' ? (
+    <ArrowUp size={13} aria-hidden="true" />
+  ) : (
+    <ArrowDown size={13} aria-hidden="true" />
   )
 }
 
-function AnalysisStateBadge({ hybrid }) {
-  const meta = getAnalysisStateMeta(hybrid)
+function AiResultCell({ hybrid }) {
+  const meta = getAiResultMeta(hybrid)
   const Icon =
-    meta.key === 'PENDING'
+    meta.code === 'SAFE'
+      ? ShieldCheck
+      : meta.code === 'NEEDS_REVIEW'
+      ? AlertTriangle
+      : meta.code === 'PENDING'
       ? Clock
-      : meta.key === 'PROCESSING'
+      : meta.code === 'PROCESSING'
       ? Loader2
-      : meta.key === 'RETRY_PENDING'
+      : meta.code === 'RETRY_PENDING'
       ? RotateCw
-      : meta.key === 'FAILED'
+      : meta.code === 'FAILED'
       ? XCircle
-      : meta.key === 'COMPLETED'
-      ? CheckCircle
       : MinusCircle
 
   return (
-    <div className="space-y-1">
-      <span className="hybrid-badge" data-tone={meta.tone}>
-        <Icon size={13} className={meta.key === 'PROCESSING' ? 'animate-spin' : ''} aria-hidden="true" />
-        <span>{meta.label}</span>
-      </span>
-      {hybrid?.automation && meta.key === 'RETRY_PENDING' && (
-        <div className="text-xs text-muted tabular-nums">
-          Thử lại {hybrid.automation.attemptCount}/{hybrid.automation.maxAttempts}
-        </div>
-      )}
-    </div>
+    <span className="hybrid-badge" data-tone={meta.tone}>
+      <Icon
+        size={13}
+        className={meta.code === 'PROCESSING' ? 'motion-safe:animate-spin' : ''}
+        aria-hidden="true"
+      />
+      <span>{meta.label}</span>
+    </span>
   )
 }
 
@@ -127,7 +92,7 @@ export default function AdminJobs() {
   const [keywordInput, setKeywordInput] = useState('')
   const [debouncedKeyword, setDebouncedKeyword] = useState('')
   const [statusFilter, setStatusFilter] = useState('PENDING_APPROVAL')
-  const [priorityFilter, setPriorityFilter] = useState('ALL')
+  const [aiResultFilter, setAiResultFilter] = useState('ALL')
   const [analysisFilter, setAnalysisFilter] = useState('ALL')
   const [sortBy, setSortBy] = useState('priority')
   const [sortDir, setSortDir] = useState('desc')
@@ -193,20 +158,21 @@ export default function AdminJobs() {
       }
 
       try {
-        const params = {
-          status: statusFilter,
-          priority: priorityFilter,
-          analysisState: analysisFilter,
-          sortBy,
-          sortDir,
-          page,
-          size: PAGE_SIZE,
-        }
-        if (debouncedKeyword) params.keyword = debouncedKeyword
-
-        const payload = await adminApi.getHybridModerationJobs(params, { signal: controller.signal })
+        const parsed = await fetchModerationJobsPage(
+          adminApi.getHybridModerationJobs,
+          {
+            status: statusFilter,
+            aiResult: aiResultFilter,
+            analysisState: analysisFilter,
+            keyword: debouncedKeyword,
+            sortBy,
+            sortDir,
+            page,
+            size: PAGE_SIZE,
+          },
+          { signal: controller.signal }
+        )
         if (seq !== latestListSeq.current) return
-        const parsed = readPage(payload)
         setJobs(parsed.content)
         setTotalElements(parsed.totalElements)
         setTotalPages(parsed.totalPages)
@@ -227,7 +193,7 @@ export default function AdminJobs() {
         }
       }
     },
-    [statusFilter, priorityFilter, analysisFilter, sortBy, sortDir, page, debouncedKeyword]
+    [statusFilter, aiResultFilter, analysisFilter, sortBy, sortDir, page, debouncedKeyword]
   )
 
   const refreshAll = useCallback(
@@ -366,30 +332,31 @@ export default function AdminJobs() {
     setKeywordInput('')
     setDebouncedKeyword('')
     setStatusFilter('PENDING_APPROVAL')
-    setPriorityFilter('ALL')
+    setAiResultFilter('ALL')
     setAnalysisFilter('ALL')
     setSortBy('priority')
     setSortDir('desc')
     setPage(0)
   }
 
-  const applySummaryQuickFilter = ({ nextPriority = 'ALL', nextAnalysis = 'ALL' }) => {
+  const applySummaryQuickFilter = ({ nextResult = 'ALL', nextAnalysis = 'ALL' }) => {
     const isAlreadyActive =
       statusFilter === 'PENDING_APPROVAL' &&
-      priorityFilter === nextPriority &&
+      aiResultFilter === nextResult &&
       analysisFilter === nextAnalysis
     if (isAlreadyActive) {
-      setPriorityFilter('ALL')
+      setAiResultFilter('ALL')
       setAnalysisFilter('ALL')
     } else {
       setStatusFilter('PENDING_APPROVAL')
-      setPriorityFilter(nextPriority)
+      setAiResultFilter(nextResult)
       setAnalysisFilter(nextAnalysis)
     }
     setPage(0)
   }
 
   const hybridDisabled = summary && summary.hybridEnabled === false
+  const { needsReviewCount, safeCount } = getSummaryResultCounts(summary)
 
   return (
     <div className="admin-page p26c-admin workspace-page">
@@ -403,9 +370,9 @@ export default function AdminJobs() {
       )}
 
       <PageHeader
-        eyebrow="Kiểm duyệt & Hybrid ML"
+        eyebrow="Kiểm duyệt tin tuyển dụng"
         title="Kiểm duyệt tin tuyển dụng"
-        description={`Giám sát hàng đợi kiểm duyệt và tín hiệu rủi ro Hybrid trên toàn bộ dữ liệu · ${
+        description={`Giám sát hàng đợi kiểm duyệt và kết quả đánh giá AI · ${
           loading || error ? '—' : totalElements.toLocaleString('vi-VN')
         } tin phù hợp`}
         action={
@@ -426,7 +393,7 @@ export default function AdminJobs() {
           className="rounded-xl border border-[#ebd29d] bg-[#fbf0dc] px-4 py-3 text-xs text-[#774b18]"
           role="status"
         >
-          <strong>Chế độ Hybrid ML đang tắt:</strong> Các nút phê duyệt, từ chối và quét bảo mật kỹ thuật vẫn
+          <strong>Chế độ phân tích AI đang tắt:</strong> Các nút phê duyệt, từ chối và quét bảo mật kỹ thuật vẫn
           hoạt động bình thường; hệ thống không tự gọi dịch vụ ML.
         </div>
       )}
@@ -451,10 +418,10 @@ export default function AdminJobs() {
         <div className="hybrid-stats-grid" role="group" aria-label="Bộ lọc nhanh theo số liệu kiểm duyệt">
           <button
             type="button"
-            onClick={() => applySummaryQuickFilter({ nextPriority: 'ALL', nextAnalysis: 'ALL' })}
+            onClick={() => applySummaryQuickFilter({ nextResult: 'ALL', nextAnalysis: 'ALL' })}
             aria-pressed={
               statusFilter === 'PENDING_APPROVAL' &&
-              priorityFilter === 'ALL' &&
+              aiResultFilter === 'ALL' &&
               analysisFilter === 'ALL'
             }
             className="hybrid-stat-card hybrid-stat-card--lead"
@@ -471,63 +438,55 @@ export default function AdminJobs() {
 
           {[
             {
-              label: 'Ưu tiên cao (HIGH)',
-              value: summary?.highPriorityCount,
-              foot: 'Cần rà soát kỹ trước',
-              icon: AlertOctagon,
-              iconClass: 'text-[#962b25]',
-              filter: { nextPriority: 'HIGH', nextAnalysis: 'COMPLETED' },
-              pressed:
-                statusFilter === 'PENDING_APPROVAL' &&
-                priorityFilter === 'HIGH' &&
-                analysisFilter === 'COMPLETED',
-            },
-            {
-              label: 'Cần chú ý (ELEVATED)',
-              value: summary?.elevatedPriorityCount,
-              foot: 'Tín hiệu mức trung bình',
+              label: 'Cần xem xét',
+              value: needsReviewCount,
+              foot: 'Có dấu hiệu cần rà soát kỹ',
               icon: AlertTriangle,
-              iconClass: 'text-[#774b18]',
-              filter: { nextPriority: 'ELEVATED', nextAnalysis: 'COMPLETED' },
+              iconClass: 'text-[#b45309]',
+              tone: 'warning',
+              filter: { nextResult: 'NEEDS_REVIEW', nextAnalysis: 'COMPLETED' },
               pressed:
                 statusFilter === 'PENDING_APPROVAL' &&
-                priorityFilter === 'ELEVATED' &&
+                aiResultFilter === 'NEEDS_REVIEW' &&
                 analysisFilter === 'COMPLETED',
             },
             {
-              label: 'Thông thường (STANDARD)',
-              value: summary?.standardPriorityCount,
-              foot: 'Kiểm duyệt theo quy trình',
+              label: 'An toàn',
+              value: safeCount,
+              foot: 'Chưa phát hiện dấu hiệu rủi ro',
               icon: ShieldCheck,
               iconClass: 'text-[#245130]',
-              filter: { nextPriority: 'STANDARD', nextAnalysis: 'COMPLETED' },
+              tone: 'positive',
+              filter: { nextResult: 'SAFE', nextAnalysis: 'COMPLETED' },
               pressed:
                 statusFilter === 'PENDING_APPROVAL' &&
-                priorityFilter === 'STANDARD' &&
+                aiResultFilter === 'SAFE' &&
                 analysisFilter === 'COMPLETED',
             },
             {
               label: 'Chưa phân tích',
               value: summary?.notAnalyzedCount,
-              foot: 'Chưa có kết quả hiện hành',
+              foot: 'Chưa có kết quả AI',
               icon: MinusCircle,
               iconClass: 'text-muted',
-              filter: { nextPriority: 'ALL', nextAnalysis: 'NOT_ANALYZED' },
+              tone: 'neutral',
+              filter: { nextResult: 'ALL', nextAnalysis: 'NOT_ANALYZED' },
               pressed:
                 statusFilter === 'PENDING_APPROVAL' &&
-                priorityFilter === 'ALL' &&
+                aiResultFilter === 'ALL' &&
                 analysisFilter === 'NOT_ANALYZED',
             },
             {
-              label: 'Đang chờ / phân tích',
+              label: 'Đang phân tích',
               value: summary?.inProgressCount,
-              foot: 'Hàng đợi ML đang xử lý',
+              foot: 'Hệ thống đang xử lý',
               icon: Clock,
               iconClass: 'text-[#254866]',
-              filter: { nextPriority: 'ALL', nextAnalysis: 'IN_PROGRESS' },
+              tone: 'info',
+              filter: { nextResult: 'ALL', nextAnalysis: 'IN_PROGRESS' },
               pressed:
                 statusFilter === 'PENDING_APPROVAL' &&
-                priorityFilter === 'ALL' &&
+                aiResultFilter === 'ALL' &&
                 analysisFilter === 'IN_PROGRESS',
             },
             {
@@ -536,10 +495,11 @@ export default function AdminJobs() {
               foot: 'Cần thử lại hoặc duyệt tay',
               icon: XCircle,
               iconClass: 'text-[#962b25]',
-              filter: { nextPriority: 'ALL', nextAnalysis: 'FAILED' },
+              tone: 'danger',
+              filter: { nextResult: 'ALL', nextAnalysis: 'FAILED' },
               pressed:
                 statusFilter === 'PENDING_APPROVAL' &&
-                priorityFilter === 'ALL' &&
+                aiResultFilter === 'ALL' &&
                 analysisFilter === 'FAILED',
             },
           ].map((tile) => {
@@ -550,6 +510,7 @@ export default function AdminJobs() {
                 type="button"
                 onClick={() => applySummaryQuickFilter(tile.filter)}
                 aria-pressed={tile.pressed}
+                data-tone={tile.tone}
                 className="hybrid-stat-card"
               >
                 <div className="hybrid-stat-top">
@@ -566,7 +527,7 @@ export default function AdminJobs() {
         </div>
       </section>
 
-      {/* Command Bar & Server-Side Filters (Section 6) */}
+      {/* Command Bar & Filters (Section 6) */}
       <div className="p26c-toolbar p26c-toolbar--col p26c-enter p26c-enter-1">
         <div className="flex w-full flex-wrap items-center justify-between gap-3">
           <search className="p26c-search-box">
@@ -620,45 +581,55 @@ export default function AdminJobs() {
 
         <div className="hybrid-filter-row">
           <div className="hybrid-field">
-            <label htmlFor="filter-priority" className="hybrid-field-label">
-              Mức ưu tiên Hybrid
+            <label htmlFor="filter-ai-result" className="hybrid-field-label">
+              Kết quả AI
             </label>
             <select
-              id="filter-priority"
+              id="filter-ai-result"
               className="input"
-              value={priorityFilter}
+              value={aiResultFilter}
               onChange={(e) => {
-                setPriorityFilter(e.target.value)
+                const nextResult = e.target.value
+                setAiResultFilter(nextResult)
+                if (
+                  (nextResult === 'NEEDS_REVIEW' || nextResult === 'SAFE') &&
+                  NON_COMPLETED_ANALYSIS_STATES.has(analysisFilter)
+                ) {
+                  setAnalysisFilter('ALL')
+                }
                 setPage(0)
               }}
             >
-              <option value="ALL">Tất cả mức ưu tiên</option>
-              <option value="HIGH">Ưu tiên cao (HIGH)</option>
-              <option value="ELEVATED">Cần chú ý (ELEVATED)</option>
-              <option value="STANDARD">Thông thường (STANDARD)</option>
-              <option value="NONE">Chưa có kết quả ưu tiên</option>
+              <option value="ALL">Tất cả kết quả AI</option>
+              <option value="NEEDS_REVIEW">Cần xem xét</option>
+              <option value="SAFE">An toàn</option>
+              <option value="NONE">Chưa có kết quả</option>
             </select>
           </div>
 
           <div className="hybrid-field">
             <label htmlFor="filter-analysis" className="hybrid-field-label">
-              Trạng thái phân tích ML
+              Trạng thái phân tích
             </label>
             <select
               id="filter-analysis"
               className="input"
               value={analysisFilter}
               onChange={(e) => {
-                setAnalysisFilter(e.target.value)
+                const nextAnalysis = e.target.value
+                setAnalysisFilter(nextAnalysis)
+                if (NON_COMPLETED_ANALYSIS_STATES.has(nextAnalysis)) {
+                  setAiResultFilter('ALL')
+                }
                 setPage(0)
               }}
             >
-              <option value="ALL">Tất cả trạng thái ML</option>
+              <option value="ALL">Tất cả trạng thái</option>
               <option value="COMPLETED">Đã phân tích</option>
-              <option value="IN_PROGRESS">Đang chờ / phân tích</option>
+              <option value="IN_PROGRESS">Đang phân tích</option>
               <option value="NOT_ANALYZED">Chưa phân tích</option>
               <option value="FAILED">Phân tích thất bại</option>
-              <option value="DISABLED">Hybrid đang tắt</option>
+              <option value="DISABLED">AI đang tắt</option>
             </select>
           </div>
 
@@ -677,8 +648,8 @@ export default function AdminJobs() {
                 setPage(0)
               }}
             >
-              <option value="priority:desc">Ưu tiên kiểm duyệt (Cao → Thấp)</option>
-              <option value="priority:asc">Ưu tiên kiểm duyệt (Thấp → Cao)</option>
+              <option value="priority:desc">Kết quả AI (Cần xem xét trước)</option>
+              <option value="priority:asc">Kết quả AI (An toàn trước)</option>
               <option value="createdAt:desc">Thời gian đăng (Mới nhất)</option>
               <option value="createdAt:asc">Thời gian đăng (Cũ nhất)</option>
               <option value="analyzedAt:desc">Phân tích gần nhất</option>
@@ -693,9 +664,9 @@ export default function AdminJobs() {
 
       {/* Disclaimer bar */}
       <p className="text-xs text-muted">
-        Ghi chú: Điểm XLM-R là tín hiệu mô hình chưa hiệu chỉnh, không phải xác suất lừa đảo. Mức{' '}
-        <strong>Ưu tiên cao</strong> không đồng nghĩa kết luận lừa đảo; mức <strong>Thông thường</strong> không
-        đồng nghĩa tin an toàn.
+        Lưu ý: Kết quả AI chỉ mang tính hỗ trợ sàng lọc. Nhãn <strong>“An toàn”</strong> nghĩa là hệ thống chưa
+        phát hiện dấu hiệu rủi ro, không phải kết luận chắc chắn; mở chi tiết bài đăng để xem đầy đủ phân tích
+        chuyên sâu trước khi duyệt.
       </p>
 
       {/* Jobs Moderation Table */}
@@ -717,7 +688,7 @@ export default function AdminJobs() {
           <div className="p-6">
             <EmptyState
               title="Không có tin tuyển dụng phù hợp"
-              description="Thử thay đổi bộ lọc trạng thái tin, mức ưu tiên Hybrid hoặc từ khóa tìm kiếm."
+              description="Thử thay đổi bộ lọc trạng thái tin, kết quả AI hoặc từ khóa tìm kiếm."
               action={
                 <button type="button" onClick={resetFilters} className="btn-secondary">
                   Đặt lại bộ lọc
@@ -727,11 +698,11 @@ export default function AdminJobs() {
           </div>
         ) : (
           <>
-            <p className="admin-table-hint">Cuộn ngang để xem đầy đủ cột Hybrid và thao tác.</p>
+            <p className="admin-table-hint">Cuộn ngang để xem đầy đủ kết quả AI và thao tác.</p>
             <div className="dashboard-scroll" tabIndex={0} role="region" aria-labelledby="admin-jobs-table-cap">
-              <table className="admin-table hybrid-jobs-table w-full min-w-[1260px] text-left">
+              <table className="admin-table hybrid-jobs-table w-full min-w-[960px] text-left">
                 <caption id="admin-jobs-table-cap" className="sr-only">
-                  Danh sách tin tuyển dụng và tín hiệu kiểm duyệt Hybrid ML
+                  Danh sách tin tuyển dụng và kết quả phân tích AI
                 </caption>
                 <thead>
                   <tr>
@@ -750,14 +721,14 @@ export default function AdminJobs() {
                       <button
                         type="button"
                         onClick={() => handleHeaderSort('createdAt')}
+                        aria-description="Có thể sắp xếp"
                         className="hybrid-th-btn"
                       >
                         <span>Thời gian đăng</span>
-                        <ArrowDownUp size={13} aria-hidden="true" />
+                        <SortDirectionIcon active={sortBy === 'createdAt'} dir={sortDir} />
                       </button>
                     </th>
                     <th scope="col">Trạng thái duyệt</th>
-                    <th scope="col">Trạng thái Hybrid</th>
                     <th
                       scope="col"
                       aria-sort={
@@ -771,13 +742,13 @@ export default function AdminJobs() {
                       <button
                         type="button"
                         onClick={() => handleHeaderSort('priority')}
+                        aria-description="Có thể sắp xếp"
                         className="hybrid-th-btn"
                       >
-                        <span>Ưu tiên &amp; XLM-R</span>
-                        <ArrowDownUp size={13} aria-hidden="true" />
+                        <span>Kết quả AI</span>
+                        <SortDirectionIcon active={sortBy === 'priority'} dir={sortDir} />
                       </button>
                     </th>
-                    <th scope="col">Dấu hiệu &amp; Bảo mật</th>
                     <th
                       scope="col"
                       aria-sort={
@@ -791,10 +762,11 @@ export default function AdminJobs() {
                       <button
                         type="button"
                         onClick={() => handleHeaderSort('analyzedAt')}
+                        aria-description="Có thể sắp xếp"
                         className="hybrid-th-btn"
                       >
                         <span>Phân tích gần nhất</span>
-                        <ArrowDownUp size={13} aria-hidden="true" />
+                        <SortDirectionIcon active={sortBy === 'analyzedAt'} dir={sortDir} />
                       </button>
                     </th>
                     <th scope="col" className="text-right">
@@ -803,10 +775,7 @@ export default function AdminJobs() {
                   </tr>
                 </thead>
                 <tbody>
-                  {jobs.map((j) => {
-                    const scannerMeta = getScannerMeta(j.scannerRiskLevel)
-                    const ruleCount = j.hybrid?.ruleHitCount
-                    return (
+                  {jobs.map((j) => (
                       <tr key={j.id}>
                         <th scope="row" data-primary>
                           <button
@@ -848,39 +817,12 @@ export default function AdminJobs() {
                             <StatusBadge status={j.status} />
                           </div>
                         </td>
-                        <td>
+                        <td className="whitespace-nowrap">
                           <span className="admin-cell-label" aria-hidden="true">
-                            Trạng thái Hybrid
+                            Kết quả AI
                           </span>
-                          <AnalysisStateBadge hybrid={j.hybrid} />
-                        </td>
-                        <td>
-                          <span className="admin-cell-label" aria-hidden="true">
-                            Ưu tiên và XLM-R
-                          </span>
-                          <PriorityCell hybrid={j.hybrid} />
-                        </td>
-                        <td>
-                          <span className="admin-cell-label" aria-hidden="true">
-                            Dấu hiệu và bảo mật
-                          </span>
-                          <div className="space-y-1 text-xs">
-                            <div className="inline-flex items-center gap-1.5 font-medium text-ink">
-                              <FileWarning size={13} className="text-muted" aria-hidden="true" />
-                              {j.hybrid?.analysisStatus === 'COMPLETED'
-                                ? `${ruleCount ?? 0} dấu hiệu${
-                                    j.hybrid.ruleIds?.length ? ` (${j.hybrid.ruleIds.join(', ')})` : ''
-                                  }`
-                                : 'Chưa có rule hits'}
-                            </div>
-                            {j.scannerRiskLevel && j.scannerRiskLevel !== 'SAFE' && (
-                              <div>
-                                <span className="hybrid-badge" data-tone={scannerMeta.tone}>
-                                  <ShieldAlert size={12} aria-hidden="true" />
-                                  <span>Scanner: {scannerMeta.label}</span>
-                                </span>
-                              </div>
-                            )}
+                          <div>
+                            <AiResultCell hybrid={j.hybrid} />
                           </div>
                         </td>
                         <td className="whitespace-nowrap">
@@ -964,8 +906,7 @@ export default function AdminJobs() {
                           </div>
                         </td>
                       </tr>
-                    )
-                  })}
+                  ))}
                 </tbody>
               </table>
             </div>
