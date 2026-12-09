@@ -25,7 +25,7 @@ import java.util.*;
 @Service
 @SuppressWarnings("null")
 public class HybridModerationQueue {
-    public static final String POLICY = "input-v1:xlmr-epoch3:v0.3.0:vi-text-rules-0.1.0:hybrid-queue-0.1.0";
+    public static final String POLICY = "input-v1:xlmr-adapted-epoch3:v6.0.0:threshold-0.03:vi-text-rules-0.1.0:hybrid-queue-v6";
     private final JdbcTemplate jdbc;
     private final JobRepository jobs;
     private final JobModerationAssessmentRepository assessments;

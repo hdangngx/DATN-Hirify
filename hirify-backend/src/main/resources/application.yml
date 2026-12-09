@@ -81,7 +81,7 @@ app:
       timeout-ms: ${ML_MODERATION_TIMEOUT_MS:2000}
     hybrid-moderation:
       enabled: ${ML_HYBRID_ENABLED:false}
-      base-url: ${ML_HYBRID_BASE_URL:http://127.0.0.1:8001}
+      base-url: ${ML_HYBRID_BASE_URL:http://127.0.0.1:8006}
       connect-timeout-ms: ${ML_HYBRID_CONNECT_TIMEOUT_MS:2000}
       read-timeout-ms: ${ML_HYBRID_READ_TIMEOUT_MS:30000}
       automatic-enabled: ${ML_HYBRID_AUTOMATIC_ENABLED:false}
