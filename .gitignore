@@ -14,3 +14,6 @@ hirify-backend/.env.local
 
 .local-logs/
 run-local.sh.backup
+
+.local-logs/
+run-local.sh.backup
