@@ -12,7 +12,7 @@ Hirify kết nối ứng viên (Candidate), nhà tuyển dụng (Recruiter) và 
 - [2. Kiến trúc](#2-kiến-trúc)
 - [3. Công nghệ](#3-công-nghệ)
 - [4. Cấu trúc repository](#4-cấu-trúc-repository)
-- [5. Khởi chạy local](#5-khởi-chạy-local)
+- [5. Triển khai bằng Docker & Khởi chạy local](#5-triển-khai-bằng-docker--khởi-chạy-local)
 - [6. Cấu hình](#6-cấu-hình)
 - [7. AI, matching và kiểm duyệt ML](#7-ai-matching-và-kiểm-duyệt-ml)
 - [8. Cơ sở dữ liệu và dataset](#8-cơ-sở-dữ-liệu-và-dataset)
@@ -112,8 +112,16 @@ DATN-Hirify/
 ├── .github/workflows/           # CI frontend/backend
 ├── .agents/skills/              # Skill planning, writing, review đồ án
 ├── skills-lock.json
-├── docker-compose.yml           # PostgreSQL và Redis
+├── docker-compose.yml           # Full-stack: PostgreSQL, Redis, Hybrid V6, Backend, Frontend
+├── docker-compose.gpu.yml       # Override tùy chọn cho NVIDIA GPU (Hybrid V6 CUDA)
+├── .env.example                 # Mẫu biến môi trường cho Docker Compose
 ├── start-all.sh / start-all.bat
+├── hirify-ml-v6/                # Dịch vụ FastAPI Hybrid V6 (XLM-R Adapted Full-text + R01–R06)
+│   ├── app.py
+│   ├── model_core.py
+│   ├── risk_rules.py
+│   ├── Dockerfile
+│   └── models/README.md         # Hướng dẫn mount trọng số mô hình (không commit lên Git)
 ├── hirify-frontend/
 │   ├── src/
 │   │   ├── components/
@@ -161,27 +169,98 @@ DATN-Hirify/
 
 Cây trên chỉ trình bày các thành phần chính. Mã huấn luyện và checkpoint của dịch vụ XLM-R v3 không có trong cây repository hiện tại.
 
-## 5. Khởi chạy local
+## 5. Triển khai bằng Docker & Khởi chạy local
 
-### 5.1. Chuẩn bị
+### 5.0. Triển khai toàn bộ hệ thống bằng Docker Compose (macOS, Windows, Linux)
+
+`docker-compose.yml` khởi chạy trọn bộ 5 dịch vụ trên mạng nội bộ `hirify-network` với healthcheck, persistent volumes và cơ chế khởi tạo schema/Admin an toàn:
+
+| Dịch vụ | Container mặc định | Cổng host mặc định | Vai trò |
+| --- | --- | --- | --- |
+| `frontend` | `hirify-frontend` | `5173` (map vào `80`) | Giao diện React/Vite tĩnh + Nginx reverse proxy `/api/` và SSE `/api/v1/chat/stream` |
+| `backend` | `hirify-backend` | `8080` | Spring Boot 3.5.6 API, worker Hybrid queue, lưu trữ CV PDF |
+| `ml-hybrid-v6` | `hirify-ml-v6` | `127.0.0.1:8006` | FastAPI Hybrid V6 (`XLM-R Adapted Full-text`, ngưỡng `0.03`, bộ quy tắc `R01–R06`) |
+| `postgres` | `hirify-postgres` | `5432` | PostgreSQL 16 (lưu bền vững trong volume `hirify_postgres_data`) |
+| `redis` | `hirify-redis` | `6379` | Redis 7 AOF (OTP, reset token, rate limiting) |
+
+#### Yêu cầu hệ thống
+- **macOS / Windows:** Docker Desktop (khuyến nghị cấp tối thiểu **4 GB RAM** cho Docker VM vì mô hình Hybrid V6 XLM-R nặng ~1 GB).
+- **Linux:** Docker Engine + Docker Compose v2 (`docker compose version`).
+- **Tùy chọn GPU NVIDIA (Linux / Windows WSL2):** NVIDIA Driver + NVIDIA Container Toolkit.
+
+#### Bước 1: Clone repository và chuẩn bị trọng số Hybrid V6
+Trọng số mô hình **không được commit lên Git**. Hãy chuẩn bị thư mục trọng số `hirify_vi_adapted_v1/full` (gồm `best_model.pt`, `encoder_config/config.json`, `tokenizer/*`) từ bộ trọng số đã huấn luyện bằng một trong hai cách:
+- **Cách A (mặc định):** đặt vào `hirify-ml-v6/models/hirify_vi_adapted_v1/full/` (chi tiết xem [hirify-ml-v6/models/README.md](hirify-ml-v6/models/README.md)).
+- **Cách B (mount trực tiếp không sao chép):** giữ trọng số ở thư mục bất kỳ trên máy host và khai báo đường dẫn qua `HIRIFY_ML_V6_MODEL_HOST_PATH` trong `.env`.
+
+#### Bước 2: Tạo tệp cấu hình `.env`
+```bash
+cp .env.example .env
+```
+Trên Windows PowerShell:
+```powershell
+Copy-Item .env.example .env
+```
+Mở `.env` và điền các giá trị thực tế trên máy đích (không dùng giá trị mặc định yếu cho môi trường chia sẻ):
+- `POSTGRES_PASSWORD`: mật khẩu PostgreSQL (nếu dùng lại volume database cũ, giữ đúng mật khẩu đã khởi tạo volume).
+- `JWT_SECRET`: chuỗi ngẫu nhiên tối thiểu 64 ký tự hex (`openssl rand -hex 32`).
+- `HIRIFY_ML_V6_MODEL_HOST_PATH`: giữ mặc định `./hirify-ml-v6/models/hirify_vi_adapted_v1/full` hoặc trỏ tới thư mục trọng số trên máy bạn.
+- **Khởi tạo Admin an toàn trên database mới:** đặt `ADMIN_BOOTSTRAP_ENABLED=true`, `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD` (>= 8 ký tự). Khi `ADMIN_BOOTSTRAP_ONLY_IF_NO_ADMIN=true` (mặc định), backend chỉ tạo Admin nếu DB chưa có tài khoản `ROLE_ADMIN` nào và **tuyệt đối không ghi đè** mật khẩu hoặc tài khoản đã tồn tại.
+- *(Tùy chọn)* `GEMINI_API_KEY`, `OPENAI_API_KEY`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` cho Chatbot AI, CV Parsing và gửi OTP qua SMTP.
+
+#### Bước 3: Khởi động toàn bộ hệ thống
+- **Chạy CPU mặc định (macOS, Windows, Linux):**
+  ```bash
+  docker compose up -d --build
+  ```
+- **Chạy kèm NVIDIA GPU (tùy chọn trên Linux / WSL2 tương thích):**
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+  ```
+
+#### Bước 4: Kiểm tra trạng thái & sử dụng
+```bash
+docker compose ps
+```
+Chờ cả 5 container hiển thị trạng thái `healthy` (container `ml-hybrid-v6` có `start_period: 120s` để nạp trọng số ~1 GB vào RAM/VRAM):
+- Website: `http://localhost:5173`
+- Backend API / Swagger UI: `http://localhost:8080/swagger-ui.html`
+- Healthcheck Backend: `http://localhost:8080/actuator/health`
+- Healthcheck Hybrid V6: `http://127.0.0.1:8006/health`
+
+*(Tùy chọn)* Nếu khởi chạy trên database hoàn toàn mới và muốn nạp dữ liệu mẫu doanh nghiệp/việc làm/ứng viên mà không ghi đè tài khoản đang có:
+```bash
+./update-dataset.sh      # macOS / Linux
+# hoặc .\update-dataset.ps1 trên Windows PowerShell
+```
+
+#### Bảo toàn dữ liệu & Xử lý sự cố thường gặp
+- **Dừng hệ thống an toàn:** `docker compose down` giữ nguyên 100% dữ liệu trong `hirify_postgres_data`, `hirify_redis_data` và `hirify_backend_uploads`. **Không chạy `docker compose down -v`** trừ khi chủ động muốn xóa sạch toàn bộ dữ liệu.
+- **Trùng cổng 5173 / 8080 / 8006 / 5432 / 6379:** Dừng các tiến trình local (`run-local.sh` / Vite / Java) đang chiếm cổng hoặc đổi `FRONTEND_PORT`, `BACKEND_PORT`, `ML_HYBRID_PORT` trong `.env`.
+- **`ml-hybrid-v6` báo unhealthy / HTTP 503:** Kiểm tra `docker compose logs ml-hybrid-v6` và xác nhận `HIRIFY_ML_V6_MODEL_HOST_PATH` trỏ đúng thư mục chứa `best_model.pt`, `encoder_config/config.json`, `tokenizer/tokenizer_config.json`.
+- **Docker bị kill (OOM) khi load model:** Tăng giới hạn Memory của Docker Desktop lên tối thiểu 4 GB (khuyến nghị 6 GB).
+
+---
+
+### 5.1. Chuẩn bị cho chế độ chạy local thủ công (không đóng gói app)
 
 - Git và quyền truy cập repository riêng tư; Node.js, npm; JDK 17 và Maven.
 - PostgreSQL để lưu dữ liệu lâu dài; Redis và SMTP cho chức năng OTP/email.
-- Python nếu chạy dịch vụ ML. Khuyến nghị dùng môi trường ảo riêng; runner E2E yêu cầu Python 3.11 cho SMTP sink hiện có.
+- Python nếu chạy dịch vụ ML ngoài Docker. Khuyến nghị dùng môi trường ảo riêng; runner E2E yêu cầu Python 3.11 cho SMTP sink hiện có.
 
 ```bash
 git clone https://github.com/hdangngx/DATN-Hirify.git
 cd DATN-Hirify
 ```
 
-Nếu sử dụng Docker để khởi động PostgreSQL và Redis, kiểm tra các cổng và cấu hình trước:
+Nếu chỉ muốn khởi động riêng hạ tầng PostgreSQL và Redis bằng Docker để chạy backend/frontend trực tiếp trên host:
 
 ```bash
-docker compose up -d
+docker compose up -d postgres redis
 docker compose ps
 ```
 
-Docker Compose chỉ khởi tạo hạ tầng PostgreSQL/Redis, không chạy frontend/backend/FastAPI. Xem [hướng dẫn Docker và OTP](HUONG_DAN_CHAY_DOCKER_VA_NHAP_OTP.md). Không dùng tài khoản/mật khẩu local mẫu cho production.
+Xem thêm [hướng dẫn Docker và OTP](HUONG_DAN_CHAY_DOCKER_VA_NHAP_OTP.md). Không dùng tài khoản/mật khẩu local mẫu cho production.
 
 ### 5.2. Backend với H2 (dev)
 

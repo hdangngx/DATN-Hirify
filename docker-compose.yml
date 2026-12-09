@@ -1,24 +1,27 @@
 # ==============================================================================
-# HIRIFY RECRUITMENT PLATFORM - DOCKER COMPOSE CONFIGURATION
+# HIRIFY RECRUITMENT PLATFORM - FULL-STACK DOCKER COMPOSE
 # ==============================================================================
-# Khởi chạy hạ tầng PostgreSQL 16 và Redis 7 cho hệ thống Hirify.
-# Sử dụng:
-#   docker compose up -d              # Khởi động PostgreSQL và Redis ngầm
-#   docker compose ps                 # Kiểm tra trạng thái các container
-#   docker compose down               # Dừng container (dữ liệu CSDL và Redis được bảo toàn an toàn)
-# LƯU Ý BẢO VỆ DỮ LIỆU:
-#   docker-compose KHÔNG tự động xóa sạch hoặc ghi đè database cũ.
-#   Dữ liệu được lưu trữ độc lập và lâu dài trong volume 'hirify_postgres_data'.
-#   Nếu muốn nạp lại dữ liệu, bạn chỉ cần chủ động chạy lệnh SQL qua terminal.
+# Dịch vụ:
+#   1. postgres     (PostgreSQL 16)
+#   2. redis        (Redis 7 AOF)
+#   3. ml-hybrid-v6 (Hybrid V6: XLM-R Adapted Full-text + Rule-based R01-R06)
+#   4. backend      (Spring Boot 3.5.6 API + Hybrid Moderation Worker)
+#   5. frontend     (React 19 / Vite static bundle + Nginx reverse proxy)
+#
+# Khởi chạy mặc định (CPU):
+#   docker compose up -d --build
+# Khởi chạy với NVIDIA GPU (Linux / Windows WSL2 có NVIDIA Container Toolkit):
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+#
+# BẢO TOÀN DỮ LIỆU:
+#   - Dữ liệu PostgreSQL, Redis và CV upload được lưu trong named volumes.
+#   - `docker compose down` KHÔNG xóa dữ liệu. Không dùng `-v` trừ khi muốn reset.
 # ==============================================================================
 
 services:
-  # ----------------------------------------------------------------------------
-  # 1. PostgreSQL Database Service (Port: 5432)
-  # ----------------------------------------------------------------------------
   postgres:
     image: postgres:16-alpine
-    container_name: hirify-postgres
+    container_name: ${HIRIFY_CONTAINER_PREFIX:-hirify}-postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-jobportal_db}
@@ -33,28 +36,149 @@ services:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-jobportal_db}"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
     networks:
       - hirify-network
 
-  # ----------------------------------------------------------------------------
-  # 2. Redis In-Memory Cache Service (Port: 6379)
-  #    Quản lý mã xác thực OTP, Reset Token, Session và Rate Limiting cho Chatbot
-  # ----------------------------------------------------------------------------
   redis:
     image: redis:7-alpine
-    container_name: hirify-redis
+    container_name: ${HIRIFY_CONTAINER_PREFIX:-hirify}-redis
     restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     ports:
       - "${REDIS_PORT:-6379}:6379"
     volumes:
       - hirify_redis_data:/data
-    command: ["redis-server", "--appendonly", "yes"]
+    command:
+      - sh
+      - -c
+      - |
+        if [ -n "$$REDIS_PASSWORD" ]; then
+          exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"
+        else
+          exec redis-server --appendonly yes
+        fi
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test:
+        - CMD-SHELL
+        - |
+          if [ -n "$$REDIS_PASSWORD" ]; then
+            redis-cli -a "$$REDIS_PASSWORD" ping
+          else
+            redis-cli ping
+          fi
       interval: 5s
       timeout: 3s
-      retries: 5
+      retries: 10
+    networks:
+      - hirify-network
+
+  ml-hybrid-v6:
+    build:
+      context: ./hirify-ml-v6
+      args:
+        PYTORCH_VARIANT: ${ML_PYTORCH_VARIANT:-cpu}
+    container_name: ${HIRIFY_CONTAINER_PREFIX:-hirify}-ml-v6
+    restart: unless-stopped
+    environment:
+      HIRIFY_DEVICE: ${HIRIFY_DEVICE:-cpu}
+      HIRIFY_MODEL_DIR: /models/hirify_vi_adapted_v1/full
+      HF_HUB_OFFLINE: "1"
+      TOKENIZERS_PARALLELISM: "false"
+    ports:
+      - "127.0.0.1:${ML_HYBRID_PORT:-8006}:8006"
+    volumes:
+      - ${HIRIFY_ML_V6_MODEL_HOST_PATH:-./hirify-ml-v6/models/hirify_vi_adapted_v1/full}:/models/hirify_vi_adapted_v1/full:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8006/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 120s
+      retries: 10
+    networks:
+      - hirify-network
+
+  backend:
+    build:
+      context: ./hirify-backend
+    container_name: ${HIRIFY_CONTAINER_PREFIX:-hirify}-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ml-hybrid-v6:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8080
+      POSTGRES_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-jobportal_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-root}
+      JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+      JPA_SHOW_SQL: ${JPA_SHOW_SQL:-false}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:-9a2f8c4e7b1d3f6a8c0e2b4d6f8a1c3e5b7d9f0a2c4e6b8d0e2f4a6c8b0d2e4f}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+      RESUME_UPLOAD_DIR: /app/uploads/resumes
+      ML_HYBRID_ENABLED: ${ML_HYBRID_ENABLED:-true}
+      ML_HYBRID_AUTOMATIC_ENABLED: ${ML_HYBRID_AUTOMATIC_ENABLED:-true}
+      ML_HYBRID_BASE_URL: http://ml-hybrid-v6:8006
+      ML_HYBRID_ALLOWED_HOSTS: 127.0.0.1,localhost,ml-hybrid-v6,hirify-ml-v6
+      ML_HYBRID_CONNECT_TIMEOUT_MS: ${ML_HYBRID_CONNECT_TIMEOUT_MS:-2000}
+      ML_HYBRID_READ_TIMEOUT_MS: ${ML_HYBRID_READ_TIMEOUT_MS:-60000}
+      ML_HYBRID_LEASE_SECONDS: ${ML_HYBRID_LEASE_SECONDS:-120}
+      ML_HYBRID_CONCURRENCY: ${ML_HYBRID_CONCURRENCY:-1}
+      ML_MODERATION_ENABLED: "false"
+      ADMIN_BOOTSTRAP_ENABLED: ${ADMIN_BOOTSTRAP_ENABLED:-false}
+      ADMIN_BOOTSTRAP_EMAIL: ${ADMIN_BOOTSTRAP_EMAIL:-}
+      ADMIN_BOOTSTRAP_PASSWORD: ${ADMIN_BOOTSTRAP_PASSWORD:-}
+      ADMIN_BOOTSTRAP_FULL_NAME: ${ADMIN_BOOTSTRAP_FULL_NAME:-Quản Trị Viên Hệ Thống}
+      ADMIN_BOOTSTRAP_ONLY_IF_NO_ADMIN: ${ADMIN_BOOTSTRAP_ONLY_IF_NO_ADMIN:-true}
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-smtp.gmail.com}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      GEMINI_FALLBACK_MODELS: ${GEMINI_FALLBACK_MODELS:-gemini-3.8-flash,gemini-3.6-flash,gemini-3.1-flash-lite}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-3.5-turbo}
+      AI_MATCHING_STRATEGY: ${AI_MATCHING_STRATEGY:-BOTH}
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - hirify_backend_uploads:/app/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 8
+    networks:
+      - hirify-network
+
+  frontend:
+    build:
+      context: ./hirify-frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api/v1}
+    container_name: ${HIRIFY_CONTAINER_PREFIX:-hirify}-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz || exit 1"]
+      interval: 15s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
     networks:
       - hirify-network
 
@@ -62,6 +186,8 @@ volumes:
   hirify_postgres_data:
     driver: local
   hirify_redis_data:
+    driver: local
+  hirify_backend_uploads:
     driver: local
 
 networks:

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -17,33 +18,65 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
-/** Local, experimental v6 contract. Never maps a score to a fraud verdict. */
+/** Local or internal-network v6 contract. Never maps a score to a fraud verdict. */
 @Service
 @SuppressWarnings("null")
 public class HybridModerationClient {
     private static final Logger log = LoggerFactory.getLogger(HybridModerationClient.class);
     private static final Set<String> RULE_IDS = Set.of("R01", "R02", "R03", "R04", "R05", "R06");
+    private static final Set<String> DEFAULT_ALLOWED_HOSTS = Set.of("127.0.0.1", "localhost", "ml-hybrid-v6", "hirify-ml-v6");
     private static final String SCOPE = "EXPLORATORY_VI_ADAPTED_SYNTHETIC_VALIDATION";
     private final boolean enabled;
     private final String baseUrl;
+    private final Set<String> allowedHosts;
     private final RestClient client;
     private final ObjectMapper mapper;
 
     public HybridModerationClient(ObjectMapper mapper,
+            boolean enabled,
+            String baseUrl,
+            int connectTimeout,
+            int readTimeout) {
+        this(mapper, enabled, baseUrl, connectTimeout, readTimeout, DEFAULT_ALLOWED_HOSTS);
+    }
+
+    @Autowired
+    public HybridModerationClient(ObjectMapper mapper,
             @Value("${app.ai.hybrid-moderation.enabled:false}") boolean enabled,
             @Value("${app.ai.hybrid-moderation.base-url:http://127.0.0.1:8006}") String baseUrl,
             @Value("${app.ai.hybrid-moderation.connect-timeout-ms:2000}") int connectTimeout,
-            @Value("${app.ai.hybrid-moderation.read-timeout-ms:30000}") int readTimeout) {
+            @Value("${app.ai.hybrid-moderation.read-timeout-ms:30000}") int readTimeout,
+            @Value("${app.ai.hybrid-moderation.allowed-hosts:127.0.0.1,localhost,ml-hybrid-v6,hirify-ml-v6}") List<String> allowedHosts) {
+        this(mapper, enabled, baseUrl, connectTimeout, readTimeout, normalizeHosts(allowedHosts));
+    }
+
+    private HybridModerationClient(ObjectMapper mapper,
+            boolean enabled,
+            String baseUrl,
+            int connectTimeout,
+            int readTimeout,
+            Set<String> allowedHosts) {
         this.mapper = mapper;
         this.enabled = enabled;
         this.baseUrl = baseUrl;
+        this.allowedHosts = allowedHosts.isEmpty() ? DEFAULT_ALLOWED_HOSTS : allowedHosts;
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Math.max(1, connectTimeout));
         factory.setReadTimeout(Math.max(1, readTimeout));
         this.client = RestClient.builder().requestFactory(factory).build();
+    }
+
+    private static Set<String> normalizeHosts(List<String> hosts) {
+        if (hosts == null || hosts.isEmpty()) return DEFAULT_ALLOWED_HOSTS;
+        return hosts.stream()
+                .filter(h -> h != null && !h.isBlank())
+                .map(h -> h.trim().toLowerCase(Locale.ROOT))
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     public record RuleHit(String ruleId, String severity, String label, String reviewGuidance, int matchCount) {}
@@ -97,7 +130,7 @@ public class HybridModerationClient {
             return Result.failed("INVALID_INPUT", "Job text is blank or exceeds the supported input limit.", false);
         }
         try {
-            URI endpoint = localEndpoint(baseUrl);
+            URI endpoint = localEndpoint(baseUrl, allowedHosts);
             String body = client.post().uri(endpoint)
                     .contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON)
                     .body(Map.of("text", text)).retrieve().body(String.class);
@@ -120,12 +153,17 @@ public class HybridModerationClient {
     }
 
     static URI localEndpoint(String base) {
+        return localEndpoint(base, DEFAULT_ALLOWED_HOSTS);
+    }
+
+    static URI localEndpoint(String base, Set<String> allowedHosts) {
         URI u = URI.create(base);
+        String host = u.getHost() == null ? "" : u.getHost().toLowerCase(Locale.ROOT);
         if (!"http".equalsIgnoreCase(u.getScheme()) ||
-                !Set.of("127.0.0.1", "localhost").contains(u.getHost() == null ? "" : u.getHost()) ||
+                !allowedHosts.contains(host) ||
                 u.getPort() < 1 || u.getUserInfo() != null || u.getQuery() != null || u.getFragment() != null ||
                 !(u.getPath().isEmpty() || "/".equals(u.getPath()))) {
-            throw new IllegalArgumentException("Experimental ML URL must be local HTTP with an explicit port.");
+            throw new IllegalArgumentException("Experimental ML URL must be local/internal HTTP with an explicit port.");
         }
         return u.resolve("/v6/analyze");
     }
