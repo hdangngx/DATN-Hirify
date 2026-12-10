@@ -37,4 +37,7 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
     // Tìm kiếm tất cả công ty đã được phê duyệt theo tên và sắp xếp A-Z
     @Query("SELECT c FROM Company c WHERE c.status = 'APPROVED' AND LOWER(c.name) LIKE LOWER(CONCAT('%', :name, '%')) ORDER BY c.name ASC")
     List<Company> findByNameContainingIgnoreCaseOrderByNameAsc(@Param("name") String name);
+
+    @Query("SELECT COUNT(c) FROM Company c WHERE UPPER(c.status) = UPPER(:status)")
+    long countByStatusIgnoreCase(@Param("status") String status);
 }
