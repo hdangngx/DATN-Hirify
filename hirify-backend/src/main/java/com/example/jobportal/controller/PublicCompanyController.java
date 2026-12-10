@@ -22,15 +22,19 @@ public class PublicCompanyController {
 
     @GetMapping
     public ResponseEntity<
-            ApiResponse<List<CompanyPublicResponse>>
+            ApiResponse<Page<CompanyPublicResponse>>
             > getCompanies(
             @RequestParam(defaultValue = "")
-            String keyword
+            String keyword,
+            @RequestParam(defaultValue = "0")
+            int page,
+            @RequestParam(defaultValue = "12")
+            int size
     ) {
         return ResponseEntity.ok(
                 ApiResponse.success(
                         publicCompanyService
-                                .getCompanies(keyword)
+                                .getCompanies(keyword, page, size)
                 )
         );
     }

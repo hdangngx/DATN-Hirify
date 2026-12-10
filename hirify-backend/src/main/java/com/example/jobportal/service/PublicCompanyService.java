@@ -1,13 +1,14 @@
 package com.example.jobportal.service;
 
 import com.example.jobportal.dto.response.CompanyPublicResponse;
-
-import java.util.List;
+import org.springframework.data.domain.Page;
 
 public interface PublicCompanyService {
 
-    List<CompanyPublicResponse> getCompanies(
-            String keyword
+    Page<CompanyPublicResponse> getCompanies(
+            String keyword,
+            int page,
+            int size
     );
 
     CompanyPublicResponse getCompanyById(
