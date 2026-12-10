@@ -1,749 +1,444 @@
-# Hirify — Recruitment Portal & AI Matching Engine
+# Hirify — Nền tảng Tuyển dụng Trực tuyến Tích hợp AI
 
-> Đồ án tốt nghiệp: Xây dựng nền tảng tuyển dụng trực tuyến tích hợp chatbot AI, gợi ý việc làm và ứng viên, phân tích CV và hỗ trợ kiểm duyệt tin tuyển dụng.
+> Nền tảng kết nối ứng viên, nhà tuyển dụng và quản trị viên trên kiến trúc full-stack hiện đại; tích hợp trợ lý tư vấn nghề nghiệp thời gian thực, trích xuất và phân tích CV tự động, gợi ý việc làm theo trọng số đa tiêu chí và hệ thống hỗ trợ phát hiện tin tuyển dụng có dấu hiệu rủi ro bằng mô hình ngôn ngữ XLM-RoBERTa kết hợp bộ quy tắc ngữ nghĩa tiếng Việt.
 
-Hirify kết nối ứng viên (Candidate), nhà tuyển dụng (Recruiter) và quản trị viên (Admin) trên một ứng dụng web full-stack. Hệ thống sử dụng React, Spring Boot, PostgreSQL, Redis; kết hợp thuật toán gợi ý theo quy tắc với dịch vụ LLM và tích hợp thử nghiệm Hybrid Moderation dựa trên XLM-R.
-
-**Mốc đối chiếu mã nguồn:** nhánh `main` tại commit [`ee35aaf`](https://github.com/hdangngx/DATN-Hirify/commit/ee35aaf6a957498160263570853c06a4b8461212), sau PR #60 ngày 03/12/2026. README được cập nhật ngày 04/12/2026. Đây là hệ thống đang phát triển và kiểm thử phục vụ đồ án, không phải bản công bố production. Kết quả kiểm thử bên dưới là số liệu từ các báo cáo đã lưu, không phải một lần chạy mới trên commit này.
+![React](https://img.shields.io/badge/React-19.3-149eca?logo=react&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8.3-646cff?logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-06b6d4?logo=tailwindcss&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.5.6-6db33f?logo=springboot&logoColor=white)
+![Java](https://img.shields.io/badge/Java-17-ed8b00?logo=openjdk&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169e1?logo=postgresql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-7-dc382d?logo=redis&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.8-ee4c2c?logo=pytorch&logoColor=white)
+![Docker Compose](https://img.shields.io/badge/Docker_Compose-Full_Stack-2496ed?logo=docker&logoColor=white)
 
 ## Mục lục
 
-- [1. Chức năng](#1-chức-năng)
-- [2. Kiến trúc](#2-kiến-trúc)
-- [3. Công nghệ](#3-công-nghệ)
-- [4. Cấu trúc repository](#4-cấu-trúc-repository)
-- [5. Triển khai bằng Docker & Khởi chạy local](#5-triển-khai-bằng-docker--khởi-chạy-local)
-- [6. Cấu hình](#6-cấu-hình)
-- [7. AI, matching và kiểm duyệt ML](#7-ai-matching-và-kiểm-duyệt-ml)
-- [8. Cơ sở dữ liệu và dataset](#8-cơ-sở-dữ-liệu-và-dataset)
-- [9. API và điều hướng](#9-api-và-điều-hướng)
-- [10. Kiểm thử và QA](#10-kiểm-thử-và-qa)
-- [11. Tài liệu kỹ thuật và đồ án](#11-tài-liệu-kỹ-thuật-và-đồ-án)
+- [1. Giới thiệu dự án](#1-giới-thiệu-dự-án)
+- [2. Tính năng chính](#2-tính-năng-chính)
+- [3. Công nghệ sử dụng](#3-công-nghệ-sử-dụng)
+- [4. Kiến trúc hệ thống](#4-kiến-trúc-hệ-thống)
+- [5. Cấu trúc dự án](#5-cấu-trúc-dự-án)
+- [6. Các chức năng ứng dụng AI](#6-các-chức-năng-ứng-dụng-ai)
+- [7. Cơ sở dữ liệu](#7-cơ-sở-dữ-liệu)
+- [8. Hướng dẫn cài đặt và triển khai](#8-hướng-dẫn-cài-đặt-và-triển-khai)
+- [9. API Documentation](#9-api-documentation)
+- [10. Kiểm thử](#10-kiểm-thử)
+- [11. Bảo mật](#11-bảo-mật)
 - [12. Giới hạn và hướng phát triển](#12-giới-hạn-và-hướng-phát-triển)
-
-## 1. Chức năng
-
-### Công khai và xác thực
-
-- Trang chủ với thống kê, danh sách và chi tiết việc làm, danh sách và chi tiết doanh nghiệp; tìm kiếm, lọc và phân trang.
-- Các trang giới thiệu, điều khoản và chính sách riêng tư (`/about`, `/terms`, `/privacy`).
-- Đăng ký, xác thực OTP, đăng nhập, refresh token, đăng xuất, quên/đặt lại và đổi mật khẩu.
-- Giao diện responsive; điều hướng theo vai trò, hiển thị trạng thái tải, lỗi và dữ liệu trống.
-
-### Ứng viên (Candidate)
-
-- Dashboard, hồ sơ nghề nghiệp và kỹ năng.
-- Quản lý CV; upload PDF tối đa 5 MB, trích xuất văn bản, phân tích AI và hỗ trợ điền thông tin vào hồ sơ.
-- Tìm kiếm, lưu/bỏ lưu việc làm, ứng tuyển và theo dõi trạng thái hồ sơ.
-- Xem lịch phỏng vấn, thông báo, gợi ý việc làm và điểm phù hợp.
-- Chatbot tư vấn nghề nghiệp, lịch sử phiên chat, phản hồi streaming và đánh giá câu trả lời.
-
-### Nhà tuyển dụng (Recruiter)
-
-- Dashboard, quản lý hồ sơ doanh nghiệp, gửi yêu cầu gia nhập và quản lý thành viên theo quyền.
-- Phân biệt vai trò nội bộ `MAIN_HR` và `HR`; quan hệ thành viên có trạng thái `PENDING`, `APPROVED`, `REJECTED`.
-- Tạo, sửa, đóng, mở lại hoặc xóa tin tuyển dụng. Tin được tiếp nhận đi qua quy trình kiểm duyệt; nhà tuyển dụng không tự chuyển tin sang `PUBLISHED`.
-- Quản lý hồ sơ ứng tuyển, cập nhật trạng thái, lên lịch phỏng vấn và theo dõi thông báo.
-- Thống kê tuyển dụng; xếp hạng ứng viên đã nộp đơn theo từng tin và chatbot hỗ trợ nhà tuyển dụng.
-
-### Quản trị viên (Admin)
-
-- Dashboard tổng quan, quản lý người dùng và khóa/mở tài khoản.
-- Duyệt, từ chối hoặc xóa doanh nghiệp/tin tuyển dụng; quản lý kỹ năng; xem danh mục và nhật ký chatbot.
-- Bảng kiểm duyệt Hybrid: thống kê, bộ lọc theo trạng thái/mức ưu tiên, chi tiết kết quả ML, dấu hiệu rủi ro, cảnh báo bảo mật, trạng thái hàng đợi và yêu cầu phân tích lại.
-- Kiểm tra tính nhất quán doanh nghiệp (R07) và nguy cơ mạo danh (R08) độc lập với điểm ML.
-
-Danh mục nghề nghiệp hiện là enum `JobCategory` gồm 7 giá trị, không phải bảng CRUD danh mục. API quản lý kỹ năng hỗ trợ CRUD riêng. Hồ sơ doanh nghiệp được duyệt nội bộ không đồng nghĩa với xác minh pháp lý độc lập.
-
-## 2. Kiến trúc
-
-```mermaid
-flowchart TD
-    U["Khách / Candidate / Recruiter / Admin"] --> FE["React + Vite"]
-    FE -->|"REST JSON / JWT / SSE"| BE["Spring Boot - /api/v1"]
-    BE --> DB[("PostgreSQL / H2 dev")]
-    BE --> FS["Lưu trữ CV PDF"]
-    BE --> R[("Redis - OTP / rate limit")]
-    BE --> SMTP["SMTP - OTP / phỏng vấn"]
-    BE --> LLM["Gemini / OpenAI fallback cho chat"]
-    BE --> MATCH["Matching - heuristic + LLM"]
-    BE --> SCAN["Security scanner - regex / heuristic"]
-    BE --> CV["CV extractor / parser"]
-    CV --> LLM
-    BE --> VER["Company verification - R07 / R08"]
-    BE --> Q[("PostgreSQL moderation tasks")]
-    Q --> W["Hybrid worker"]
-    BE -.->|"Phân tích thủ công"| XLM["FastAPI v0.3.0 - XLM-R ngoài repo"]
-    W -.->|"POST /v3/analyze"| XLM
-    XLM -->|"Tín hiệu ML + R01-R06"| W
-    W --> DB
-    BE -.->|"Legacy khi Hybrid tắt"| ML["hirify-ml - PhoBERT scaffold"]
-```
-
-- Frontend sử dụng REST API và SSE; không gọi trực tiếp nhà cung cấp LLM hay dịch vụ ML.
-- Backend tổ chức theo controller, service, repository, entity, DTO và security; Spring Security thực thi phân quyền và kiểm tra quyền sở hữu tài nguyên.
-- PostgreSQL lưu dữ liệu nghiệp vụ và hàng đợi Hybrid; H2 dành cho phát triển và kiểm thử nhanh. Redis phục vụ OTP/reset token và giới hạn tần suất chatbot.
-- CV PDF được lưu trên hệ thống tệp của backend; metadata lưu trong database.
-- Hai dịch vụ ML là **hai hợp đồng khác nhau**. Hybrid v3 là tích hợp thử nghiệm với dịch vụ bên ngoài repository, không thể thay bằng FastAPI PhoBERT chỉ bằng cách đổi cổng.
-
-## 3. Công nghệ
-
-| Thành phần | Công nghệ |
-| --- | --- |
-| Frontend | React 19, Vite 8, React Router 8, Tailwind CSS 4, Axios, Lucide React, React Markdown |
-| Backend | Java 17, Spring Boot 3.5.6, Maven, Spring Web, Spring Data JPA, Hibernate |
-| Xác thực | Spring Security, JWT (JJWT), BCrypt, Bean Validation |
-| Database | PostgreSQL 16 (Docker Compose), H2 in-memory (dev) |
-| OTP / email / rate limit | Redis 7 (Docker Compose), Spring Mail SMTP |
-| Xử lý CV | Apache PDFBox, Apache Tika |
-| LLM | Gemini API; OpenAI fallback cho chatbot khi cấu hình |
-| Matching | Chấm điểm heuristic, LLM bổ sung tùy chiến lược, cache giới hạn/TTL |
-| ML | Python, FastAPI, Uvicorn, PyTorch, Transformers, scikit-learn; tích hợp thử nghiệm XLM-R v3 bên ngoài repo |
-| Kiểm thử | JUnit, Mockito, MockMvc, Spring Boot Test, Node.js test runner, Playwright, pytest |
-| Hạ tầng và CI | Docker Compose, Swagger/OpenAPI, GitHub Actions |
-
-Phiên bản dependency frontend được khóa trong [package-lock.json](hirify-frontend/package-lock.json), backend tại [pom.xml](hirify-backend/pom.xml). Khuyến nghị Node.js từ 22.22.0 trong nhánh 22 trở lên để phù hợp với dependency; dùng `npm ci` để tái lập lockfile thay vì tự động nâng package.
-
-## 4. Cấu trúc repository
-
-```text
-DATN-Hirify/
-├── README.md
-├── .github/workflows/           # CI frontend/backend
-├── .agents/skills/              # Skill planning, writing, review đồ án
-├── skills-lock.json
-├── docker-compose.yml           # Full-stack: PostgreSQL, Redis, Hybrid V6, Backend, Frontend
-├── docker-compose.gpu.yml       # Override tùy chọn cho NVIDIA GPU (Hybrid V6 CUDA)
-├── .env.example                 # Mẫu biến môi trường cho Docker Compose
-├── start-all.sh / start-all.bat
-├── hirify-ml-v6/                # Dịch vụ FastAPI Hybrid V6 (XLM-R Adapted Full-text + R01–R06)
-│   ├── app.py
-│   ├── model_core.py
-│   ├── risk_rules.py
-│   ├── Dockerfile
-│   └── models/README.md         # Hướng dẫn mount trọng số mô hình (không commit lên Git)
-├── hirify-frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── context/
-│   │   ├── layouts/
-│   │   ├── pages/               # public, candidate, recruiter, admin, shared
-│   │   ├── services/
-│   │   └── utils/
-│   ├── tests/                   # Node unit tests
-│   └── e2e/                     # Playwright
-├── hirify-backend/
-│   ├── pom.xml
-│   ├── run-local.sh / run-local.ps1
-│   ├── run-hybrid-postgres-test.sh / .ps1
-│   ├── db/migrations/
-│   ├── docs/hybrid-moderation.md
-│   └── src/
-│       ├── main/java/com/example/jobportal/
-│       │   ├── config/
-│       │   ├── controller/
-│       │   ├── dto/
-│       │   ├── entity/
-│       │   ├── repository/
-│       │   ├── security/
-│       │   └── service/
-│       ├── main/resources/      # application.yml, schema, seed
-│       └── test/
-├── hirify-ml/                   # Scaffold PhoBERT v1, KHÔNG phải dịch vụ XLM-R v3
-│   ├── app/
-│   ├── data/README.md
-│   ├── requirements.txt
-│   ├── train.py
-│   └── tests/
-├── dataset/                     # Dữ liệu nghiệp vụ, CV mẫu, SQL và matching fixtures
-├── scripts/e2e/                 # Môi trường chạy E2E cô lập
-├── HIRIFY_TEST_REPORT_FINAL/     # Báo cáo QA, defect log, evidence index
-└── docs/
-    ├── plan.md
-    ├── decisions.md
-    ├── project_context.md
-    ├── ml_thesis_audit.md
-    ├── verification/            # Báo cáo thực thi kiểm thử theo giai đoạn
-    └── thesis/01_project_audit/ # Audit source, cross-audit, ML readiness
-```
-
-Cây trên chỉ trình bày các thành phần chính. Mã huấn luyện và checkpoint của dịch vụ XLM-R v3 không có trong cây repository hiện tại.
-
-## 5. Triển khai bằng Docker & Khởi chạy local
-
-### 5.0. Triển khai toàn bộ hệ thống bằng Docker Compose (macOS, Windows, Linux)
-
-`docker-compose.yml` khởi chạy trọn bộ 5 dịch vụ trên mạng nội bộ `hirify-network` với healthcheck, persistent volumes và cơ chế khởi tạo schema/Admin an toàn:
-
-| Dịch vụ | Container mặc định | Cổng host mặc định | Vai trò |
-| --- | --- | --- | --- |
-| `frontend` | `hirify-frontend` | `5173` (map vào `80`) | Giao diện React/Vite tĩnh + Nginx reverse proxy `/api/` và SSE `/api/v1/chat/stream` |
-| `backend` | `hirify-backend` | `8080` | Spring Boot 3.5.6 API, worker Hybrid queue, lưu trữ CV PDF |
-| `ml-hybrid-v6` | `hirify-ml-v6` | `127.0.0.1:8006` | FastAPI Hybrid V6 (`XLM-R Adapted Full-text`, ngưỡng `0.03`, bộ quy tắc `R01–R06`) |
-| `postgres` | `hirify-postgres` | `5432` | PostgreSQL 16 (lưu bền vững trong volume `hirify_postgres_data`) |
-| `redis` | `hirify-redis` | `6379` | Redis 7 AOF (OTP, reset token, rate limiting) |
-
-#### Yêu cầu hệ thống
-- **macOS / Windows:** Docker Desktop (khuyến nghị cấp tối thiểu **4 GB RAM** cho Docker VM vì mô hình Hybrid V6 XLM-R nặng ~1 GB).
-- **Linux:** Docker Engine + Docker Compose v2 (`docker compose version`).
-- **Tùy chọn GPU NVIDIA (Linux / Windows WSL2):** NVIDIA Driver + NVIDIA Container Toolkit.
-
-#### Bước 1: Clone repository và chuẩn bị trọng số Hybrid V6
-Trọng số mô hình **không được commit lên Git**. Hãy chuẩn bị thư mục trọng số `hirify_vi_adapted_v1/full` (gồm `best_model.pt`, `encoder_config/config.json`, `tokenizer/*`) từ bộ trọng số đã huấn luyện bằng một trong hai cách:
-- **Cách A (mặc định):** đặt vào `hirify-ml-v6/models/hirify_vi_adapted_v1/full/` (chi tiết xem [hirify-ml-v6/models/README.md](hirify-ml-v6/models/README.md)).
-- **Cách B (mount trực tiếp không sao chép):** giữ trọng số ở thư mục bất kỳ trên máy host và khai báo đường dẫn qua `HIRIFY_ML_V6_MODEL_HOST_PATH` trong `.env`.
-
-#### Bước 2: Tạo tệp cấu hình `.env`
-```bash
-cp .env.example .env
-```
-Trên Windows PowerShell:
-```powershell
-Copy-Item .env.example .env
-```
-Mở `.env` và điền các giá trị thực tế trên máy đích (không dùng giá trị mặc định yếu cho môi trường chia sẻ):
-- `POSTGRES_PASSWORD`: mật khẩu PostgreSQL (nếu dùng lại volume database cũ, giữ đúng mật khẩu đã khởi tạo volume).
-- `JWT_SECRET`: chuỗi ngẫu nhiên tối thiểu 64 ký tự hex (`openssl rand -hex 32`).
-- `HIRIFY_ML_V6_MODEL_HOST_PATH`: giữ mặc định `./hirify-ml-v6/models/hirify_vi_adapted_v1/full` hoặc trỏ tới thư mục trọng số trên máy bạn.
-- **Khởi tạo Admin an toàn trên database mới:** đặt `ADMIN_BOOTSTRAP_ENABLED=true`, `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD` (>= 8 ký tự). Khi `ADMIN_BOOTSTRAP_ONLY_IF_NO_ADMIN=true` (mặc định), backend chỉ tạo Admin nếu DB chưa có tài khoản `ROLE_ADMIN` nào và **tuyệt đối không ghi đè** mật khẩu hoặc tài khoản đã tồn tại.
-- *(Tùy chọn)* `GEMINI_API_KEY`, `OPENAI_API_KEY`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` cho Chatbot AI, CV Parsing và gửi OTP qua SMTP.
-
-#### Bước 3: Khởi động toàn bộ hệ thống
-- **Chạy CPU mặc định (macOS, Windows, Linux):**
-  ```bash
-  docker compose up -d --build
-  ```
-- **Chạy kèm NVIDIA GPU (tùy chọn trên Linux / WSL2 tương thích):**
-  ```bash
-  docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
-  ```
-
-#### Bước 4: Kiểm tra trạng thái & sử dụng
-```bash
-docker compose ps
-```
-Chờ cả 5 container hiển thị trạng thái `healthy` (container `ml-hybrid-v6` có `start_period: 120s` để nạp trọng số ~1 GB vào RAM/VRAM):
-- Website: `http://localhost:5173`
-- Backend API / Swagger UI: `http://localhost:8080/swagger-ui.html`
-- Healthcheck Backend: `http://localhost:8080/actuator/health`
-- Healthcheck Hybrid V6: `http://127.0.0.1:8006/health`
-
-*(Tùy chọn)* Nếu khởi chạy trên database hoàn toàn mới và muốn nạp dữ liệu mẫu doanh nghiệp/việc làm/ứng viên mà không ghi đè tài khoản đang có:
-```bash
-./update-dataset.sh      # macOS / Linux
-# hoặc .\update-dataset.ps1 trên Windows PowerShell
-```
-
-#### Bảo toàn dữ liệu & Xử lý sự cố thường gặp
-- **Dừng hệ thống an toàn:** `docker compose down` giữ nguyên 100% dữ liệu trong `hirify_postgres_data`, `hirify_redis_data` và `hirify_backend_uploads`. **Không chạy `docker compose down -v`** trừ khi chủ động muốn xóa sạch toàn bộ dữ liệu.
-- **Trùng cổng 5173 / 8080 / 8006 / 5432 / 6379:** Dừng các tiến trình local (`run-local.sh` / Vite / Java) đang chiếm cổng hoặc đổi `FRONTEND_PORT`, `BACKEND_PORT`, `ML_HYBRID_PORT` trong `.env`.
-- **`ml-hybrid-v6` báo unhealthy / HTTP 503:** Kiểm tra `docker compose logs ml-hybrid-v6` và xác nhận `HIRIFY_ML_V6_MODEL_HOST_PATH` trỏ đúng thư mục chứa `best_model.pt`, `encoder_config/config.json`, `tokenizer/tokenizer_config.json`.
-- **Docker bị kill (OOM) khi load model:** Tăng giới hạn Memory của Docker Desktop lên tối thiểu 4 GB (khuyến nghị 6 GB).
 
 ---
 
-### 5.1. Chuẩn bị cho chế độ chạy local thủ công (không đóng gói app)
+## 1. Giới thiệu dự án
 
-- Git và quyền truy cập repository riêng tư; Node.js, npm; JDK 17 và Maven.
-- PostgreSQL để lưu dữ liệu lâu dài; Redis và SMTP cho chức năng OTP/email.
-- Python nếu chạy dịch vụ ML ngoài Docker. Khuyến nghị dùng môi trường ảo riêng; runner E2E yêu cầu Python 3.11 cho SMTP sink hiện có.
+**Hirify** là đồ án tốt nghiệp xây dựng nền tảng tuyển dụng trực tuyến hoàn chỉnh từ giao diện người dùng, dịch vụ nghiệp vụ backend, cơ sở dữ liệu quan hệ, bộ nhớ đệm phân tán cho đến dịch vụ suy luận học máy độc lập và hạ tầng triển khai container.
 
+### Bài toán thực tế & Mục tiêu
+- **Chuẩn hóa quy trình tuyển dụng:** Hỗ trợ doanh nghiệp quản lý nhiều nhân sự tuyển dụng dưới một pháp nhân thống nhất, quản lý tin đăng và theo dõi ứng viên xuyên suốt từ lúc nộp hồ sơ đến lịch phỏng vấn.
+- **Giảm thao tác thủ công cho người dùng:** Tự động bóc tách thông tin từ tệp CV PDF để điền hồ sơ ứng viên, gợi ý việc làm phù hợp theo kỹ năng và xếp hạng ứng viên theo mức độ tương thích.
+- **Hỗ trợ tư vấn kịp thời:** Cung cấp trợ lý hội thoại AI theo ngữ cảnh vai trò (ứng viên hoặc nhà tuyển dụng) với phản hồi truyền phát trực tuyến.
+- **Tăng cường an toàn nội dung tuyển dụng:** Kết hợp bộ lọc kỹ thuật (XSS, SQL injection, prompt injection) với mô hình học sâu XLM-RoBERTa và bộ quy tắc dấu hiệu rủi ro tiếng Việt để hỗ trợ quản trị viên phát hiện sớm các tin tuyển dụng có dấu hiệu lừa đảo (thu phí, đặt cọc, yêu cầu OTP, việc nhẹ lương cao) mà vẫn giữ quyền quyết định cuối cùng ở con người.
+
+### Đối tượng sử dụng
+| Vai trò | Mô tả |
+| --- | --- |
+| **Khách truy cập** | Xem thống kê nền tảng, tìm kiếm và lọc việc làm, xem hồ sơ doanh nghiệp công khai, đăng ký tài khoản hoặc khôi phục mật khẩu |
+| **Ứng viên (Candidate)** | Xây dựng hồ sơ nghề nghiệp, tải lên và phân tích CV PDF, nhận gợi ý việc làm, lưu tin, ứng tuyển, theo dõi lịch phỏng vấn và trò chuyện với AI |
+| **Nhà tuyển dụng (Recruiter)** | Tạo hoặc xin gia nhập doanh nghiệp, phân quyền nội bộ (`MAIN_HR` / `HR`), đăng và quản lý tin tuyển dụng, duyệt hồ sơ, đặt lịch phỏng vấn và xem xếp hạng ứng viên |
+| **Quản trị viên (Admin)** | Quản lý tài khoản, phê duyệt doanh nghiệp, quản lý danh mục kỹ năng, giám sát nhật ký chatbot và kiểm duyệt tin tuyển dụng với hỗ trợ cảnh báo AI |
+
+---
+
+## 2. Tính năng chính
+
+### Khu vực Công khai & Xác thực
+- Trang chủ hiển thị số liệu thực tế về việc làm và doanh nghiệp; trang danh sách việc làm và doanh nghiệp hỗ trợ tìm kiếm từ khóa, lọc theo ngành nghề, địa điểm, hình thức làm việc, mức lương và phân trang.
+- Các trang thông tin tĩnh: Giới thiệu (`/about`), Điều khoản sử dụng (`/terms`) và Chính sách bảo mật (`/privacy`).
+- Luồng xác thực đầy đủ: đăng ký tài khoản kèm xác thực mã OTP qua email, đăng nhập cấp cặp JWT Access Token & Refresh Token, tự động làm mới phiên đăng nhập, quên/đặt lại mật khẩu qua OTP và đổi mật khẩu.
+
+### Phân hệ Ứng viên (`/candidate/*`)
+- **Tổng quan & Hồ sơ:** Dashboard tóm tắt tiến độ hồ sơ, mức độ hoàn thiện thông tin cá nhân, kỹ năng, kinh nghiệm và vị trí mong muốn.
+- **Quản lý & Phân tích CV:** Tải lên tệp CV định dạng PDF (tối đa 5 MB), lưu trữ tệp an toàn trên backend, xem trước PDF trực tiếp, trích xuất văn bản và phân tích cấu trúc tự động để điền vào hồ sơ cá nhân.
+- **Ứng tuyển & Theo dõi:** Lưu/bỏ lưu việc làm quan tâm, nộp hồ sơ ứng tuyển kèm CV và thư xin việc, theo dõi trạng thái hồ sơ, xem lịch phỏng vấn và nhận thông báo cập nhật.
+- **Gợi ý việc làm & Trợ lý AI:** Xem danh sách việc làm được chấm điểm phù hợp kèm phân tích chi tiết theo từng tiêu chí; trao đổi với chatbot tư vấn nghề nghiệp và đánh giá chất lượng câu trả lời.
+
+### Phân hệ Nhà tuyển dụng (`/recruiter/*`)
+- **Quản lý Doanh nghiệp & Đa nhân sự:** Tạo hồ sơ doanh nghiệp mới hoặc tìm kiếm và gửi yêu cầu gia nhập doanh nghiệp có sẵn; phân tách quyền `MAIN_HR` (phê duyệt/từ chối thành viên gia nhập, chỉnh sửa hồ sơ công ty) và `HR` thông thường.
+- **Quản lý Tin tuyển dụng:** Tạo, chỉnh sửa, đóng, mở lại hoặc xóa tin tuyển dụng. Tin tuyển dụng mới hoặc tin được mở lại đều đi qua trạng thái chờ duyệt (`PENDING_APPROVAL`) để quản trị viên kiểm soát trước khi hiển thị công khai (`PUBLISHED`).
+- **Tuyển dụng & Xếp hạng ứng viên:** Quản lý danh sách hồ sơ ứng tuyển, cập nhật trạng thái xử lý, lên lịch phỏng vấn (trực tiếp hoặc trực tuyến), xem thống kê tuyển dụng từ dữ liệu thực và xem danh sách ứng viên được xếp hạng theo từng tin tuyển dụng.
+
+### Phân hệ Quản trị viên (`/admin/*`)
+- **Quản trị Hệ thống:** Dashboard thống kê tổng quan, quản lý người dùng (khóa/mở tài khoản), phê duyệt/từ chối/xóa doanh nghiệp, quản lý CRUD từ điển kỹ năng, xem 7 nhóm ngành nghề chuẩn và theo dõi nhật ký hội thoại AI.
+- **Kiểm duyệt Tin tuyển dụng thông minh:**
+  - Hàng đợi kiểm duyệt đồng bộ bộ đếm thống kê, bộ lọc và sắp xếp theo hai mức kết quả rõ ràng: **An toàn** (màu xanh lá — chưa phát hiện tín hiệu rủi ro) và **Cần xem xét** (màu vàng cam — có tín hiệu rủi ro từ mô hình hoặc quy tắc).
+  - Xử lý tách biệt các trạng thái chưa phân tích, đang xử lý trong hàng đợi hoặc phân tích thất bại; tuyệt đối không mặc định các trạng thái này là **An toàn**.
+  - Ngăn chi tiết bài đăng hiển thị đầy đủ thông tin phân tích chuyên sâu (tín hiệu mô hình, độ phủ nội dung toàn văn, các quy tắc rủi ro khớp được kèm hướng dẫn rà soát, kiểm tra tính nhất quán doanh nghiệp) và lưu ý rõ ràng rằng kết quả AI chỉ mang tính tham khảo hỗ trợ quyết định thủ công.
+
+---
+
+## 3. Công nghệ sử dụng
+
+| Tầng hệ thống | Công nghệ & Thư viện |
+| --- | --- |
+| **Frontend** | React 19.3, Vite 8.3, React Router 8.4, Tailwind CSS 4.3, Axios 1.20, Lucide React, React Markdown (`remark-gfm`), Nginx 1.27 |
+| **Backend** | Java 17, Spring Boot 3.5.6 (Spring Web, Spring Data JPA / Hibernate, Spring Security, Bean Validation, Spring Mail, Spring Data Redis, Spring Boot Actuator), Springdoc OpenAPI / Swagger UI 2.8.5 |
+| **Xử lý tài liệu** | Apache PDFBox 2.0.31, Apache Tika 2.9.2 |
+| **Database & Cache** | PostgreSQL 16 (lưu trữ chính), Redis 7 AOF (OTP, reset token, rate limiting), H2 Database (môi trường dev/test cô lập) |
+| **AI & LLM** | Google Gemini API (với cơ chế fallback nhiều model), OpenAI API (dự phòng cho Chatbot), Server-Sent Events (SSE) |
+| **Học máy (ML Service)** | Python 3.11, FastAPI, Uvicorn, PyTorch 2.8, Hugging Face Transformers, Tokenizers, SentencePiece, NumPy, mô hình XLM-RoBERTa |
+| **Bảo mật** | JSON Web Token (JJWT HS256), BCrypt PasswordEncoder, BouncyCastle, Apache Commons Codec & Commons IO |
+| **Triển khai & Kiểm thử** | Docker, Docker Compose (CPU & NVIDIA CUDA tùy chọn), GitHub Actions, JUnit 5, Mockito, MockMvc, Node.js Test Runner, Playwright 1.64, pytest |
+
+---
+
+## 4. Kiến trúc hệ thống
+
+### Sơ đồ kiến trúc tổng thể
+
+```mermaid
+flowchart TD
+    User["Người dùng (Khách / Ứng viên / Nhà tuyển dụng / Admin)"] --> FE["Frontend Container\nReact 19 + Vite + Nginx (:5173 -> :80)"]
+    FE -->|"SPA Static Assets"| User
+    FE -->|"Reverse Proxy /api/v1/* & SSE /api/v1/chat/stream"| BE["Backend Container\nSpring Boot 3.5.6 API (:8080)"]
+
+    subgraph InternalNet["Mạng nội bộ Docker (hirify-network)"]
+        BE -->|"JPA / Hibernate & Outbox Queue"| PG[("PostgreSQL 16\nhirify_postgres_data")]
+        BE -->|"OTP / Reset Token / Rate Limit"| RD[("Redis 7 AOF\nhirify_redis_data")]
+        BE -->|"Lưu trữ tệp CV PDF"| VOL[("Volume Uploads\nhirify_backend_uploads")]
+        BE -->|"Worker bất đồng bộ & Phân tích thủ công\nPOST /v6/analyze"| ML["ML Service Container\nFastAPI + XLM-RoBERTa + Rules (:8006)"]
+        WEIGHTS[("Trọng số XLM-RoBERTa trên Host\nMount Read-Only :ro")] -.-> ML
+    end
+
+    BE -.->|"Chatbot SSE / CV Parsing / Matching"| LLM["Google Gemini API / OpenAI Fallback"]
+    BE -.->|"Gửi OTP & Thư mời phỏng vấn"| SMTP["SMTP Server (Tùy chọn)"]
+```
+
+### Luồng giao tiếp & Tổ chức mã nguồn
+1. **Giao tiếp Client – Proxy – Backend:** Trình duyệt truy cập giao diện SPA qua Nginx (`http://localhost:5173`). Các yêu cầu API (`/api/*`) và luồng phản hồi hội thoại thời gian thực (`/api/v1/chat/stream`, tắt proxy buffering) được Nginx chuyển tiếp trực tiếp tới `backend:8080` trong mạng nội bộ Docker.
+2. **Hàng đợi kiểm duyệt bền vững (Transactional Outbox):** Khi tin tuyển dụng được tạo mới hoặc cập nhật về trạng thái chờ duyệt, backend ghi tác vụ vào bảng `job_moderation_tasks` trong cùng transaction với tin đăng. Worker nền lấy tác vụ theo cơ chế khóa hàng (`FOR UPDATE SKIP LOCKED`) kèm thời hạn *lease* và tự động thử lại theo *exponential backoff* khi dịch vụ ML bận, gọi tới dịch vụ FastAPI nội bộ (`http://ml-hybrid-v6:8006/v6/analyze`) và lưu lịch sử đánh giá vào `job_moderation_assessments`.
+3. **Phân tầng mã nguồn:**
+   - **Frontend (`hirify-frontend/src/`):** Chia thành `pages/` (theo vai trò `public`, `candidate`, `recruiter`, `admin`, `shared`), `layouts/`, `components/`, `context/`, `services/` (Axios interceptors tự làm mới JWT) và `utils/`.
+   - **Backend (`hirify-backend/src/main/java/com/example/jobportal/`):** Tổ chức theo `controller/`, `service/` & `service/impl/`, `repository/`, `entity/`, `dto/` (`request`/`response`), `security/` và `config/` (tự động khởi tạo vai trò, schema PostgreSQL bổ sung và tài khoản Admin an toàn).
+   - **Dịch vụ học máy (`hirify-ml-v6/`):** Tách rời hoàn toàn khỏi backend Java, nạp trọng số read-only ở chế độ offline (`HF_HUB_OFFLINE=1`), cung cấp endpoint `/health` và `/v6/analyze`.
+
+---
+
+## 5. Cấu trúc dự án
+
+```text
+DATN-Hirify/
+├── .env.example                     # Mẫu cấu hình biến môi trường cho Docker Compose
+├── .gitignore                       # Loại trừ .env, uploads, trọng số mô hình (*.pt, *.bin, ...)
+├── docker-compose.yml               # Điều phối 5 dịch vụ full-stack (CPU mặc định)
+├── docker-compose.gpu.yml           # Cấu hình mở rộng NVIDIA CUDA GPU cho dịch vụ ML
+├── README.md                        # Tài liệu kỹ thuật & hướng dẫn triển khai dự án
+├── update-dataset.sh / .ps1         # Script nạp dữ liệu mẫu PostgreSQL an toàn (UPSERT)
+├── .github/workflows/               # CI tự động chạy test frontend & backend
+├── hirify-frontend/                 # Ứng dụng web React 19 + Vite + Nginx
+│   ├── Dockerfile                   # Multi-stage build Node 22 -> Nginx 1.27 Alpine
+│   ├── nginx.conf                   # Cấu hình SPA fallback, reverse proxy & SSE streaming
+│   ├── src/                         # Mã nguồn giao diện theo từng vai trò
+│   ├── tests/                       # Unit test bằng Node.js test runner
+│   └── e2e/                         # Kiểm thử đầu-cuối Playwright
+├── hirify-backend/                  # Dịch vụ REST API Spring Boot 3.5.6 (Java 17)
+│   ├── Dockerfile                   # Multi-stage build Maven 3.9 -> Eclipse Temurin JRE 17
+│   ├── pom.xml                      # Khai báo dependencies và plugins Maven
+│   ├── db/migrations/               # Các script SQL nâng cấp schema & index an toàn
+│   └── src/
+│       ├── main/java/com/example/jobportal/
+│       │   ├── config/              # SecurityConfig, DatabaseSchemaInitializer, DataInitializer, ...
+│       │   ├── controller/          # 18 REST controllers theo phân hệ
+│       │   ├── dto/                 # Request & Response DTOs
+│       │   ├── entity/              # 19 thực thể JPA ánh xạ cơ sở dữ liệu
+│       │   ├── repository/          # Spring Data JPA repositories
+│       │   ├── security/            # JWT Filter, TokenProvider, UserPrincipal
+│       │   └── service/             # Nghiệp vụ, AI integrations & Moderation worker
+│       ├── main/resources/          # application.yml, application-dev.yml, schema.sql, data.sql
+│       └── test/                    # Bộ kiểm thử JUnit 5, Mockito & MockMvc
+├── hirify-ml-v6/                    # Dịch vụ suy luận phát hiện tin rủi ro (FastAPI + PyTorch)
+│   ├── Dockerfile                   # Build image Python 3.11 (PyTorch 2.8 CPU / CUDA)
+│   ├── app.py                       # FastAPI service (/health, /v6/analyze)
+│   ├── model_core.py                # Kiến trúc FullTextClassifier & sliding-window tokenization
+│   ├── risk_rules.py                # Bộ quy tắc nhận diện dấu hiệu rủi ro tiếng Việt (R01–R06)
+│   ├── models/README.md             # Hướng dẫn chuẩn bị thư mục trọng số mô hình
+│   └── tests/                       # Unit test kiểm tra logic cửa sổ trượt và bộ quy tắc
+├── hirify-ml/                       # Scaffold thử nghiệm PhoBERT riêng biệt (tắt mặc định)
+├── dataset/                         # Dữ liệu mẫu JSON/CSV/XLSX, CV PDF mẫu và SQL UPSERT
+├── scripts/e2e/                     # Tiện ích hỗ trợ môi trường kiểm thử E2E
+└── docs/                            # Tài liệu thiết kế, audit kỹ thuật và báo cáo kiểm thử
+```
+
+> **Lưu ý về hai thư mục ML:** `hirify-ml-v6/` là dịch vụ suy luận XLM-RoBERTa kết hợp bộ quy tắc được kích hoạt mặc định trong `docker-compose.yml`. Thư mục `hirify-ml/` là mô-đun thử nghiệm dùng `vinai/phobert-base-v2` với hợp đồng API riêng và bị tắt mặc định (`ML_MODERATION_ENABLED=false`).
+
+---
+
+## 6. Các chức năng ứng dụng AI
+
+| Chức năng | Phương pháp & Công nghệ chính | Cơ chế an toàn / Fallback |
+| --- | --- | --- |
+| **Chatbot Tư vấn AI** | Google Gemini API (fallback model chain & OpenAI API), truyền phát **Server-Sent Events (SSE)** | Ngữ cảnh theo vai trò, *sliding window* 8 tin nhắn, Redis rate limit (fallback in-memory), chặn XML/prompt injection |
+| **Phân tích CV Tự động** | Trích xuất văn bản bằng **Apache PDFBox** & **Apache Tika**, bóc tách JSON có cấu trúc qua **Google Gemini API** | Bộ nhớ đệm theo mã băm nội dung CV; trả về DTO rỗng an toàn nếu thiếu API key |
+| **Gợi ý Việc làm & Xếp hạng Ứng viên** | Chấm điểm định lượng có trọng số **5 tiêu chí** kết hợp phân tích bổ trợ từ **Google Gemini API** | `BoundedTtlCache` (tối đa 5.000 mục, TTL 3 giờ), tự xóa cache khi sửa hồ sơ/tin; thoái lui về chấm điểm heuristic |
+| **Phát hiện Tin tuyển dụng có dấu hiệu rủi ro** | Mô hình **XLM-RoBERTa** toàn văn (*sliding window* + *learned attention pooling*, ngưỡng `0.03`) kết hợp bộ quy tắc tiếng Việt `R01–R06` và kiểm tra doanh nghiệp `R07–R08` | Chỉ hỗ trợ cảnh báo (không tự động duyệt/từ chối tin); lưu hàng đợi bất đồng bộ kèm retry và bảo vệ trạng thái chưa phân tích |
+
+### Chi tiết phương pháp triển khai
+1. **Chatbot tư vấn nghề nghiệp và tuyển dụng (`GeminiChatService`):**
+   - Duy trì phiên trò chuyện theo từng tài khoản, cắt tỉa lịch sử theo cửa sổ trượt gồm 8 tin nhắn gần nhất (4 cặp hỏi–đáp) và giới hạn độ dài đầu vào (2.000 ký tự) để kiểm soát token và độ trễ.
+   - Truyền phát từng đoạn phản hồi về frontend qua SSE (`meta`, `chunk`, `done`, `error`), hỗ trợ đánh giá chất lượng câu trả lời (`GOOD` / `BAD`) để quản trị viên theo dõi.
+2. **Trích xuất và phân tích CV tự động (`CvExtractorServiceImpl`, `CvParsingServiceImpl`):**
+   - Sau khi xác thực tệp PDF hợp lệ, backend trích xuất văn bản bằng Apache PDFBox/Tika (giới hạn 5.000 ký tự đưa vào prompt) và dùng Gemini API ánh xạ chuẩn hóa thành danh sách kỹ năng, số năm kinh nghiệm, vị trí mong muốn, ngành nghề (theo 7 giá trị enum chuẩn) và tóm tắt để ứng viên tự động điền vào hồ sơ.
+3. **Gợi ý việc làm & Xếp hạng ứng viên (`AiJobMatchingServiceImpl`):**
+   - Sử dụng công thức chấm điểm định lượng đa tiêu chí minh bạch:
+     $$\text{Score} = 0.50 \times S_{\text{kỹ năng}} + 0.20 \times S_{\text{địa điểm}} + 0.15 \times S_{\text{ngành nghề / vị trí}} + 0.10 \times S_{\text{mức lương}} + 0.05 \times S_{\text{kinh nghiệm}}$$
+   - Tùy cấu hình `AI_MATCHING_STRATEGY` (`BOTH`, `CANDIDATE`, `RECRUITER`), hệ thống bổ sung phân tích ngữ nghĩa từ Gemini API trên tập ứng viên/việc làm tiềm năng bằng thread pool riêng (`aiMatchingExecutor`), lưu đệm trong `BoundedTtlCache` (3 giờ / 5.000 mục).
+4. **Phát hiện tin tuyển dụng có dấu hiệu rủi ro (`hirify-ml-v6`, `HybridModerationService`, `CompanyVerificationService`):**
+   - **Mô hình học sâu toàn văn (XLM-RoBERTa):** Chia toàn bộ nội dung bài đăng đã chuẩn hóa thành các cửa sổ trượt dài tối đa 512 token với độ chồng lấp 128 token (tối đa 128 cửa sổ, không cắt xén phần cuối văn bản), tổng hợp vector biểu diễn các cửa sổ bằng tầng *learned attention pooling* để tính điểm tín hiệu rủi ro chưa hiệu chỉnh, đối chiếu với ngưỡng phân loại `0.03`.
+   - **Bộ quy tắc dấu hiệu rủi ro tiếng Việt (`R01–R06`):** Quét biểu thức chính quy có kiểm tra phủ định cục bộ đối với các hành vi: yêu cầu đóng phí tuyển dụng (`R01`), yêu cầu đặt cọc/ký quỹ (`R02`), yêu cầu cung cấp OTP/mật khẩu (`R03`), nạp tiền làm nhiệm vụ (`R04`), hứa hẹn việc nhẹ lương cao (`R05`) và ép chỉ liên hệ qua ứng dụng nhắn tin (`R06`).
+   - **Kiểm tra doanh nghiệp độc lập (`R07–R08`):** Đánh giá tính nhất quán giữa hồ sơ doanh nghiệp, tên miền email nhà tuyển dụng và nguy cơ mạo danh thương hiệu trực tiếp trên PostgreSQL, tách biệt hoàn toàn với điểm số học máy.
+   - **Nguyên tắc trình bày & kiểm duyệt:** Giao diện quản trị hợp nhất thành hai mức **An toàn** và **Cần xem xét**, giải thích rõ nhãn **An toàn** chỉ thể hiện hệ thống chưa phát hiện dấu hiệu rủi ro chứ không phải kết luận chắc chắn hợp lệ; quyền duyệt hoặc từ chối luôn thuộc về quản trị viên.
+
+---
+
+## 7. Cơ sở dữ liệu
+
+Hệ thống sử dụng **PostgreSQL 16** (19 bảng) cho môi trường triển khai chính và **Redis 7** cho dữ liệu tạm thời có thời hạn sống (TTL).
+
+### Các nhóm thực thể chính
+| Nhóm nghiệp vụ | Các bảng trong PostgreSQL | Vai trò & Quan hệ chính |
+| --- | --- | --- |
+| **Người dùng & Phân quyền** | `roles`, `users`, `notifications` | Mỗi `users` gắn với 1 `roles` (`ROLE_ADMIN`, `ROLE_RECRUITER`, `ROLE_CANDIDATE`); thông báo gắn `user_id` |
+| **Doanh nghiệp & Nhân sự** | `companies`, `company_recruiters` | Quản lý trạng thái duyệt công ty và thành viên (`MAIN_HR`/`HR`); chỉ mục duy nhất một phần đảm bảo mỗi công ty có tối đa 1 `MAIN_HR` được duyệt |
+| **Ứng viên & Hồ sơ** | `candidate_profiles`, `candidate_skills`, `resumes`, `cv_security_checks`, `skills` | Hồ sơ ứng viên (`1-1` với `users`), nhiều kỹ năng (`N-N`), nhiều CV PDF (`1-N`) và nhật ký quét an toàn tệp CV |
+| **Tuyển dụng & Phỏng vấn** | `jobs`, `job_skills`, `saved_jobs`, `applications`, `interviews` | Tin đăng thuộc `companies`, gắn nhiều `skills`; ứng viên lưu tin (`saved_jobs`) hoặc nộp đơn (`applications` gắn `job_id`, `candidate_id`, `resume_id`) kèm lịch phỏng vấn |
+| **Kiểm duyệt AI & Hàng đợi** | `job_moderation_assessments`, `job_moderation_tasks` | Lưu kết quả đánh giá kiểm duyệt theo phiên bản nội dung (`content_hash`, `policy_version`) và hàng đợi xử lý bền vững có khóa *lease* |
+| **Trợ lý Hội thoại AI** | `chat_sessions`, `chat_messages` | Lưu các phiên trò chuyện theo người dùng, nội dung tin nhắn và phản hồi đánh giá (`GOOD`/`BAD`) |
+
+### Cơ chế lưu trữ & Khởi tạo an toàn
+- **Bảo toàn dữ liệu lâu dài:** Dữ liệu PostgreSQL lưu tại named volume `hirify_postgres_data`, Redis AOF tại `hirify_redis_data` và tệp CV PDF tải lên tại `hirify_backend_uploads`.
+- **Khởi tạo & Nâng cấp không phá hủy:**
+  1. Hibernate (`ddl-auto: update`) tự động đồng bộ các bảng JPA cơ bản khi khởi động.
+  2. `DatabaseSchemaInitializer` kiểm tra kết nối PostgreSQL và thực thi các câu lệnh bổ sung có điều kiện (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`) cho hàng đợi kiểm duyệt và chỉ mục hiệu năng mà không xóa hay ghi đè dữ liệu đang có.
+  3. `DataInitializer` tạo 3 vai trò mặc định và hỗ trợ khởi tạo tài khoản Admin ban đầu một cách an toàn qua biến môi trường (chỉ tạo khi cơ sở dữ liệu chưa có tài khoản `ROLE_ADMIN` hoạt động nào).
+- **Nạp dữ liệu mẫu tùy chọn:** Các script [`update-dataset.sh`](update-dataset.sh) và [`update-dataset.ps1`](update-dataset.ps1) thực thi [`seed_hirify_dataset_postgres.sql`](dataset/sql/seed_hirify_dataset_postgres.sql) bằng cơ chế `ON CONFLICT DO UPDATE` và tự đồng bộ lại các sequence ID, không dùng `DROP TABLE`.
+
+---
+
+## 8. Hướng dẫn cài đặt và triển khai
+
+### Yêu cầu môi trường
+- **Triển khai qua Docker Compose (Khuyên dùng — macOS, Windows, Linux):**
+  - Docker Desktop (macOS/Windows) hoặc Docker Engine + Docker Compose v2 (Linux).
+  - Khuyến nghị cấp tối thiểu **4 GB RAM** (tốt nhất **6 GB**) cho Docker VM để nạp mô hình XLM-RoBERTa (~1 GB).
+  - *(Tùy chọn)* NVIDIA Driver + NVIDIA Container Toolkit trên Linux hoặc Windows WSL2 nếu muốn chạy suy luận ML trên GPU CUDA.
+- **Chế độ chạy local thủ công (không dùng container ứng dụng):**
+  - JDK 17, Maven 3.9+, Node.js 22+, Python 3.11+ (nếu chạy dịch vụ ML ngoài Docker).
+
+---
+
+### Cách 1: Khởi chạy toàn bộ hệ thống bằng Docker Compose
+
+#### Bước 1. Clone repository
 ```bash
 git clone https://github.com/hdangngx/DATN-Hirify.git
 cd DATN-Hirify
 ```
 
-Nếu chỉ muốn khởi động riêng hạ tầng PostgreSQL và Redis bằng Docker để chạy backend/frontend trực tiếp trên host:
+#### Bước 2. Chuẩn bị trọng số mô hình cho dịch vụ ML
+Vì lý do kích thước tệp lớn (~1 GB) và bảo mật repository, trọng số mô hình đã huấn luyện **không được commit lên GitHub**. Bạn cần chuẩn bị thư mục trọng số `hirify_vi_adapted_v1/full/` chứa đầy đủ cấu trúc sau (chi tiết xem [hirify-ml-v6/models/README.md](hirify-ml-v6/models/README.md)):
+
+```text
+hirify_vi_adapted_v1/full/
+├── best_model.pt
+├── encoder_config/
+│   └── config.json
+└── tokenizer/
+    ├── sentencepiece.bpe.model
+    ├── special_tokens_map.json
+    ├── tokenizer.json
+    └── tokenizer_config.json
+```
+
+Bạn có hai lựa chọn để cung cấp trọng số cho container `ml-hybrid-v6`:
+- **Phương án A (đặt trực tiếp trong repo):** Sao chép thư mục trên vào `./hirify-ml-v6/models/hirify_vi_adapted_v1/full/`.
+- **Phương án B (mount trực tiếp từ vị trí khác trên máy):** Giữ nguyên thư mục trọng số ở ổ đĩa ngoài/thư mục song song và khai báo đường dẫn đó vào biến `HIRIFY_ML_V6_MODEL_HOST_PATH` trong `.env`.
+
+#### Bước 3. Cấu hình biến môi trường (`.env`)
+Sao chép tệp mẫu [`.env.example`](.env.example) thành `.env`:
 
 ```bash
-docker compose up -d postgres redis
+cp .env.example .env
+```
+*(Trên Windows PowerShell: `Copy-Item .env.example .env`)*
+
+Mở `.env` và cập nhật các biến quan trọng sau:
+
+| Biến môi trường | Mô tả & Khuyến nghị cấu hình |
+| --- | --- |
+| `POSTGRES_PASSWORD` | Mật khẩu PostgreSQL (nếu dùng lại volume dữ liệu cũ, giữ đúng mật khẩu đã tạo trước đó) |
+| `JWT_SECRET` | Chuỗi bí mật ký JWT HS256 tối thiểu 64 ký tự hex (tạo bằng `openssl rand -hex 32`) |
+| `HIRIFY_ML_V6_MODEL_HOST_PATH` | Đường dẫn tới `.../hirify_vi_adapted_v1/full` (mặc định `./hirify-ml-v6/models/hirify_vi_adapted_v1/full`) |
+| `ADMIN_BOOTSTRAP_ENABLED` | Đặt `true` để tự tạo tài khoản Admin nếu DB mới chưa có `ROLE_ADMIN` |
+| `ADMIN_BOOTSTRAP_EMAIL` / `_PASSWORD` | Email và mật khẩu Admin khởi tạo (tối thiểu 8 ký tự; không ghi đè tài khoản đã tồn tại) |
+| `GEMINI_API_KEY` / `OPENAI_API_KEY` | *(Tùy chọn)* Khóa API cho Chatbot AI, Phân tích CV và bổ trợ Matching |
+| `SPRING_MAIL_USERNAME` / `_PASSWORD` | *(Tùy chọn)* Tài khoản SMTP để gửi email OTP và thư mời phỏng vấn thật |
+
+#### Bước 4. Khởi động toàn bộ 5 container
+- **Mặc định dùng CPU (hoạt động trên macOS, Windows, Linux):**
+  ```bash
+  docker compose up -d --build
+  ```
+- **Tùy chọn kèm NVIDIA GPU (trên Linux / Windows WSL2 có NVIDIA Container Toolkit):**
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+  ```
+
+#### Bước 5. Kiểm tra trạng thái & Truy cập hệ thống
+Kiểm tra trạng thái healthcheck của cả 5 container (`ml-hybrid-v6` có `start_period: 120s` để nạp mô hình):
+
+```bash
 docker compose ps
 ```
 
-Xem thêm [hướng dẫn Docker và OTP](HUONG_DAN_CHAY_DOCKER_VA_NHAP_OTP.md). Không dùng tài khoản/mật khẩu local mẫu cho production.
-
-### 5.2. Backend với H2 (dev)
-
-Từ thư mục gốc:
-
-```bash
-cd hirify-backend
-SPRING_PROFILES_ACTIVE=dev bash run-local.sh
-```
-
-Trên Windows PowerShell:
-
-```powershell
-cd hirify-backend
-$env:SPRING_PROFILES_ACTIVE = "dev"
-mvn spring-boot:run
-```
-
-H2 in-memory nạp `schema.sql` và `data.sql`, dữ liệu không tồn tại sau khi dừng JVM. Kiểm tra profile nếu `.env.local` đã tồn tại vì launcher có thể nạp cấu hình từ tệp này. Giữ Hybrid automatic tắt trong luồng H2 thông thường; hàng đợi dùng SQL đặc thù PostgreSQL.
-
-### 5.3. Backend với PostgreSQL
-
-Tạo database local nếu chưa có (ví dụ với PostgreSQL đã chạy và role có quyền tạo database):
-
-```bash
-createdb jobportal_db
-cd hirify-backend
-cp .env.example .env.local
-```
-
-Không ghi đè `.env.local` đang sử dụng. Chỉnh thông số thực tế:
-
-```dotenv
-POSTGRES_URL=jdbc:postgresql://localhost:5432/jobportal_db
-POSTGRES_USER=your_local_database_user
-POSTGRES_PASSWORD=your_local_database_password
-JWT_SECRET=replace_with_a_strong_random_secret
-SPRING_PROFILES_ACTIVE=default
-```
-
-```bash
-bash run-local.sh
-```
-
-Windows: sử dụng `.\run-local.ps1` sau khi chuẩn bị cấu hình. Profile PostgreSQL mặc định dùng Hibernate `ddl-auto: update`. Trên database có dữ liệu, cần sao lưu và kiểm tra migration; không chạy `schema.sql` của dev hoặc script reset trên database cần bảo toàn.
-
-### 5.4. Frontend
-
-Mở terminal thứ hai tại thư mục gốc:
-
-```bash
-cd hirify-frontend
-cp .env.example .env
-npm ci
-npm run dev
-```
-
-Chỉ tạo `.env` nếu chưa có. `VITE_API_BASE_URL=http://localhost:8080/api/v1` phù hợp với backend cổng mặc định.
-
-| Địa chỉ local | Mục đích |
-| --- | --- |
-| http://localhost:5173 | Website |
-| http://localhost:8080/swagger-ui.html | Swagger UI |
-| http://localhost:8080/v3/api-docs | OpenAPI |
-| http://localhost:8080/h2-console | H2 Console (dev) |
-| http://127.0.0.1:8082/swagger-ui.html | Backend kiểm thử Hybrid trên PostgreSQL |
-| http://127.0.0.1:8001 | Dịch vụ Hybrid v3 ngoài repo, nếu đã chạy |
-| http://127.0.0.1:8091/health | FastAPI PhoBERT legacy, nếu đã chạy |
-
-Tài khoản đăng nhập phải tồn tại trong database tương ứng. Profile dev có seed; với PostgreSQL không nên giả định tài khoản mẫu tự xuất hiện. Xem mục 8 về dữ liệu kiểm thử.
-
-### 5.5. Redis và SMTP
-
-Redis mặc định ở `localhost:6379`. OTP và reset token phụ thuộc Redis; chatbot có fallback rate limiter in-memory riêng.
-
-Ví dụ trên macOS nếu đã cài Redis bằng Homebrew (không cần chạy thêm nếu đang dùng Redis Docker):
-
-```bash
-brew services start redis
-redis-cli ping
-```
-
-Kỳ vọng `PONG`. Cấu hình SMTP nếu muốn gửi email thật; ứng dụng không báo lỗi không có nghĩa email đã đến hộp thư. Không dùng SMTP sink kiểm thử để gửi email thật.
-
-### 5.6. Chạy Hybrid Moderation v3 (tùy chọn, PostgreSQL)
-
-**Điều kiện:** phải có dịch vụ FastAPI v0.3.0 bên ngoài repo, đúng hợp đồng `POST /v3/analyze`, chạy loopback tại `127.0.0.1:8001`. Cần khôi phục source, môi trường Python, checkpoint và dữ liệu tương ứng từ workspace ML của tác giả. Repository hiện không đủ để tự chạy dịch vụ này.
-
-1. Chuẩn bị bản sao PostgreSQL kiểm thử `jobportal_ml_test`, sao lưu trước mọi thay đổi.
-2. Kiểm tra và áp dụng hai migration bổ sung theo thứ tự vào **database kiểm thử**, nếu cần:
-   - [20261128_add_job_moderation_assessments.sql](hirify-backend/db/migrations/20261128_add_job_moderation_assessments.sql)
-   - [20261128_add_hybrid_moderation_tasks.sql](hirify-backend/db/migrations/20261128_add_hybrid_moderation_tasks.sql)
-3. Khởi động dịch vụ v3 đúng hợp đồng, sau đó chạy backend kiểm thử từ thư mục gốc:
-
-```bash
-POSTGRES_USER=your_local_role JAVA_HOME=/path/to/java17 \
-  bash hirify-backend/run-hybrid-postgres-test.sh
-```
-
-Cung cấp `POSTGRES_PASSWORD` nếu PostgreSQL yêu cầu. Script kiểm tra database đích, không nạp `.env.local`, dùng `ddl-auto=validate`, SQL init `never`, backend loopback cổng 8082 và bật Hybrid automatic mặc định. Windows có [run-hybrid-postgres-test.ps1](hirify-backend/run-hybrid-postgres-test.ps1).
-
-Để chạy frontend với backend kiểm thử, cấu hình `VITE_API_BASE_URL=http://127.0.0.1:8082/api/v1` trước khi chạy Vite. Đăng nhập Admin và mở `/admin/jobs`.
-
-Nếu chưa có dịch vụ v3 hoặc chưa áp dụng migration, giữ Hybrid tắt và sử dụng luồng duyệt thông thường. Không chuyển `hirify-ml/app/main.py` sang cổng 8001 để giả lập v3. Xem [hướng dẫn Hybrid](hirify-backend/docs/hybrid-moderation.md); tài liệu này mô tả các bước 9.4–9.5, còn UI và xác minh doanh nghiệp được trình bày trong báo cáo 9.6–9.7 ở mục 11.
-
-### 5.7. Dịch vụ PhoBERT legacy (tùy chọn, tách biệt)
-
-`hirify-ml/` là scaffold huấn luyện và inference v1 với `vinai/phobert-base-v2`, nhãn `SAFE`, `SUSPICIOUS`, `SCAM`. Đây không phải XLM-R Hybrid v3.
-
-```bash
-cd hirify-ml
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-```
-
-Chuẩn bị CSV đã gắn nhãn theo [dataset contract](hirify-ml/data/README.md), đảm bảo quyền sử dụng dữ liệu, tách tập và tiền xử lý tiếng Việt nhất quán. Sau khi có dữ liệu hợp lệ:
-
-```bash
-python train.py --data data/jobs-labelled.csv --output models/job-moderation-phobert
-```
-
-Chỉ sau khi có checkpoint hợp lệ:
-
-```bash
-export HIRIFY_ML_ENV=production
-export HIRIFY_ML_API_KEY="replace_with_internal_secret"
-export HIRIFY_ML_MODEL_DIR=models/job-moderation-phobert
-uvicorn app.main:app --host 127.0.0.1 --port 8091
-```
-
-Backend sử dụng `ML_HYBRID_ENABLED=false`, `ML_MODERATION_ENABLED=true`, `ML_MODERATION_BASE_URL=http://127.0.0.1:8091` và cùng khóa `ML_MODERATION_API_KEY`. Không bật đồng thời để kỳ vọng hai pipeline cộng điểm; khi Hybrid được bật, gateway cũ bị bỏ qua. Thiếu checkpoint thì inference trả 503. Endpoint health không chứng minh model đã load hay đạt chất lượng dự đoán.
-
-## 6. Cấu hình
-
-Mẫu cấu hình: [frontend/.env.example](hirify-frontend/.env.example), [backend/.env.example](hirify-backend/.env.example). Nguồn mặc định đầy đủ: [application.yml](hirify-backend/src/main/resources/application.yml) và [application-dev.yml](hirify-backend/src/main/resources/application-dev.yml).
-
-| Biến / nhóm biến | Vai trò |
-| --- | --- |
-| `VITE_API_BASE_URL` | REST API của frontend |
-| `POSTGRES_URL`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | PostgreSQL |
-| `SPRING_PROFILES_ACTIVE`, `SERVER_PORT` | Profile và cổng backend |
-| `JWT_SECRET`, `JWT_EXPIRATION_MS` | Khóa ký và thời hạn JWT |
-| `RESUME_UPLOAD_DIR` | Thư mục CV, mặc định `uploads/resumes` |
-| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Redis |
-| `OTP_*`, `RESET_TOKEN_EXPIRATION_MS` | Thời hạn, resend và giới hạn thử OTP/reset |
-| `SPRING_MAIL_*` | SMTP |
-| `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODELS` | Chatbot, CV, matching dùng LLM |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | Chat fallback |
-| `AI_MATCHING_STRATEGY` | Mặc định `BOTH` |
-| `CHAT_RATE_LIMIT_*`, `AI_EXECUTOR_*` | Rate limit và thread pool |
-| `ML_MODERATION_*` | Gateway PhoBERT legacy, mặc định tắt |
-| `HIRIFY_ML_ENV`, `HIRIFY_ML_API_KEY`, `HIRIFY_ML_MODEL_DIR` | Cấu hình Python legacy |
-
-**Hybrid v3** — các biến dưới đây được đọc từ cấu hình backend, kể cả khi template `.env.example` chưa liệt kê đầy đủ:
-
-| Biến | Mặc định |
-| --- | --- |
-| `ML_HYBRID_ENABLED` | `false` |
-| `ML_HYBRID_BASE_URL` | `http://127.0.0.1:8001` |
-| `ML_HYBRID_AUTOMATIC_ENABLED` | `false` |
-| `ML_HYBRID_CONNECT_TIMEOUT_MS` | `2000` |
-| `ML_HYBRID_READ_TIMEOUT_MS` | `30000` |
-| `ML_HYBRID_CONCURRENCY` | `1` |
-| `ML_HYBRID_POLL_MS` | `1000` |
-| `ML_HYBRID_MAX_ATTEMPTS` | `3` |
-| `ML_HYBRID_RETRY_BASE_SECONDS` | `10` |
-| `ML_HYBRID_LEASE_SECONDS` | `120` |
-
-Cấu hình nguồn tham chiếu độc lập cho R08 qua prefix `app.ai.company-verification`. Mặc định nguồn `NONE` và danh sách tham chiếu rỗng; không diễn giải thành đã xác minh doanh nghiệp.
-
-Không commit secret, `.env.local`, API key, CV thật hoặc dữ liệu cá nhân. Không đặt secret trong `VITE_*` (được đưa vào frontend bundle). Thay secret mặc định/local trước mọi triển khai. Model ID và quota của dịch vụ LLM phụ thuộc tài khoản nhà cung cấp.
-
-## 7. AI, matching và kiểm duyệt ML
-
-### 7.1. Chatbot
-
-`GeminiChatService` gọi Gemini từ backend, có model fallback và nhánh OpenAI khi được cấu hình. API hỗ trợ JSON và SSE; session/message được lưu vào database, có kiểm tra quyền sở hữu và rate limit Redis/in-memory. Phạm vi chatbot là tư vấn với ngữ cảnh được xây dựng trong mã nguồn; chưa triển khai RAG hoặc semantic search. Không mô tả chatbot là LLM do dự án tự huấn luyện.
-
-### 7.2. Phân tích CV
-
-Upload PDF kiểm tra định dạng, magic bytes, dung lượng và dấu hiệu rủi ro. PDFBox/Tika trích xuất văn bản; `CvParsingServiceImpl` gọi Gemini và có fallback theo quy tắc khi phù hợp. Thiếu cấu hình hoặc kết quả không đủ trường cần thiết không được coi là phân tích thành công.
-
-Luồng phân tích ngầm chạy sau khi giao dịch upload commit. Tại PR #60, DEF-01 được sửa: gọi LLM ngoài transaction, lấy hồ sơ kèm skills bằng `findByIdWithSkills`, cập nhật hồ sơ và trạng thái CV trong transaction ngắn, đánh dấu `FAILED` khi lỗi. Có test hồi quy `CandidateResumeUploadAsyncIntegrationTest`; chưa suy diễn thành đã đo độ chính xác CV parsing trên toàn bộ tập CV mẫu.
-
-### 7.3. Matching
-
-`AiJobMatchingServiceImpl` chấm điểm cơ sở từ năm thành phần:
-
-| Tiêu chí heuristic | Trọng số |
-| --- | ---: |
-| Kỹ năng | 50% |
-| Địa điểm | 20% |
-| Vị trí/ngữ cảnh nghề nghiệp | 15% |
-| Mức lương | 10% |
-| Kinh nghiệm | 5% |
-
-Điểm tổng quát: `S = 0.50S_skill + 0.20S_location + 0.15S_context + 0.10S_salary + 0.05S_experience`.
-
-Tiêu chí vị trí/ngữ cảnh dựa trên thông tin chức danh và nội dung liên quan; tiêu chí lương ở tầng heuristic hiện chủ yếu phản ánh độ minh bạch thông tin lương của tin, không phải so khớp với lương kỳ vọng. Chiến lược mặc định `BOTH` có thể bổ sung điểm thành phần từ Gemini cho kết quả theo trang và kết hợp với điểm heuristic. Nếu LLM không khả dụng, vẫn có kết quả cơ sở theo quy tắc. Cache matching giới hạn 5.000 mục, TTL 3 giờ và invalidation khi dữ liệu thay đổi.
-
-Gợi ý ứng viên phía Recruiter xếp hạng người đã nộp đơn trong phạm vi tin/doanh nghiệp được phép truy cập; không quét toàn bộ kho ứng viên. Điểm matching không phải xác suất được tuyển dụng. Chưa có đánh giá xếp hạng đủ rộng để tuyên bố các trọng số là tối ưu.
-
-### 7.4. Hai nhánh kiểm duyệt ML
-
-| Đặc điểm | PhoBERT v1 (legacy) | Hybrid v3 (hiện hành khi bật) |
+| Dịch vụ | Địa chỉ truy cập mặc định | Mục đích |
 | --- | --- | --- |
-| Mã nguồn | `hirify-ml/` có scaffold train/inference | Java client, queue, API và UI nằm trong repo; Python v3 nằm ngoài |
-| Mô hình | `vinai/phobert-base-v2` (mặc định scaffold) | `FacebookAI/xlm-roberta-base` theo contract v3 |
-| API Python | `POST /v1/moderation/jobs`, cổng 8091 | `POST /v3/analyze`, cổng 8001 |
-| Đầu ra | Ba nhãn + confidence/score từng lớp | Tín hiệu ML, coverage cửa sổ, metadata, R01–R06, mức ưu tiên |
-| Trạng thái | Tùy chọn, thiếu dataset/checkpoint trong repo | Tùy chọn, đã tích hợp và có báo cáo kiểm thử lịch sử; thiếu source/checkpoint/dataset v3 trong repo |
+| **Frontend (Nginx + React)** | `http://localhost:5173` | Giao diện web cho Ứng viên, Nhà tuyển dụng, Admin & Reverse Proxy `/api/` |
+| **Backend API** | `http://localhost:8080/actuator/health` | Kiểm tra tình trạng Spring Boot API |
+| **Swagger UI / OpenAPI** | `http://localhost:8080/swagger-ui.html` | Tài liệu tương tác các endpoint REST API |
+| **Dịch vụ ML** | `http://127.0.0.1:8006/health` | Trạng thái sẵn sàng mô hình XLM-RoBERTa & bộ quy tắc |
 
-`SecurityTransformerScannerService` là scanner regex/heuristic, không phải mô hình Transformer được huấn luyện mặc dù tên class có chữ Transformer.
-
-### 7.5. Hybrid v3 — mô hình, quy tắc và quyết định của Admin
-
-Theo hợp đồng `HybridModerationClient`, fixture `hybrid-response.json` và [ML readiness](docs/thesis/01_project_audit/ml_readiness.md), dịch vụ v3 trả metadata:
-
-- Model nền: `FacebookAI/xlm-roberta-base`; phiên bản API `0.3.0`.
-- Sliding Window: tối đa 256 token/cửa sổ; overlap 64 content token theo fixture/báo cáo, yêu cầu phủ đầy đủ nội dung.
-- `best_epoch=3`; ngưỡng tham chiếu từ validation tiếng Anh khoảng `0.512262`.
-- `score_type=weighted_softmax_uncalibrated`; `scope=EXPLORATORY_EN_TRAINED_VI_UNVALIDATED`.
-
-Đây là metadata được ghi nhận ở contract/báo cáo thử nghiệm, **không phải kết quả tái huấn luyện hoặc xác nhận chất lượng mô hình trong README**. Tín hiệu lấy từ điểm cửa sổ cao nhất không phải xác suất lừa đảo đã hiệu chỉnh. Ngưỡng tiếng Anh không chứng minh tính chính xác trên tiếng Việt.
-
-| Lớp | Trách nhiệm |
-| --- | --- |
-| Security scanner | Quét nguy cơ kỹ thuật; chính sách hiện có có thể chặn nội dung độc hại |
-| XLM-R | Tín hiệu rủi ro văn bản, không tự kết luận tin là lừa đảo |
-| R01–R06 | Quy tắc dấu hiệu rủi ro tuyển dụng trong dịch vụ v3 |
-| R07 | Kiểm tra tính nhất quán nội bộ doanh nghiệp, membership và tên miền |
-| R08 | Kiểm tra nguy cơ mạo danh dựa trên nguồn tham chiếu đáng tin cậy đã cấu hình |
-
-R07/R08 nằm ở Spring Boot, không phải các lớp dự đoán XLM-R. R08 thiếu nguồn tham chiếu thì có thể trả `NOT_EVALUATED`; thiếu dữ liệu trả `INSUFFICIENT_DATA`. Không crawler xác minh pháp lý bên ngoài mặc định.
-
-### 7.6. Luồng kiểm duyệt và xử lý bất đồng bộ
-
-```mermaid
-flowchart TD
-    A["Recruiter tạo / sửa / mở lại tin"] --> B["Kiểm tra quyền và quét nội dung"]
-    B -->|"Mối đe dọa kỹ thuật theo chính sách"| X["Chặn / REJECTED"]
-    B -->|"Tiếp nhận"| C["PENDING_APPROVAL"]
-    C -->|"Hybrid automatic bật"| Q["Lưu task cùng transaction"]
-    C -->|"Manual mode"| M["Admin yêu cầu phân tích"]
-    Q --> W["Worker claim bằng SKIP LOCKED"]
-    W --> API["Gọi FastAPI v3 ngoài transaction"]
-    M --> API
-    API --> H{"Kết quả hợp lệ và còn đúng phiên bản nội dung?"}
-    H -->|"Có"| D["Lưu assessment"]
-    H -->|"Lỗi / timeout"| F["UNAVAILABLE / retry có giới hạn"]
-    H -->|"Nội dung hoặc trạng thái thay đổi"| S["STALE / bỏ kết quả đến muộn"]
-    D --> R["Admin xem điểm, rule hits, R07/R08"]
-    F --> R
-    S --> R
-    C -->|"Duyệt thủ công vẫn khả dụng"| R
-    R -->|"Duyệt"| P["PUBLISHED"]
-    R -->|"Từ chối"| J["REJECTED"]
-    P -->|"Đóng tin"| K["CLOSED"]
-    K -->|"Mở lại"| C
-```
-
-Khi bật Hybrid automatic, task được lưu trong PostgreSQL cùng transaction nghiệp vụ. Worker sử dụng khóa `FOR UPDATE SKIP LOCKED`, lease và claim token; gọi ML ngoài transaction và kiểm tra lại hash SHA-256, phiên bản chính sách, trạng thái tin trước khi lưu. Retry mặc định tối đa 3 lần thử tổng cộng, backoff 10 giây rồi 20 giây; lease mặc định 120 giây. Đây là at-least-once inference, không bảo đảm HTTP exactly-once.
-
-Trạng thái tác vụ: `PENDING`, `PROCESSING`, `RETRY_PENDING`, `COMPLETED`, `FAILED`, `STALE`. Trạng thái phân tích gồm `NOT_ANALYZED`, `DISABLED`, `UNAVAILABLE`, `COMPLETED`. Mức ưu tiên `HIGH`, `ELEVATED`, `STANDARD` hỗ trợ sắp xếp kiểm duyệt, không phải nhãn fraud. Backend giữ assessment theo hash/policy; không hiển thị kết quả cũ như kết quả của nội dung mới.
-
-Trang `/admin/jobs` hiển thị thống kê, danh sách và drawer chi tiết; có polling giới hạn khi đang xử lý. Việc duyệt/từ chối tin là quyết định nghiệp vụ của Admin. Hybrid không tự approve/reject dựa vào điểm ML; scanner kỹ thuật có chính sách chặn độc lập. Luồng mở lại chuyển tin về `PENDING_APPROVAL`, không tự publish. Xem báo cáo tích hợp, automation, UI và company verification tại mục 11.
-
-## 8. Cơ sở dữ liệu và dataset
-
-### 8.1. Cấu trúc dữ liệu
-
-Thiết kế PostgreSQL sau khi áp dụng đầy đủ hai migration Hybrid có 19 bảng, gồm 17 bảng nghiệp vụ/kiểm tra bảo mật ban đầu và 2 bảng Hybrid. Schema dev có bảng assessment; hàng đợi tự động yêu cầu PostgreSQL và migration tương ứng.
-
-| Nhóm | Bảng |
-| --- | --- |
-| Xác thực | `roles`, `users` |
-| Ứng viên / CV | `candidate_profiles`, `candidate_skills`, `resumes`, `cv_security_checks` |
-| Doanh nghiệp | `companies`, `company_recruiters` |
-| Việc làm | `jobs`, `job_skills`, `skills`, `saved_jobs` |
-| Ứng tuyển / phỏng vấn | `applications`, `interviews` |
-| Chatbot | `chat_sessions`, `chat_messages` |
-| Thông báo | `notifications` |
-| Hybrid | `job_moderation_assessments`, `job_moderation_tasks` |
-
-`job_moderation_assessments` lưu kết quả và lịch sử theo job, content hash, policy; `job_moderation_tasks` lưu trạng thái hàng đợi, số lần thử, lease, token và tham chiếu assessment. Không coi số bảng trên là xác nhận mọi database local đã chạy migration. Danh mục là enum, không có bảng categories riêng.
-
-Xem [schema.sql](hirify-backend/src/main/resources/schema.sql), [migrations](hirify-backend/db/migrations/) và [database audit](docs/thesis/01_project_audit/database_audit.md). SQL migration thủ công không mặc nhiên được Flyway áp dụng.
-
-### 8.2. Dữ liệu nghiệp vụ
-
-[dataset/](dataset/) cung cấp dữ liệu mẫu/kiểm thử doanh nghiệp, việc làm, kỹ năng, danh mục, ứng viên, CV PDF/DOCX và ca kiểm thử matching. Báo cáo dataset mô tả 20 CV đối sánh và 30 ca matching; các con số này không phải số lượng của dataset huấn luyện ML hoặc trạng thái database đang chạy. API upload CV hiện hỗ trợ PDF; DOCX trong dataset phục vụ mục đích dữ liệu mẫu.
-
-- [Hướng dẫn nạp dataset](dataset/HUONG_DAN_SU_DUNG.md)
-- [Tài liệu dataset](dataset/reports/DATASET_DOCUMENTATION.md)
-- [Báo cáo dữ liệu đồ án](dataset/reports/THESIS_DATASET_REPORT.md)
-- [Dataset contract PhoBERT](hirify-ml/data/README.md)
-
-| Script | Mục đích |
-| --- | --- |
-| `hirify-backend/src/main/resources/seed-postgres.sql` | Seed PostgreSQL |
-| `dataset/sql/seed_hirify_dataset_postgres.sql` | Seed dataset PostgreSQL |
-| `dataset/sql/seed_hirify_dataset_h2.sql` | Seed H2 |
-| `dataset/sql/seed_interviews.sql` | Dữ liệu phỏng vấn |
-| `dataset/sql/seed_notifications.sql` | Dữ liệu thông báo |
-| `dataset/sql/full_reset_and_seed_postgres.sql` | Reset và seed toàn bộ (**phá hủy dữ liệu**) |
-
-Chỉ chạy seed trên database local/kiểm thử đã xác định đích và sao lưu. Không chạy reset trên database có dữ liệu cần giữ. Dataset nghiệp vụ không thay thế bộ dữ liệu gắn nhãn kiểm duyệt.
-
-## 9. API và điều hướng
-
-### REST API
-
-Base URL mặc định: `http://localhost:8080/api/v1`. Xem Swagger để biết body, response, validation và quyền chính xác.
-
-| Nhóm | Endpoint tiêu biểu (sau prefix /api/v1) |
-| --- | --- |
-| Auth | `/auth/login`, `/auth/register`, `/auth/verify-registration-otp`, `/auth/refresh`, `/auth/me` |
-| Public | `/home/stats`, `/jobs`, `/jobs/{id}`, `/companies`, `/companies/{companyId}/jobs` |
-| Candidate | `/candidate/profile`, `/candidate/resumes`, `/candidate/saved-jobs` |
-| CV | `/resumes/files/{storedFileName}`, `/candidate/resumes/{id}/parse`, `/candidate/profile/auto-fill-from-cv/{resumeId}` |
-| Applications | `/applications/apply`, `/applications/my-applications`, `/applications/companies/{companyId}` |
-| Recruiter | `/recruiter/companies`, `/recruiter/companies/{companyId}/jobs` |
-| Matching | `/candidate/recommendations`, `/recommendations`, `/recruiter/companies/{companyId}/jobs/{jobId}/recommended-candidates` |
-| Interviews | `/candidate/interviews`, `/applications/{applicationId}/interview` |
-| Chat | `/chat/message`, `/chat/stream`, `/chat/sessions`, `/chat/messages/{messageId}/feedback` |
-| Notifications | `/notifications`, `/notifications/unread-count` |
-| Admin | `/admin/dashboard/stats`, `/admin/users`, `/admin/companies`, `/admin/jobs`, `/admin/categories`, `/admin/skills`, `/admin/chat-logs` |
-
-Các endpoint chuyên biệt Hybrid dưới prefix `/api/v1/admin/moderation/jobs`:
-
-| Method | Path | Mục đích |
-| --- | --- | --- |
-| GET | `/hybrid` | Danh sách phục vụ kiểm duyệt |
-| GET | `/hybrid/summary` | Thống kê |
-| GET | `/hybrid/{jobId}` | Chi tiết phục vụ giao diện |
-| GET | `/{jobId}/hybrid` | Kết quả hiện hành và trạng thái tự động |
-| POST | `/{jobId}/hybrid` | Yêu cầu phân tích từ nội dung đã lưu; không nhận score từ Recruiter |
-| GET | `/{jobId}/company-verification` | R07/R08 |
-| POST | `/{jobId}/company-verification/refresh` | Kiểm tra lại thông tin doanh nghiệp |
-| PATCH | `/{jobId}/approve`, `/{jobId}/reject` | Quyết định nghiệp vụ của Admin |
-
-Python sử dụng endpoint riêng, không có prefix `/api/v1`: legacy `GET /health` và `POST /v1/moderation/jobs`; Hybrid v3 `POST /v3/analyze` trên dịch vụ bên ngoài.
-
-### Frontend routes
-
-Khai báo tại [App.jsx](hirify-frontend/src/App.jsx).
-
-| Khu vực | Routes |
-| --- | --- |
-| Public | `/`, `/jobs`, `/jobs/:id`, `/companies`, `/companies/:id`, `/about`, `/terms`, `/privacy` |
-| Auth | `/login`, `/register`, `/verify-registration`, `/forgot-password` |
-| Candidate | `/candidate`, `/candidate/profile`, `/candidate/cv`, `/candidate/applications`, `/candidate/saved`, `/candidate/recommendations`, `/candidate/ai` |
-| Recruiter | `/recruiter`, `/recruiter/company`, `/recruiter/jobs`, `/recruiter/jobs/new`, `/recruiter/jobs/:id/edit`, `/recruiter/applications`, `/recruiter/statistics`, `/recruiter/recommendations`, `/recruiter/ai` |
-| Admin | `/admin`, `/admin/users`, `/admin/companies`, `/admin/jobs`, `/admin/categories`, `/admin/skills`, `/admin/chat-logs` |
-| Fallback | `/404` |
-
-Route guard phía frontend hỗ trợ trải nghiệm điều hướng; quyền thực tế phải được backend cưỡng chế.
-
-## 10. Kiểm thử và QA
-
-### 10.1. Lệnh kiểm thử
-
-Frontend:
-
+*(Tùy chọn)* Nếu khởi chạy trên database hoàn toàn mới và muốn nạp thêm dữ liệu mẫu (doanh nghiệp, việc làm, kỹ năng, ứng viên) theo cơ chế UPSERT an toàn:
 ```bash
-cd hirify-frontend
-npm ci
-npm run test:unit
-npm run build
+./update-dataset.sh      # macOS / Linux
+# hoặc .\update-dataset.ps1 trên Windows PowerShell
 ```
 
-Backend (unit, MockMvc và H2):
-
-```bash
-cd hirify-backend
-mvn -B test -Dspring.profiles.active=dev
-```
-
-E2E từ repository root, dùng runner cô lập PostgreSQL/Redis/SMTP và frontend production build:
-
-```bash
-bash scripts/e2e/run.sh
-# Tùy chọn: cần Gemini API key hợp lệ, kết nối mạng và có thể phát sinh phí
-E2E_LIVE_AI=1 bash scripts/e2e/run.sh
-```
-
-Xem [scripts/e2e/README.md](scripts/e2e/README.md) để chuẩn bị Python 3.11, PostgreSQL tools, Redis, Chrome và các cổng. Không chạy trực tiếp Playwright bỏ qua isolation guard. Live AI test không bật thì bị skip, không được tính là pass.
-
-ML legacy (sau khi cài môi trường ảo riêng):
-
-```bash
-cd hirify-ml
-source .venv/bin/activate
-PYTHONPATH=. pytest -q
-```
-
-Live Hybrid (chỉ khi có dịch vụ v3 đúng contract và database `jobportal_ml_test` đã chuẩn bị):
-
-```bash
-HIRIFY_LIVE_AUTOMATION_TEST=true HIRIFY_LIVE_HYBRID_TEST=true \
-  HIRIFY_TEST_DB_USER=your_local_role JAVA_HOME=/path/to/java17 \
-  mvn -f hirify-backend/pom.xml \
-  -Dtest=HybridAutomationPostgresIntegrationTest,HybridModerationPostgresIntegrationTest test
-```
-
-Cung cấp `HIRIFY_TEST_DB_PASSWORD` nếu cần. Không chạy live suite trên database chính. Kiểm thử contract/stub không chứng minh hiệu quả phân loại của model.
-
-CI: [verify-frontend-backend.yml](.github/workflows/verify-frontend-backend.yml) chạy `npm ci`, frontend unit tests, build và Maven dev tests cho PR vào main. Chưa tự động chạy toàn bộ E2E, live Hybrid hay đánh giá ML.
-
-### 10.2. Kết quả đã ghi nhận
-
-Các lượt thực thi khác nhau có phạm vi và môi trường khác nhau, không cộng dồn thành một số lượng test duy nhất.
-
-| Báo cáo / giai đoạn | Kết quả được ghi nhận |
-| --- | --- |
-| [P2.7E – 27/11/2026](docs/verification/P27E_REPORT.md) | 12/12 Playwright E2E; 170 backend test; 14 frontend unit test; 9 ML contract test |
-| [Hybrid integration – 9.4B](docs/verification/ML_HYBRID_INTEGRATION_REPORT.md) | 11 ca HTTP tích hợp Spring Boot/PostgreSQL/FastAPI thực |
-| [Hybrid automation – 9.5](docs/verification/ML_HYBRID_AUTOMATION_REPORT.md) | 232 backend test, bao gồm 15 live automation và 11 live integration |
-| [Hybrid Admin UI – 9.6](docs/verification/ML_HYBRID_ADMIN_UI_REPORT.md) | 237 backend test, 18 frontend unit test, 15/15 kịch bản E2E |
-| [Company verification – 9.7](docs/verification/ML_HYBRID_COMPANY_VERIFICATION_REPORT.md) | 248/248 backend test |
-| [Full user journey – 9.7.1](docs/verification/FULL_USER_JOURNEY_REGRESSION_REPORT.md) | 249/249 backend và 21/21 frontend test |
-| [QA evidence index – 02/12/2026](HIRIFY_TEST_REPORT_FINAL/05_Test_Evidence_Index.md) | 271 lượt backend theo báo cáo (247 unit/MockMvc + 16 H2 + 8 PostgreSQL); 21 frontend unit; 9 ML contract trong venv; 3/3 Chrome E2E; 8/8 kiểm tra live Gemini theo từng pha |
-| [Test audit – 02/12/2026](docs/thesis/01_project_audit/test_audit.md) | Audit ghi nhận 273 lượt Surefire tại thời điểm kiểm tra: 249 unit/MockMvc + 16 H2 + 8 PostgreSQL, không fail/error/skip |
-
-Bộ QA cuối có danh mục **114 test case**; không đồng nghĩa 114/114 đã pass. [Cross-audit](docs/thesis/01_project_audit/cross_audit.md) giải thích 271 và 273 là số liệu lịch sử từ các lần thực thi/đối chiếu khác nhau. Một số log và script E2E giai đoạn 9.6 nằm ngoài repo, nên không thể tái lập mọi bằng chứng chỉ từ mã nguồn hiện có.
-
-### 10.3. Defect và blocker
-
-| Hạng mục | Trạng thái theo mã nguồn và báo cáo hiện có |
-| --- | --- |
-| DEF-01 – LazyInitializationException khi parse CV ngầm | PR #60 đã sửa code và bổ sung hồi quy; cần xác nhận bằng lần chạy chốt sau merge |
-| DEF-02 – Route không tồn tại trả 500 | PR #60 bổ sung handler `NoResourceFoundException` trả 404 và test hồi quy; cần lần chạy chốt |
-| DEF-03 – Tương thích httpx/Starlette trong Python global | Chưa đóng; kiểm thử đã pass trong venv ở đợt QA nhưng cần ghim/đồng bộ dependency |
-| BLK-01 – Live Hybrid v3 | Cần khôi phục source/checkpoint dịch vụ v3 và chạy lại suite trên PostgreSQL test; PhoBERT legacy không thay thế được hợp đồng này |
-| BLK-02 – SMTP thật | Cần xác minh email thực sự đến đích; SMTP sink không chứng minh gửi ngoài hệ thống |
-| BLK-03 – Một số ca fallback SSE và timeout matching | Chưa đủ bằng chứng kiểm thử tương ứng |
-
-Checklist QA là ảnh chụp lịch sử trước một số bản vá; không sửa trạng thái lịch sử của báo cáo. Các bản sửa DEF-01/02 được xác nhận trong mã nguồn và test mới tại mốc README, nhưng không tuyên bố đã chạy lại toàn bộ test trên `ee35aaf`.
-
-## 11. Tài liệu kỹ thuật và đồ án
-
-### Tài liệu tổng quan và lập kế hoạch
-
-- [Kế hoạch đồ án](docs/plan.md), [quyết định thiết kế](docs/decisions.md), [project context](docs/project_context.md).
-- [Kế hoạch phân chia công việc (PDF)](docs/Ke_hoach_phan_chia_cong_viec_do_an_tuyen_dung_AI_nhom_2_nguoi.pdf).
-- [Báo cáo audit ML](docs/ml_thesis_audit.md).
-
-### Kiểm toán kỹ thuật
-
-- [Cấu trúc dự án](docs/thesis/01_project_audit/project_structure.md)
-- [Frontend](docs/thesis/01_project_audit/frontend_audit.md) · [Backend](docs/thesis/01_project_audit/backend_audit.md) · [Database](docs/thesis/01_project_audit/database_audit.md)
-- [AI](docs/thesis/01_project_audit/ai_audit.md) · [Kiểm thử](docs/thesis/01_project_audit/test_audit.md)
-- [Cross-audit](docs/thesis/01_project_audit/cross_audit.md) · [ML readiness](docs/thesis/01_project_audit/ml_readiness.md)
-
-### Bằng chứng kiểm thử
-
-- [Báo cáo P2.7E](docs/verification/P27E_REPORT.md)
-- [Hybrid integration](docs/verification/ML_HYBRID_INTEGRATION_REPORT.md)
-- [Hybrid automation](docs/verification/ML_HYBRID_AUTOMATION_REPORT.md)
-- [Hybrid Admin UI](docs/verification/ML_HYBRID_ADMIN_UI_REPORT.md)
-- [Company verification](docs/verification/ML_HYBRID_COMPANY_VERIFICATION_REPORT.md)
-- [Full user journey regression](docs/verification/FULL_USER_JOURNEY_REGRESSION_REPORT.md)
-- [Bộ báo cáo QA cuối](HIRIFY_TEST_REPORT_FINAL/) — test case Excel, bản compact, Word, PDF, defect log, evidence index và checklist retest.
-
-### Nguyên tắc dùng tài liệu
-
-Các audit, plan, README module và báo cáo thực nghiệm ghi nhận những giai đoạn khác nhau. Khi viết đồ án, ưu tiên mã nguồn tại commit đang xét, đối chiếu từng claim với bằng chứng tương ứng và ghi rõ ngày/phạm vi test. Các mục trong plan chưa mặc nhiên là chức năng đã triển khai. Không dùng log đường dẫn máy cá nhân làm bằng chứng đã có thể tải xuống trong repository.
-
-## 12. Giới hạn và hướng phát triển
-
-| Hạng mục | Giới hạn / hướng tiếp tục |
-| --- | --- |
-| Nghiệp vụ và bảo mật | Hoàn thiện retest sau PR #60, kiểm tra quyền sở hữu, dữ liệu thực, tải đồng thời và bảo mật triển khai |
-| Chatbot / CV | Phụ thuộc API key, quota, model và mạng; cần đo chất lượng phản hồi, độ chính xác trích xuất/parse CV, xác minh OpenAI fallback và SMTP thật |
-| Matching | Cần đánh giá xếp hạng trên bộ test được chuẩn hóa; chưa chứng minh trọng số tối ưu; chưa có semantic search/RAG |
-| ML Hybrid v3 | Cần khôi phục source, checkpoint, dataset, split, cấu hình train và evaluation artifacts; chưa tái lập được thực nghiệm từ repo |
-| Đánh giá tiếng Việt | Cần dữ liệu gắn nhãn độc lập, kiểm soát leakage, baseline TF-IDF + Logistic Regression, Precision/Recall/F1/PR-AUC và confusion matrix; chưa công bố độ chính xác XLM-R trên tiếng Việt |
-| Xác minh doanh nghiệp | R07 là kiểm tra nhất quán nội bộ; R08 cần dữ liệu tham chiếu có căn cứ, không phải xác minh pháp lý tự động |
-| Vận hành | Cần TLS, authentication nội bộ nếu ML chạy từ xa, kiểm soát tài nguyên, quan sát hệ thống, backup/restore và quy trình release |
-
-**Ưu tiên tiếp theo:** chạy retest cô lập sau bản vá DEF-01/02, xử lý DEF-03 và các blocker còn mở, khôi phục thực nghiệm XLM-R v3, hoàn thiện đánh giá tiếng Việt và liên kết kết quả có thể tái lập với báo cáo đồ án.
+> **Lưu ý bảo toàn dữ liệu:** Dùng `docker compose down` để dừng các container mà vẫn giữ nguyên 100% database PostgreSQL, Redis và tệp CV upload. Tuyệt đối **không** chạy `docker compose down -v` trừ khi bạn chủ động muốn xóa sạch dữ liệu volume. Nếu cổng `5173`, `8080`, `8006`, `5432` hoặc `6379` đang bận, bạn có thể đổi cổng host trực tiếp trong `.env`.
 
 ---
 
-**Hirify** — Nền tảng tuyển dụng trực tuyến tích hợp AI hỗ trợ tuyển dụng và kiểm duyệt nội dung.
+### Cách 2: Chạy trên môi trường local thủ công (Dành cho phát triển)
+
+1. **Chế độ nhanh với H2 In-Memory (không cần PostgreSQL):**
+   ```bash
+   cd hirify-backend
+   SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run
+   ```
+   *(Nạp tự động [`schema.sql`](hirify-backend/src/main/resources/schema.sql) và [`data.sql`](hirify-backend/src/main/resources/data.sql); dữ liệu không lưu sau khi tắt JVM.)*
+
+2. **Chế độ đầy đủ với PostgreSQL + Redis trong Docker:**
+   - Khởi chạy riêng hạ tầng DB & Cache: `docker compose up -d postgres redis`
+   - Tạo cấu hình backend tại `hirify-backend/.env.local` từ [`hirify-backend/.env.example`](hirify-backend/.env.example) và chạy `./hirify-backend/run-local.sh` (hoặc `.\hirify-backend\run-local.ps1` trên Windows).
+   - Khởi chạy dịch vụ ML (nếu bật kiểm duyệt AI):
+     ```bash
+     cd hirify-ml-v6
+     uvicorn app:app --host 127.0.0.1 --port 8006 --workers 1
+     ```
+   - Khởi chạy frontend dev server:
+     ```bash
+     cd hirify-frontend
+     cp .env.example .env
+     npm ci && npm run dev
+     ```
+
+---
+
+## 9. API Documentation
+
+Khi hệ thống đang chạy, tài liệu OpenAPI 3 và giao diện thử nghiệm endpoint trực tiếp được phục vụ tại:
+- **Swagger UI:** `http://localhost:8080/swagger-ui.html`
+- **OpenAPI JSON Spec:** `http://localhost:8080/v3/api-docs`
+
+### Các nhóm REST API chính (`/api/v1`)
+
+| Prefix Route | Quyền truy cập | Nhóm chức năng |
+| --- | --- | --- |
+| `/api/v1/auth/**` | Công khai / Đã xác thực | Đăng ký, xác thực OTP, đăng nhập, refresh token, quên/đặt lại mật khẩu, lấy hồ sơ phiên hiện tại (`/me`) |
+| `/api/v1/home/**`, `/api/v1/jobs/**`, `/api/v1/companies/**` | Công khai | Thống kê trang chủ, tìm kiếm/lọc việc làm, xem chi tiết việc làm và thông tin doanh nghiệp đã duyệt |
+| `/api/v1/candidate/**`, `/api/v1/candidate/saved-jobs/**` | `ROLE_CANDIDATE` | Hồ sơ cá nhân, quản lý/tải lên/phân tích CV PDF, tự động điền hồ sơ từ CV, lưu việc làm, gợi ý việc làm |
+| `/api/v1/recommendations/**` | `ROLE_CANDIDATE` | Endpoint gợi ý việc làm theo hồ sơ ứng viên |
+| `/api/v1/resumes/files/**` | Đã xác thực (kiểm tra quyền sở hữu/tuyển dụng) | Xem và tải tệp CV PDF hoặc dữ liệu Base64 an toàn |
+| `/api/v1/applications/**` | `ROLE_CANDIDATE` / `ROLE_RECRUITER` | Ứng tuyển việc làm, xem danh sách đơn đã nộp, quản lý hồ sơ ứng viên theo công ty |
+| `/api/v1/interviews/**`, `/api/v1/applications/*/interviews` | `ROLE_CANDIDATE` / `ROLE_RECRUITER` | Lên lịch, cập nhật và theo dõi lịch phỏng vấn |
+| `/api/v1/recruiter/**`, `/api/v1/recruiter/companies/**` | `ROLE_RECRUITER` | Quản lý doanh nghiệp, yêu cầu gia nhập & phân quyền `MAIN_HR`/`HR`, CRUD tin tuyển dụng, xếp hạng ứng viên |
+| `/api/v1/chat/**` | Mọi vai trò đã đăng nhập | Phiên chat, gửi tin nhắn đồng bộ, streaming SSE (`/stream`), lịch sử hội thoại và đánh giá phản hồi |
+| `/api/v1/notifications/**` | Mọi vai trò đã đăng nhập | Danh sách thông báo, đếm chưa đọc và đánh dấu đã đọc |
+| `/api/v1/admin/**`, `/api/v1/admin/categories/**` | `ROLE_ADMIN` | Dashboard thống kê, quản lý người dùng, duyệt công ty/tin đăng, CRUD kỹ năng, nhật ký chatbot |
+| `/api/v1/admin/moderation/**` | `ROLE_ADMIN` | Hàng đợi kiểm duyệt AI, tóm tắt thống kê, kích hoạt phân tích lại và kiểm tra nhất quán doanh nghiệp (`R07`/`R08`) |
+| `/actuator/health` | Công khai (Healthcheck) | Kiểm tra trạng thái sống của container Spring Boot |
+
+---
+
+## 10. Kiểm thử
+
+### Phương pháp & Công cụ
+- **Backend:** Unit test và controller integration test bằng **JUnit 5**, **Mockito**, **MockMvc** và **Spring Boot Test** trên profile `dev` (H2 cô lập), cộng với các test tích hợp PostgreSQL & dịch vụ ML có điều kiện biến môi trường.
+- **Frontend:** Unit test logic phân loại, xử lý dữ liệu và điều hướng bằng **Node.js Built-in Test Runner** (`node --test`), cùng kiểm thử giao diện E2E bằng **Playwright**.
+- **Dịch vụ ML:** Unit test **pytest** xác minh hằng số ngưỡng, cửa sổ trượt bao phủ toàn văn và bộ quy tắc phủ định cục bộ.
+- **CI/CD & Tích hợp Docker:** Workflow [GitHub Actions](.github/workflows/verify-frontend-backend.yml) tự động chạy unit test & build frontend/backend khi push/PR vào `main`; kiểm thử tích hợp thực tế toàn stack qua Docker Compose.
+
+### Câu lệnh chạy kiểm thử
+
+```bash
+# 1. Kiểm thử Backend (Unit & MockMvc tests trên profile dev)
+cd hirify-backend && mvn test
+
+# 2. Kiểm thử Frontend (Unit tests & Production Build)
+cd hirify-frontend && npm test && npm run build
+
+# 3. Kiểm thử Dịch vụ ML
+pytest -v hirify-ml-v6/tests/test_hybrid_v6.py
+
+# 4. Kiểm thử End-to-End Frontend với Playwright (khi hệ thống đã chạy)
+cd hirify-frontend && npm run test:e2e
+```
+
+### Kết quả kiểm thử thực tế đã xác minh (trên nhánh `feature/docker-deployment`)
+
+| Hạng mục kiểm thử | Phạm vi & Môi trường | Kết quả quan sát |
+| --- | --- | --- |
+| **Backend (`mvn test`)** | 301 test unit/MockMvc/Spring Context (bao gồm `DataInitializerTest`, `HybridModerationClientTest`) | **301 chạy, 0 lỗi, 0 thất bại** *(28 test tích hợp Postgres/Live được skip có điều kiện)* |
+| **Frontend (`npm test`)** | Logic kiểm duyệt AI 2 mức, bảo vệ route theo vai trò, tính toàn vẹn dữ liệu, hoàn thiện hồ sơ, `ErrorBoundary` | **25/25 test đạt** |
+| **Dịch vụ ML (`pytest`)** | Hằng số cấu hình, cửa sổ trượt chồng lấp, quy tắc `R01–R06` và phủ định cục bộ | **3/3 test đạt** |
+| **Xác thực cấu hình Docker** | `docker compose config --quiet` cho cả cấu hình CPU và `docker-compose.gpu.yml` | **Hợp lệ (exit 0)** |
+| **Tích hợp toàn stack Docker** | Cả 5 container (`postgres`, `redis`, `ml-hybrid-v6`, `backend`, `frontend`) chạy thật qua Nginx reverse proxy | **5/5 container `healthy`**; bảo toàn nguyên vẹn database hiện hữu (78 tin, 44 tài khoản) |
+| **Luồng nghiệp vụ E2E qua Docker** | Đăng nhập Admin & Recruiter → Tạo tin tuyển dụng test → Worker tự động phân tích qua dịch vụ XLM-RoBERTa + Rules (`threshold = 0.03`) → Admin từ chối tin → Dọn bản ghi test | **Đạt toàn trình** (`analysisStatus: COMPLETED`, bắt chính xác `R02`, `reviewPriority: HIGH`) |
+| **Khởi tạo DB trống & Admin Bootstrap** | Stack Docker cô lập với PostgreSQL trống và bật `ADMIN_BOOTSTRAP_ENABLED=true` | Tự động tạo đủ **19 bảng**, **12 index** và tài khoản `ROLE_ADMIN` mới; đăng nhập `/api/v1/auth/me` thành công |
+
+---
+
+## 11. Bảo mật
+
+1. **Xác thực & Phiên làm việc:**
+   - Mật khẩu người dùng được băm bằng **BCrypt** trước khi lưu trữ; không lưu hoặc ghi log mật khẩu dạng văn bản thuần.
+   - Xác thực stateless bằng **JWT (HS256)** kèm cơ chế Refresh Token; mã OTP đăng ký và khôi phục mật khẩu lưu tạm trong **Redis** với TTL **3 phút**, thời gian chờ gửi lại **60 giây** và khóa sau tối đa **5 lần nhập sai**.
+2. **Phân quyền & Kiểm soát sở hữu:**
+   - Spring Security thực thi kiểm soát truy cập theo vai trò (`ROLE_CANDIDATE`, `ROLE_RECRUITER`, `ROLE_ADMIN`) ở tầng HTTP filter chain và kiểm tra quyền sở hữu tài nguyên trong service (chỉ `MAIN_HR` được duyệt thành viên công ty; nhà tuyển dụng không thể tự chuyển tin sang `PUBLISHED`; xem/tải CV yêu cầu quyền sở hữu hoặc quan hệ ứng tuyển hợp lệ).
+3. **Bảo vệ tệp tin & Hạ tầng:**
+   - Tải lên CV giới hạn tối đa **5 MB**, bắt buộc đuôi `.pdf`, kiểm tra phần mở rộng/content-type và xác thực **Magic Bytes `%PDF-`** nhằm chặn tệp thực thi giả mạo PDF.
+   - Các container ứng dụng (`backend`, `ml-hybrid-v6`) chạy bằng người dùng không đặc quyền (*non-root user*); dịch vụ ML chỉ chấp nhận host nội bộ hợp lệ qua allowlist (`ml-hybrid-v6`, `hirify-ml-v6`, `localhost`, `127.0.0.1`) và gắn trọng số ở chế độ chỉ đọc (`:ro`).
+   - `.gitignore` chặn tuyệt đối việc đẩy `.env`, `.env.local` và các tệp trọng số mô hình lên GitHub.
+4. **Kiểm duyệt nội dung & An toàn AI:**
+   - `SecurityTransformerScannerService` quét đa lớp đối với nội dung tải lên và tin nhắn nhằm phát hiện XSS/script nhúng, SQL/Command Injection, chuỗi Base64 nghi vấn và Prompt Injection / Role Hijacking.
+   - `GeminiChatService` lọc các thẻ XML giả lập chỉ thị hệ thống và áp dụng giới hạn tần suất gọi API trên Redis theo từng người dùng và địa chỉ IP.
+   - Hệ thống AI kiểm duyệt tin tuyển dụng chỉ đưa ra cảnh báo hỗ trợ quyết định, **không tự động phê duyệt hoặc từ chối** bài đăng thay cho quản trị viên.
+
+---
+
+## 12. Giới hạn và hướng phát triển
+
+### Giới hạn hiện tại
+- **Phạm vi đánh giá mô hình tiếng Việt:** Điểm rủi ro từ mô hình XLM-RoBERTa là điểm tín hiệu chưa hiệu chỉnh (*uncalibrated risk score*) được phát triển và kiểm tra trên tập dữ liệu nghiên cứu/mở rộng nội bộ; chưa có kiểm chứng diện rộng trên dữ liệu thực tế ngoài hệ thống.
+- **Xác minh doanh nghiệp:** Các kiểm tra nhất quán và nguy cơ mạo danh doanh nghiệp (`R07–R08`) hoạt động dựa trên dữ liệu nội bộ trong PostgreSQL và tập đối chiếu cấu hình sẵn, không thay thế xác minh pháp lý từ cơ quan đăng ký kinh doanh.
+- **Phụ thuộc dịch vụ AI bên ngoài:** Chức năng Chatbot và phân tích CV phụ thuộc vào API key, hạn mức (*quota*) của Google Gemini / OpenAI và kết nối mạng ra ngoài; tính năng gửi email OTP thực tế yêu cầu cấu hình tài khoản SMTP hợp lệ.
+- **Vận hành môi trường Production:** Hạ tầng Docker Compose hiện tại phục vụ triển khai nhanh và kiểm thử toàn trình; khi đưa lên môi trường công khai thực tế cần bổ sung HTTPS/TLS (reverse proxy cấp chứng chỉ), quản lý bí mật tập trung, sao lưu định kỳ và hệ thống thu thập log/metrics tập trung.
+
+### Hướng phát triển tiếp theo
+1. Mở rộng tập dữ liệu tin tuyển dụng tiếng Việt thực tế được gán nhãn độc lập, thực hiện hiệu chỉnh xác suất (*probability calibration*) và đánh giá định kỳ mô hình.
+2. Nâng cấp tính năng gợi ý việc làm và chatbot theo kiến trúc tìm kiếm ngữ nghĩa (**Vector Embeddings / RAG**) kết hợp phản hồi lịch sử ứng tuyển.
+3. Tích hợp xác thực doanh nghiệp qua API tra cứu mã số thuế hoặc giấy phép kinh doanh chính thức.
+4. Tối ưu hiệu năng suy luận (ONNX Runtime / lượng tử hóa mô hình) và bổ sung pipeline sao lưu tự động cho volume PostgreSQL và tệp CV.
+
+---
+
+**Hirify** — Nền tảng tuyển dụng trực tuyến tích hợp AI hỗ trợ tìm việc, tuyển dụng và kiểm duyệt nội dung an toàn.
