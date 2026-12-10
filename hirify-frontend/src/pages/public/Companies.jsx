@@ -53,9 +53,11 @@ export default function Companies() {
         setTotalPages(data.length > 0 ? Math.ceil(data.length / PAGE_SIZE) : 0)
       } else {
         const content = Array.isArray(data?.content) ? data.content : []
-        const total = Number.isFinite(Number(data?.totalElements)) ? Number(data.totalElements) : content.length
-        const pages = Number.isFinite(Number(data?.totalPages))
-          ? Number(data.totalPages)
+        const rawTotal = data?.totalElements ?? data?.page?.totalElements
+        const rawPages = data?.totalPages ?? data?.page?.totalPages
+        const total = Number.isFinite(Number(rawTotal)) ? Number(rawTotal) : content.length
+        const pages = Number.isFinite(Number(rawPages))
+          ? Number(rawPages)
           : total > 0
           ? Math.ceil(total / PAGE_SIZE)
           : 0

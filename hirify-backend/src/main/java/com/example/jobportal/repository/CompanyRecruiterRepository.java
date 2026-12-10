@@ -22,7 +22,7 @@ public interface CompanyRecruiterRepository extends JpaRepository<CompanyRecruit
     long countByCompany_IdAndRoleAndStatus(Long companyId, CompanyRecruiterRole role, CompanyRecruiterStatus status);
     boolean existsByRecruiter_IdAndCompany_Id(Long recruiterId, Long companyId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM CompanyRecruiter cr WHERE cr.company.id = :companyId")
     void deleteByCompanyId(@Param("companyId") Long companyId);
 
