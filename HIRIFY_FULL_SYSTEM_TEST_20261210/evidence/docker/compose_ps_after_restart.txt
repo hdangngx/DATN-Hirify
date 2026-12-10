@@ -1,0 +1,6 @@
+NAME                  IMAGE                     COMMAND                  SERVICE        CREATED              STATUS                    PORTS
+hirify-fst-backend    hirify-fst-backend        "java -jar /app/app.…"   backend        About a minute ago   Up 17 seconds (healthy)   0.0.0.0:28080->8080/tcp
+hirify-fst-frontend   hirify-fst-frontend       "/docker-entrypoint.…"   frontend       About a minute ago   Up 17 seconds (healthy)   0.0.0.0:25173->80/tcp
+hirify-fst-ml-v6      hirify-fst-ml-hybrid-v6   "uvicorn app:app --h…"   ml-hybrid-v6   About a minute ago   Up 16 seconds (healthy)   127.0.0.1:28006->8006/tcp
+hirify-fst-postgres   postgres:16-alpine        "docker-entrypoint.s…"   postgres       About a minute ago   Up 17 seconds (healthy)   0.0.0.0:25432->5432/tcp
+hirify-fst-redis      redis:7-alpine            "docker-entrypoint.s…"   redis          About a minute ago   Up 17 seconds (healthy)   0.0.0.0:26379->6379/tcp

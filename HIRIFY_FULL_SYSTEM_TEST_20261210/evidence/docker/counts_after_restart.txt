@@ -1,0 +1,10 @@
+ id |         email         |    role    
+----+-----------------------+------------
+  1 | admin-fst@hirify.test | ROLE_ADMIN
+(1 row)
+
+ skill_count 
+-------------
+          70
+(1 row)
+
