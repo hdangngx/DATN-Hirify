@@ -30,8 +30,32 @@ for port in (25437, 26387, 28087, 25178, 28091):
         s.bind(('127.0.0.1', port))
 PY
 
+  # Resolve model weights directory without sourcing .env.local or secrets
+  E2E_ML_MODEL_HOST_PATH="${HIRIFY_ML_V6_MODEL_HOST_PATH:-}"
+  if [[ -z "$E2E_ML_MODEL_HOST_PATH" ]]; then
+    if [[ -f "$ROOT/hirify-ml-v6/models/hirify_vi_adapted_v1/full/best_model.pt" ]]; then
+      E2E_ML_MODEL_HOST_PATH="$ROOT/hirify-ml-v6/models/hirify_vi_adapted_v1/full"
+    elif [[ -f "$ROOT/../HỌC MÁY/results/hirify_vi_adapted_v1/full/best_model.pt" ]]; then
+      E2E_ML_MODEL_HOST_PATH="$(cd "$ROOT/../HỌC MÁY/results/hirify_vi_adapted_v1/full" && pwd)"
+    elif [[ -f "$ROOT/.env" ]]; then
+      RAW_MODEL_PATH="$(grep -E '^HIRIFY_ML_V6_MODEL_HOST_PATH=' "$ROOT/.env" | head -n1 | cut -d= -f2- | tr -d '"' | tr -d "'")"
+      if [[ -n "$RAW_MODEL_PATH" ]]; then
+        if [[ "$RAW_MODEL_PATH" = /* ]]; then
+          E2E_ML_MODEL_HOST_PATH="$RAW_MODEL_PATH"
+        else
+          E2E_ML_MODEL_HOST_PATH="$(cd "$ROOT" && cd "$RAW_MODEL_PATH" && pwd)"
+        fi
+      fi
+    fi
+  fi
+  if [[ -z "$E2E_ML_MODEL_HOST_PATH" || ! -f "$E2E_ML_MODEL_HOST_PATH/best_model.pt" ]]; then
+    echo "Missing ML model weights (best_model.pt). Set HIRIFY_ML_V6_MODEL_HOST_PATH before running." >&2
+    exit 1
+  fi
+
   cat > "$E2E_RUN_DIR/e2e.env" <<EOF
 HIRIFY_CONTAINER_PREFIX=$E2E_PROJECT
+HIRIFY_ML_V6_MODEL_HOST_PATH=$E2E_ML_MODEL_HOST_PATH
 POSTGRES_DB=hirify_e2e_db
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=e2e-isolated-pg-pass
