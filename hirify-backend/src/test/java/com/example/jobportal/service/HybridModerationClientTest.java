@@ -40,6 +40,8 @@ class HybridModerationClientTest {
     @Test void restrictsEndpointAndDoesNotInventScores() {
         for (String url : new String[]{"https://127.0.0.1:8001", "http://example.com:8001", "http://localhost:8001/path", "http://u:p@localhost:8001"})
             assertThatThrownBy(() -> HybridModerationClient.localEndpoint(url)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(HybridModerationClient.localEndpoint("http://ml-hybrid-v6:8006").toString())
+                .isEqualTo("http://ml-hybrid-v6:8006/v6/analyze");
         var disabled = new HybridModerationClient(mapper, false, "http://127.0.0.1:1", 20, 20);
         assertThat(disabled.analyze("hello").status()).isEqualTo("DISABLED");
         var enabled = new HybridModerationClient(mapper, true, "http://127.0.0.1:1", 20, 20);

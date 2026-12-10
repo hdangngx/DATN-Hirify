@@ -70,8 +70,10 @@ public class SecurityConfig {
 
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                // Public APIs
+                // Public APIs & Healthcheck
                 .requestMatchers(
+                    "/actuator/health",
+                    "/actuator/health/**",
                     "/api/v1/auth/**",
                     "/v3/api-docs/**",
                     "/swagger-ui/**",

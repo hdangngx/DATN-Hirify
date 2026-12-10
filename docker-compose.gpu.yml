@@ -1,0 +1,19 @@
+# ==============================================================================
+# Optional NVIDIA GPU override for Hybrid V6 ML service
+# Usage (Linux / Windows WSL2 with NVIDIA Container Toolkit):
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+# ==============================================================================
+services:
+  ml-hybrid-v6:
+    build:
+      args:
+        PYTORCH_VARIANT: cuda
+    environment:
+      HIRIFY_DEVICE: cuda
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

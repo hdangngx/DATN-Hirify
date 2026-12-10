@@ -15,5 +15,14 @@ hirify-backend/.env.local
 .local-logs/
 run-local.sh.backup
 
-.local-logs/
-run-local.sh.backup
+# ML weights & Python runtime artifacts (never commit trained checkpoints)
+*.pt
+*.bin
+*.safetensors
+*.onnx
+sentencepiece.bpe.model
+hirify-ml-v6/models/*
+!hirify-ml-v6/models/README.md
+__pycache__/
+*.py[cod]
+.venv/
