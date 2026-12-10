@@ -1,0 +1,20 @@
+=== Seed Run 1 on fresh Hibernate DB ===
+INSERT 0 3
+INSERT 0 70
+INSERT 0 20
+INSERT 0 1
+INSERT 0 40
+INSERT 0 20
+INSERT 0 20
+INSERT 0 114
+INSERT 0 53
+INSERT 0 307
+INSERT 0 20
+INSERT 0 7
+INSERT 0 3
+INSERT 0 15
+DO
+Counts after Run 1:
+roles=3, skills=70, companies=20, users=42, jobs=53, apps=7, ints=3, notifs=15
+=== Seed Run 2 (Idempotent Rerun) ===
+roles=3, skills=70, companies=20, users=42, jobs=53, apps=7, ints=3, notifs=15
