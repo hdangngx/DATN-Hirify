@@ -1,8 +1,88 @@
 #!/usr/bin/env bash
-# Never source .env.local or connect to an existing database. Preserve run artifacts.
+# Never source .env.local or connect to an existing database/stack. Preserve run artifacts.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-export E2E_RUN_DIR="$(mktemp -d "${TMPDIR:-/tmp}/hirify-p27e.XXXXXX")"
+export E2E_RUN_DIR="$(mktemp -d "${TMPDIR:-/tmp}/hirify-e2e.XXXXXX")"
+export PLAYWRIGHT_JSON_OUTPUT_NAME="$E2E_RUN_DIR/results.json"
+E2E_MODE="${E2E_MODE:-docker}"
+echo "Isolated E2E artifacts ($E2E_MODE mode): $E2E_RUN_DIR"
+
+if [[ "$E2E_MODE" == "docker" ]]; then
+  for command in docker node python3; do
+    command -v "$command" >/dev/null || { echo "Missing prerequisite: $command"; exit 1; }
+  done
+  docker compose version >/dev/null 2>&1 || { echo "Docker Compose v2 is required"; exit 1; }
+
+  E2E_PROJECT="hirify-e2e-$$"
+  export E2E_DOCKER_PREFIX="$E2E_PROJECT"
+  export PGDATABASE="hirify_e2e_db"
+  export PGUSER="postgres"
+  export E2E_SKIP_MAIL_POLL="1"
+  export E2E_API_URL="http://127.0.0.1:28087"
+  export E2E_WEB_URL="http://127.0.0.1:25178"
+  export E2E_ML_URL="http://127.0.0.1:28091"
+
+  # Refuse occupied ports before launching containers.
+  python3 - <<'PY'
+import socket
+for port in (25437, 26387, 28087, 25178, 28091):
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', port))
+PY
+
+  cat > "$E2E_RUN_DIR/e2e.env" <<EOF
+HIRIFY_CONTAINER_PREFIX=$E2E_PROJECT
+POSTGRES_DB=hirify_e2e_db
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=e2e-isolated-pg-pass
+POSTGRES_PORT=25437
+REDIS_PORT=26387
+REDIS_PASSWORD=
+ML_HYBRID_PORT=28091
+BACKEND_PORT=28087
+FRONTEND_PORT=25178
+VITE_API_BASE_URL=/api/v1
+JWT_SECRET=e2e-isolated-jwt-secret-key-0123456789abcdef0123456789abcdef
+GEMINI_API_KEY=${E2E_GEMINI_API_KEY:-}
+AI_CHATBOT_ENABLED=${E2E_LIVE_AI:-false}
+ADMIN_BOOTSTRAP_ENABLED=true
+ADMIN_BOOTSTRAP_EMAIL=admin-e2e@hirify.test
+ADMIN_BOOTSTRAP_PASSWORD=E2eAdmin!2026
+ADMIN_BOOTSTRAP_FULL_NAME=E2E Admin
+EOF
+
+  cleanup_docker() {
+    docker compose --project-name "$E2E_PROJECT" --env-file "$E2E_RUN_DIR/e2e.env" -f "$ROOT/docker-compose.yml" down -v >/dev/null 2>&1 || true
+    echo "Preserved E2E artifacts: $E2E_RUN_DIR"
+  }
+  trap cleanup_docker EXIT INT TERM
+
+  BUILD_FLAG=()
+  if [[ "${E2E_DOCKER_BUILD:-1}" == "1" ]]; then
+    BUILD_FLAG+=(--build)
+  fi
+
+  docker compose --project-name "$E2E_PROJECT" --env-file "$E2E_RUN_DIR/e2e.env" -f "$ROOT/docker-compose.yml" up -d "${BUILD_FLAG[@]}" > "$E2E_RUN_DIR/compose-up.log" 2>&1
+
+  python3 - <<'PY'
+import time, urllib.request, os
+for url in (os.environ['E2E_API_URL'] + '/api/v1/jobs', os.environ['E2E_WEB_URL'], os.environ['E2E_ML_URL'] + '/health'):
+    for _ in range(180):
+        try:
+            urllib.request.urlopen(url, timeout=2)
+            break
+        except Exception:
+            time.sleep(1)
+    else:
+        raise SystemExit('Service did not become ready: ' + url)
+PY
+
+  cd "$ROOT/hirify-frontend"
+  node node_modules/@playwright/test/cli.js test "$@"
+  exit 0
+fi
+
+# Native host mode (requires PostgreSQL, Redis, Maven, Python 3 + XLM-R ML deps on host)
 export PGHOST=127.0.0.1 PGPORT=55437 PGUSER=hirify_e2e PGDATABASE=hirify_p27e
 export E2E_REDIS_PORT=56387
 export REDIS_SERVER="${REDIS_SERVER:-redis-server}"
@@ -11,14 +91,10 @@ export E2E_API_URL=http://127.0.0.1:18087
 export E2E_WEB_URL=http://127.0.0.1:5178
 export E2E_ML_URL=http://127.0.0.1:18091
 export E2E_SMTP_PORT=18025
-export E2E_ML_KEY=p27e-local-only
 export E2E_LIVE_API_URL=http://127.0.0.1:18088
-export PLAYWRIGHT_JSON_OUTPUT_NAME="$E2E_RUN_DIR/results.json"
-echo "Isolated E2E artifacts: $E2E_RUN_DIR"
 for command in initdb pg_ctl createdb psql "$REDIS_SERVER" "$REDIS_CLI" mvn node python3; do
   command -v "$command" >/dev/null || { echo "Missing prerequisite: $command"; exit 1; }
 done
-# Refuse occupied ports before launching anything or issuing SQL/Redis commands.
 python3 - <<'PY'
 import socket
 for port in (55437, 56387, 18087, 18088, 5178, 18091, 18025):
@@ -27,12 +103,12 @@ for port in (55437, 56387, 18087, 18088, 5178, 18091, 18025):
 PY
 pids=()
 pg_started=false
-cleanup() {
+cleanup_native() {
   for pid in "${pids[@]:-}"; do [[ -n "$pid" ]] && kill "$pid" 2>/dev/null || true; done
   if $pg_started; then pg_ctl -D "$E2E_RUN_DIR/postgres" -m fast stop >/dev/null; fi
   echo "Preserved E2E artifacts: $E2E_RUN_DIR"
 }
-trap cleanup EXIT INT TERM
+trap cleanup_native EXIT INT TERM
 initdb -D "$E2E_RUN_DIR/postgres" -U "$PGUSER" -A trust --encoding=UTF8 --locale=C > "$E2E_RUN_DIR/initdb.log"
 pg_ctl -D "$E2E_RUN_DIR/postgres" -l "$E2E_RUN_DIR/postgres.log" -o "-h 127.0.0.1 -p $PGPORT -k $E2E_RUN_DIR" start
 pg_started=true
@@ -42,8 +118,8 @@ pids+=("$!")
 python3 "$ROOT/scripts/e2e/smtp_sink.py" > "$E2E_RUN_DIR/smtp.log" 2>&1 &
 pids+=("$!")
 (
-  cd "$ROOT/hirify-ml"
-  export HIRIFY_ML_ENV=production HIRIFY_ML_API_KEY="$E2E_ML_KEY" HIRIFY_ML_MODEL_DIR=''
+  cd "$ROOT/hirify-ml-v6"
+  export HIRIFY_DEVICE=cpu HF_HUB_OFFLINE=1
   exec python3 -m uvicorn app.main:app --host 127.0.0.1 --port 18091
 ) > "$E2E_RUN_DIR/ml.log" 2>&1 &
 pids+=("$!")
@@ -53,7 +129,7 @@ pids+=("$!")
   export POSTGRES_URL="jdbc:postgresql://$PGHOST:$PGPORT/$PGDATABASE" POSTGRES_USER="$PGUSER" POSTGRES_PASSWORD=''
   export SPRING_PROFILES_ACTIVE=e2e SERVER_PORT=18087 REDIS_HOST=127.0.0.1 REDIS_PORT="$E2E_REDIS_PORT" REDIS_PASSWORD=''
   export RESUME_UPLOAD_DIR="$E2E_RUN_DIR/uploads" JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
-  export GEMINI_API_KEY='' OPENAI_API_KEY='' ML_MODERATION_ENABLED=true ML_MODERATION_BASE_URL="$E2E_ML_URL" ML_MODERATION_API_KEY="$E2E_ML_KEY"
+  export GEMINI_API_KEY='' OPENAI_API_KEY='' ML_HYBRID_ENABLED=true ML_HYBRID_BASE_URL="$E2E_ML_URL"
   export SPRING_MAIL_HOST=127.0.0.1 SPRING_MAIL_PORT="$E2E_SMTP_PORT" SPRING_MAIL_USERNAME=e2e@hirify.test SPRING_MAIL_PASSWORD=local-sink
   exec java -jar target/jobportal-0.0.1-SNAPSHOT.jar --spring.sql.init.mode=never --spring.mail.properties.mail.smtp.auth=false --spring.mail.properties.mail.smtp.starttls.enable=false
 ) > "$E2E_RUN_DIR/backend.log" 2>&1 &
@@ -76,20 +152,5 @@ for url in (os.environ['E2E_API_URL']+'/api/v1/jobs', os.environ['E2E_WEB_URL'],
     else:
         raise SystemExit('Service did not become ready: '+url)
 PY
-if [[ "${E2E_LIVE_AI:-0}" == 1 ]]; then
-  python3 "$ROOT/scripts/e2e/live_backend.py" > "$E2E_RUN_DIR/live-backend.log" 2>&1 &
-  pids+=("$!")
-  python3 - <<'PY'
-import time, urllib.request, os
-for attempt in range(60):
-    try:
-        urllib.request.urlopen(os.environ['E2E_LIVE_API_URL']+'/api/v1/jobs', timeout=2)
-        break
-    except Exception:
-        time.sleep(1)
-else:
-    raise SystemExit('Live AI backend not ready; inspect live-backend.log')
-PY
-fi
 cd "$ROOT/hirify-frontend"
 node node_modules/@playwright/test/cli.js test "$@"

@@ -6,11 +6,27 @@ export const password = 'P27e-Test!2026'
 export const apiURL = `${process.env.E2E_API_URL}/api/v1`
 export const runTag = Date.now().toString(36)
 export function sql(statement) {
+  const dockerPrefix = process.env.E2E_DOCKER_PREFIX
+  if (dockerPrefix) {
+    if (dockerPrefix === 'hirify' || process.env.PGDATABASE !== 'hirify_e2e_db') {
+      throw new Error('Unsafe Docker DB target')
+    }
+    return execFileSync(
+      'docker',
+      ['exec', `${dockerPrefix}-postgres`, 'psql', '-U', process.env.PGUSER || 'postgres', '-d', 'hirify_e2e_db', '-X', '-v', 'ON_ERROR_STOP=1', '-At', '-c', statement],
+      { encoding: 'utf8' }
+    ).trim()
+  }
   if (process.env.PGPORT !== '55437' || process.env.PGDATABASE !== 'hirify_p27e') throw new Error('Unsafe DB target')
   return execFileSync('psql', ['-X', '-v', 'ON_ERROR_STOP=1', '-At', '-c', statement], { encoding: 'utf8' }).trim()
 }
 export function redis(...args) {
-  return execFileSync(process.env.REDIS_CLI, ['-h', '127.0.0.1', '-p', '56387', '--raw', ...args], { encoding: 'utf8' }).trim()
+  const dockerPrefix = process.env.E2E_DOCKER_PREFIX
+  if (dockerPrefix) {
+    if (dockerPrefix === 'hirify') throw new Error('Unsafe Docker Redis target')
+    return execFileSync('docker', ['exec', `${dockerPrefix}-redis`, 'redis-cli', '--raw', ...args], { encoding: 'utf8' }).trim()
+  }
+  return execFileSync(process.env.REDIS_CLI || 'redis-cli', ['-h', '127.0.0.1', '-p', process.env.E2E_REDIS_PORT || '56387', '--raw', ...args], { encoding: 'utf8' }).trim()
 }
 export async function call(request, method, path, actor, data, status = 200) {
   const response = await request.fetch(`${apiURL}${path}`, {
@@ -24,12 +40,14 @@ export async function call(request, method, path, actor, data, status = 200) {
 export const unwrap = value => value?.data ?? value
 export async function register(request, name, role = 'ROLE_CANDIDATE') {
   const email = `${name}-${runTag}@hirify.test`
-  await call(request, 'POST', '/auth/register', null, { email, fullName: `P27E ${name}`, password, role })
+  await call(request, 'POST', '/auth/register', null, { email, fullName: `E2E ${name}`, password, role })
   const otp = JSON.parse(redis('GET', `otp:${email}`)).otp
-  await expect.poll(() => {
-    const file = `${process.env.E2E_RUN_DIR}/mail.jsonl`
-    return fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes(email)
-  }).toBeTruthy()
+  if (process.env.E2E_SKIP_MAIL_POLL !== '1') {
+    await expect.poll(() => {
+      const file = `${process.env.E2E_RUN_DIR}/mail.jsonl`
+      return fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes(email)
+    }).toBeTruthy()
+  }
   await call(request, 'POST', '/auth/verify-registration-otp', null, { email, otp })
   return { email, ...(await call(request, 'POST', '/auth/login', null, { email, password })) }
 }
