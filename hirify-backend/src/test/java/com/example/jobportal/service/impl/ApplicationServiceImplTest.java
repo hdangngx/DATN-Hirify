@@ -150,7 +150,28 @@ class ApplicationServiceImplTest {
         when(resumeRepository.findById(50L)).thenReturn(Optional.of(resume));
 
         assertThatThrownBy(() -> applicationService.applyJob("cand@hirify.vn", request))
-                .isInstanceOf(UnauthorizedException.class);
+                .isInstanceOf(UnauthorizedException.class)
+                .hasMessage("Bạn không có quyền sử dụng CV này!");
+    }
+
+    @Test
+    @DisplayName("Chặn ứng tuyển bằng CV người khác ngay cả khi ứng viên chưa tạo hồ sơ cá nhân")
+    void applyJob_NoProfileWithForeignResume_ThrowsUnauthorized() {
+        User otherUser = User.builder().id(99L).email("other@hirify.vn").build();
+        CandidateInfo otherCandidate = CandidateInfo.builder().id(99L).user(otherUser).build();
+        resume.setCandidateInfo(otherCandidate);
+
+        ApplyJobRequest request = new ApplyJobRequest();
+        request.setJobId(40L);
+        request.setResumeId(50L);
+
+        when(userRepository.findByEmail("cand@hirify.vn")).thenReturn(Optional.of(candidate));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.empty());
+        when(resumeRepository.findById(50L)).thenReturn(Optional.of(resume));
+
+        assertThatThrownBy(() -> applicationService.applyJob("cand@hirify.vn", request))
+                .isInstanceOf(UnauthorizedException.class)
+                .hasMessage("Bạn không có quyền sử dụng CV này!");
     }
 
     @Test

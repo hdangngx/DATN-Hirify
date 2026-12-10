@@ -269,3 +269,24 @@ test('detects content hash changes and sanitizes unexpected stack traces', () =>
   assert.equal(getScannerMeta('SUSPICIOUS').tone, 'warning')
   assert.notEqual(formatDateTime('2026-11-28T01:00:00', { assumeUtc: true }), '—')
 })
+
+test('user-facing moderation labels do not expose internal version names', () => {
+  const internalNamePattern = /hybrid\s*(v\d+|ml)/i
+  for (const state of [
+    { analysisStatus: 'DISABLED' },
+    { analysisStatus: 'NOT_ANALYZED' },
+    { analysisStatus: 'UNAVAILABLE' },
+    { analysisStatus: 'COMPLETED', reviewPriority: 'STANDARD' },
+    { analysisStatus: 'COMPLETED', reviewPriority: 'HIGH' },
+  ]) {
+    const aiMeta = getAiResultMeta(state)
+    const analysisMeta = getAnalysisStateMeta(state)
+    assert.doesNotMatch(aiMeta.label, internalNamePattern)
+    assert.doesNotMatch(analysisMeta.label, internalNamePattern)
+  }
+  for (const prio of ['STANDARD', 'ELEVATED', 'HIGH']) {
+    const p = getPriorityMeta(prio, 'COMPLETED')
+    assert.doesNotMatch(p.label, internalNamePattern)
+    assert.doesNotMatch(p.description, internalNamePattern)
+  }
+})

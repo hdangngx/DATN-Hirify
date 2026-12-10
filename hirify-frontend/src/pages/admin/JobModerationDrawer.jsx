@@ -130,7 +130,7 @@ export default function JobModerationDrawer({
         if (seq !== requestSeq.current || activeJobId.current !== targetId) return
         setHybridError(
           sanitizeErrorMessage(
-            err?.response?.data?.message || err?.message || 'Không thể tải trạng thái phân tích Hybrid.'
+            err?.response?.data?.message || err?.message || 'Không thể tải trạng thái phân tích AI.'
           )
         )
       } finally {
@@ -235,18 +235,18 @@ export default function JobModerationDrawer({
       if (seq !== requestSeq.current || activeJobId.current !== targetId) return
       setHybridView(view)
       if (view?.analysisStatus === 'DISABLED') {
-        setActionFeedback('Chế độ Hybrid ML hiện đang tắt trong cấu hình hệ thống.')
+        setActionFeedback('Chế độ phân tích AI hiện đang tắt trong cấu hình hệ thống.')
       } else if (isAutomationActive(view?.automation)) {
         setActionFeedback('Đã tiếp nhận yêu cầu phân tích lại vào hàng đợi. Hệ thống sẽ tự cập nhật khi hoàn tất.')
       } else {
-        setActionFeedback('Đã cập nhật kết quả phân tích Hybrid mới nhất.')
+        setActionFeedback('Đã cập nhật kết quả phân tích AI mới nhất.')
       }
       onJobUpdated?.()
     } catch (err) {
       if (seq !== requestSeq.current || activeJobId.current !== targetId) return
       setHybridError(
         sanitizeErrorMessage(
-          err?.response?.data?.message || err?.message || 'Không thể gửi yêu cầu phân tích Hybrid.'
+          err?.response?.data?.message || err?.message || 'Không thể gửi yêu cầu phân tích AI.'
         )
       )
     } finally {
@@ -352,7 +352,7 @@ export default function JobModerationDrawer({
               className="btn-secondary"
               title={
                 !hybridEnabled
-                  ? 'Hybrid ML đang tắt'
+                  ? 'Phân tích AI đang tắt'
                   : currentJob.status !== 'PENDING_APPROVAL'
                   ? 'Chỉ phân tích tin đang chờ phê duyệt'
                   : analysisMeta.active
@@ -367,7 +367,7 @@ export default function JobModerationDrawer({
                 ? 'Đang xử lý...'
                 : effectiveHybrid.analysisStatus === 'COMPLETED'
                 ? 'Phân tích lại'
-                : 'Phân tích Hybrid'}
+                : 'Phân tích bằng AI'}
             </button>
           </div>
 
@@ -401,9 +401,9 @@ export default function JobModerationDrawer({
         <div className="hybrid-drawer-body thin-scrollbar">
           {/* Manual Review Guarantee Notice */}
           <div className="rounded-xl border border-[#dce4d8] bg-[#f5f8f2] px-3.5 py-2.5 text-xs text-[#2d3b2f]">
-            <strong>Quy tắc kiểm duyệt thủ công:</strong> Kết quả Hybrid ML chỉ là tín hiệu hỗ trợ rà soát (
+            <strong>Quy tắc kiểm duyệt thủ công:</strong> Kết quả phân tích AI chỉ là tín hiệu hỗ trợ rà soát (
             <code>manualReviewRequired=true</code>, <code>automatedActionAllowed=false</code>). Admin luôn có
-            quyền phê duyệt hoặc từ chối ngay cả khi dịch vụ ML đang chạy hoặc không khả dụng.
+            quyền phê duyệt hoặc từ chối ngay cả khi dịch vụ phân tích AI đang chạy hoặc không khả dụng.
           </div>
 
           {actionFeedback && (
@@ -422,7 +422,7 @@ export default function JobModerationDrawer({
             <div className="hybrid-section-head">
               <h3 id="hybrid-sec-automation" className="hybrid-section-title">
                 <Clock size={15} className="text-jade-700" aria-hidden="true" />
-                Trạng thái xử lý &amp; hàng đợi Hybrid
+                Trạng thái xử lý &amp; hàng đợi phân tích AI
               </h3>
               <button
                 type="button"
@@ -450,7 +450,7 @@ export default function JobModerationDrawer({
 
               <p className="text-xs text-muted">
                 {effectiveHybrid.analysisStatus === 'DISABLED'
-                  ? 'Tính năng Hybrid ML đang tắt. Hệ thống vẫn giữ nguyên kết quả quét bảo mật kỹ thuật và quyền duyệt thủ công.'
+                  ? 'Tính năng phân tích rủi ro bằng AI đang tắt. Hệ thống vẫn giữ nguyên kết quả quét bảo mật kỹ thuật và quyền duyệt thủ công.'
                   : analysisMeta.key === 'PENDING'
                   ? 'Tin đã được đưa vào hàng đợi PostgreSQL và đang chờ worker xử lý.'
                   : analysisMeta.key === 'PROCESSING'
@@ -470,7 +470,7 @@ export default function JobModerationDrawer({
                       effectiveHybrid.analyzedAt,
                       { assumeUtc: true }
                     )}.`
-                  : 'Tin chưa có bản phân tích Hybrid cho phiên bản nội dung hiện tại.'}
+                  : 'Tin chưa có bản phân tích AI cho phiên bản nội dung hiện tại.'}
               </p>
 
               {(automation?.lastError || effectiveHybrid.message) &&
@@ -643,7 +643,15 @@ export default function JobModerationDrawer({
                     )}
                     {priorityMeta.rawCode && priorityMeta.rawCode !== 'UNSET' && (
                       <span className="mt-1 block opacity-85">
-                        Mức phân loại gốc Hybrid V6: <code>{priorityMeta.rawCode}</code>
+                        Mức ưu tiên phân tích AI:{' '}
+                        <strong>
+                          {priorityMeta.rawCode === 'HIGH'
+                            ? 'Cao'
+                            : priorityMeta.rawCode === 'ELEVATED'
+                            ? 'Trung bình'
+                            : 'Tiêu chuẩn'}
+                        </strong>{' '}
+                        (<code>{priorityMeta.rawCode}</code>)
                       </span>
                     )}
                     {Array.isArray(assessment.priorityReasons) && assessment.priorityReasons.length > 0 && (

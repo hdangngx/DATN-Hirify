@@ -333,7 +333,7 @@ export function getAnalysisStateMeta(hybrid) {
     return { key: 'COMPLETED', label: 'Đã phân tích', tone: 'positive', active: false }
   }
   if (status === 'DISABLED') {
-    return { key: 'DISABLED', label: 'Hybrid ML đang tắt', tone: 'neutral', active: false }
+    return { key: 'DISABLED', label: 'Phân tích AI đang tắt', tone: 'neutral', active: false }
   }
   return { key: 'NOT_ANALYZED', label: 'Chưa phân tích', tone: 'neutral', active: false }
 }

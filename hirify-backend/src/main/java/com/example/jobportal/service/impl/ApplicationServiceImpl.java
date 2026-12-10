@@ -70,7 +70,20 @@ public class ApplicationServiceImpl implements ApplicationService {
     public ApplicationHistoryResponse applyJob(String candidateEmail, ApplyJobRequest request) {
         User user = getUserByEmail(candidateEmail);
         CandidateInfo candidateInfo = candidateProfileRepository.findByUserId(user.getId())
-                .orElseThrow(() -> new BadRequestException("Bạn cần cập nhật hồ sơ ứng viên trước khi nộp CV!"));
+                .orElse(null);
+
+        if (candidateInfo == null) {
+            if (request.getResumeId() != null) {
+                Resume requestedResume = resumeRepository.findById(request.getResumeId()).orElse(null);
+                if (requestedResume != null
+                        && (requestedResume.getCandidateInfo() == null
+                        || requestedResume.getCandidateInfo().getUser() == null
+                        || !requestedResume.getCandidateInfo().getUser().getId().equals(user.getId()))) {
+                    throw new UnauthorizedException("Bạn không có quyền sử dụng CV này!");
+                }
+            }
+            throw new BadRequestException("Bạn cần cập nhật hồ sơ ứng viên trước khi nộp CV!");
+        }
 
         Job job = jobRepository.findById(request.getJobId())
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", request.getJobId()));
@@ -86,8 +99,8 @@ public class ApplicationServiceImpl implements ApplicationService {
         Resume resume = resumeRepository.findById(request.getResumeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Resume", "id", request.getResumeId()));
 
-        if (!resume.getCandidateInfo().getId().equals(candidateInfo.getId())) {
-            throw new UnauthorizedException("Bạn chỉ có thể sử dụng CV của chính mình!");
+        if (resume.getCandidateInfo() == null || !resume.getCandidateInfo().getId().equals(candidateInfo.getId())) {
+            throw new UnauthorizedException("Bạn không có quyền sử dụng CV này!");
         }
 
         Application application = Application.builder()
