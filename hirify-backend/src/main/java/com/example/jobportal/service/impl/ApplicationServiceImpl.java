@@ -11,6 +11,7 @@ import com.example.jobportal.repository.*;
 import com.example.jobportal.service.ApplicationService;
 import com.example.jobportal.service.NotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -97,7 +98,12 @@ public class ApplicationServiceImpl implements ApplicationService {
                 .status(ApplicationStatus.PENDING)
                 .build();
 
-        Application saved = applicationRepository.save(application);
+        Application saved;
+        try {
+            saved = applicationRepository.saveAndFlush(application);
+        } catch (DataIntegrityViolationException ex) {
+            throw new BadRequestException("Bạn đã nộp CV cho vị trí tuyển dụng này rồi!");
+        }
         if (notificationService != null) {
             // 1. Thông báo cho HR của công ty
             if (job.getCompany() != null) {

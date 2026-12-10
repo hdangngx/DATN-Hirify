@@ -81,6 +81,7 @@ public class DatabaseSchemaInitializer {
             """);
 
         ensureUniqueApprovedMainHrIndex();
+        ensureUniqueApplicationJobCandidateIndex();
     }
 
     private void ensureUniqueApprovedMainHrIndex() {
@@ -103,6 +104,27 @@ public class DatabaseSchemaInitializer {
             CREATE UNIQUE INDEX IF NOT EXISTS ux_company_main_hr_approved
             ON company_recruiters (company_id)
             WHERE role = 'MAIN_HR' AND status = 'APPROVED'
+            """);
+    }
+
+    private void ensureUniqueApplicationJobCandidateIndex() {
+        Integer duplicateCount = jdbcTemplate.queryForObject("""
+            SELECT COUNT(*) FROM (
+                SELECT job_id, candidate_id
+                FROM applications
+                GROUP BY job_id, candidate_id
+                HAVING COUNT(*) > 1
+            ) dup
+            """, Integer.class);
+
+        if (duplicateCount != null && duplicateCount > 0) {
+            log.warn("Skipped ux_applications_job_candidate index creation because {} (job_id, candidate_id) pair(s) have duplicate application records.", duplicateCount);
+            return;
+        }
+
+        jdbcTemplate.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_applications_job_candidate
+            ON applications (job_id, candidate_id)
             """);
     }
 

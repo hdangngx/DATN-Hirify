@@ -15,6 +15,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
@@ -83,7 +84,7 @@ class ApplicationServiceImplTest {
         when(jobRepository.findById(40L)).thenReturn(Optional.of(job));
         when(applicationRepository.existsByJobIdAndCandidateInfoId(40L, 10L)).thenReturn(false);
         when(resumeRepository.findById(50L)).thenReturn(Optional.of(resume));
-        when(applicationRepository.save(any(Application.class))).thenReturn(application);
+        when(applicationRepository.saveAndFlush(any(Application.class))).thenReturn(application);
         when(companyRecruiterRepository.findByCompany_IdAndStatus(20L, CompanyRecruiterStatus.APPROVED))
                 .thenReturn(List.of(membership));
 
@@ -109,6 +110,27 @@ class ApplicationServiceImplTest {
         assertThatThrownBy(() -> applicationService.applyJob("cand@hirify.vn", request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("đã nộp CV");
+    }
+
+    @Test
+    @DisplayName("Xử lý race condition khi DB ném DataIntegrityViolationException ở saveAndFlush")
+    void applyJob_ConcurrentDuplicateConstraintViolation_ThrowsBadRequestWithoutNotifications() {
+        ApplyJobRequest request = new ApplyJobRequest();
+        request.setJobId(40L);
+        request.setResumeId(50L);
+
+        when(userRepository.findByEmail("cand@hirify.vn")).thenReturn(Optional.of(candidate));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(candidateInfo));
+        when(jobRepository.findById(40L)).thenReturn(Optional.of(job));
+        when(applicationRepository.existsByJobIdAndCandidateInfoId(40L, 10L)).thenReturn(false);
+        when(resumeRepository.findById(50L)).thenReturn(Optional.of(resume));
+        when(applicationRepository.saveAndFlush(any(Application.class)))
+                .thenThrow(new DataIntegrityViolationException("uk_applications_job_candidate"));
+
+        assertThatThrownBy(() -> applicationService.applyJob("cand@hirify.vn", request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("đã nộp CV");
+        verifyNoInteractions(notificationService);
     }
 
     @Test
