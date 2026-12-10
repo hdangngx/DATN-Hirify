@@ -1,5 +1,5 @@
 import DashboardDialog from '../../components/DashboardDialog'
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
 import {
   Sparkles,
   Briefcase,
@@ -18,6 +18,7 @@ import PageHeader from '../../components/PageHeader';
 import { candidateService } from '../../services/candidateService';
 
 export default function CandidateRecommendations() {
+  const filterIdPrefix = useId();
   const [recommendations, setRecommendations] = useState([]);
   const [loading, setLoading] = useState(true);
   const latestRequest = useRef(0);
@@ -137,9 +138,13 @@ export default function CandidateRecommendations() {
       <div className="card p-4 md:p-6 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+            <label htmlFor={`${filterIdPrefix}-search`} className="sr-only">
+              Tìm kiếm việc làm gợi ý theo vị trí hoặc công ty
+            </label>
+            <Search aria-hidden="true" className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
             <input
-              type="text"
+              id={`${filterIdPrefix}-search`}
+              type="search"
               placeholder="Tìm theo vị trí, công ty..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -147,42 +152,60 @@ export default function CandidateRecommendations() {
             />
           </div>
 
-          <select
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            className="input py-2.5 text-sm bg-white"
-          >
-            <option value="ALL">Tất cả ngành nghề</option>
-            <option value="INFORMATION_TECHNOLOGY">Công nghệ thông tin</option>
-            <option value="BUSINESS">Kinh doanh / Bán hàng</option>
-            <option value="MARKETING">Marketing / Truyền thông</option>
-            <option value="FINANCE">Tài chính / Ngân hàng</option>
-            <option value="DESIGN">Thiết kế / Đồ họa</option>
-            <option value="HUMAN_RESOURCES">Nhân sự / Tuyển dụng</option>
-            <option value="OTHER">Ngành nghề khác</option>
-          </select>
+          <div>
+            <label htmlFor={`${filterIdPrefix}-category`} className="sr-only">
+              Lọc theo ngành nghề
+            </label>
+            <select
+              id={`${filterIdPrefix}-category`}
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="input w-full py-2.5 text-sm bg-white"
+            >
+              <option value="ALL">Tất cả ngành nghề</option>
+              <option value="INFORMATION_TECHNOLOGY">Công nghệ thông tin</option>
+              <option value="BUSINESS">Kinh doanh / Bán hàng</option>
+              <option value="MARKETING">Marketing / Truyền thông</option>
+              <option value="FINANCE">Tài chính / Ngân hàng</option>
+              <option value="DESIGN">Thiết kế / Đồ họa</option>
+              <option value="HUMAN_RESOURCES">Nhân sự / Tuyển dụng</option>
+              <option value="OTHER">Ngành nghề khác</option>
+            </select>
+          </div>
 
-          <select
-            value={selectedJobType}
-            onChange={(e) => setSelectedJobType(e.target.value)}
-            className="input py-2.5 text-sm bg-white"
-          >
-            <option value="ALL">Tất cả hình thức</option>
-            <option value="FULL_TIME">Toàn thời gian (Full-time)</option>
-            <option value="PART_TIME">Bán thời gian (Part-time)</option>
-            <option value="INTERNSHIP">Thực tập (Internship)</option>
-            <option value="REMOTE">Làm việc từ xa (Remote)</option>
-          </select>
+          <div>
+            <label htmlFor={`${filterIdPrefix}-job-type`} className="sr-only">
+              Lọc theo hình thức làm việc
+            </label>
+            <select
+              id={`${filterIdPrefix}-job-type`}
+              value={selectedJobType}
+              onChange={(e) => setSelectedJobType(e.target.value)}
+              className="input w-full py-2.5 text-sm bg-white"
+            >
+              <option value="ALL">Tất cả hình thức</option>
+              <option value="FULL_TIME">Toàn thời gian (Full-time)</option>
+              <option value="PART_TIME">Bán thời gian (Part-time)</option>
+              <option value="INTERNSHIP">Thực tập (Internship)</option>
+              <option value="REMOTE">Làm việc từ xa (Remote)</option>
+            </select>
+          </div>
 
-          <select
-            value={minMatchScore}
-            onChange={(e) => setMinMatchScore(Number(e.target.value))}
-            className="input py-2.5 text-sm bg-white"
-          >
-            <option value={0}>Tất cả điểm phù hợp</option>
-            <option value={80}>Độ phù hợp cao (≥ 80%)</option>
-            <option value={60}>Độ phù hợp trung bình (≥ 60%)</option>
-          </select>
+          <div>
+            <label htmlFor={`${filterIdPrefix}-min-score`} className="sr-only">
+              Lọc theo mức độ phù hợp
+            </label>
+            <select
+              id={`${filterIdPrefix}-min-score`}
+              value={minMatchScore}
+              onChange={(e) => setMinMatchScore(Number(e.target.value))}
+              className="input w-full py-2.5 text-sm bg-white"
+            >
+              <option value={0}>Tất cả điểm phù hợp</option>
+              <option value={80}>Độ phù hợp cao (≥ 80%)</option>
+              <option value={60}>Độ phù hợp trung bình (≥ 60%)</option>
+            </select>
+          </div>
         </div>
       </div>
 
