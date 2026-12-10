@@ -5,6 +5,7 @@ import com.example.jobportal.dto.response.CompanyJoinRequestResponse;
 import com.example.jobportal.dto.response.CompanyMembershipResponse;
 import com.example.jobportal.entity.*;
 import com.example.jobportal.exception.BadRequestException;
+import com.example.jobportal.exception.UnauthorizedException;
 import com.example.jobportal.repository.ApplicationRepository;
 import com.example.jobportal.repository.CompanyRecruiterRepository;
 import com.example.jobportal.repository.CompanyRepository;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
@@ -149,5 +151,89 @@ class RecruiterCompanyServiceImplTest {
         recruiterCompanyService.removeMember("main@fpt.vn", 10L, 101L);
 
         verify(companyRecruiterRepository).delete(member);
+    }
+
+    @Test
+    @DisplayName("MAIN_HR đã duyệt được phép xóa công ty")
+    void deleteCompany_MainHrApproved_DeletesCompany() {
+        ReflectionTestUtils.setField(recruiterCompanyService, "jobRepository", jobRepository);
+        when(userRepository.findByEmail("main@fpt.vn")).thenReturn(Optional.of(mainHr));
+        when(companyRepository.findById(10L)).thenReturn(Optional.of(company));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 10L)).thenReturn(Optional.of(mainMembership));
+        when(jobRepository.findByCompanyId(10L, Pageable.unpaged())).thenReturn(org.springframework.data.domain.Page.empty());
+
+        recruiterCompanyService.deleteCompany("main@fpt.vn", 10L);
+
+        verify(companyRecruiterRepository).deleteByCompanyId(10L);
+        verify(companyRepository).delete(company);
+    }
+
+    @Test
+    @DisplayName("HR thường không được phép xóa công ty (ném UnauthorizedException)")
+    void deleteCompany_RegularHr_ThrowsUnauthorized() {
+        CompanyRecruiter hrMembership = CompanyRecruiter.builder()
+                .id(101L)
+                .recruiter(hrMember)
+                .company(company)
+                .role(CompanyRecruiterRole.HR)
+                .status(CompanyRecruiterStatus.APPROVED)
+                .build();
+
+        when(userRepository.findByEmail("hr2@fpt.vn")).thenReturn(Optional.of(hrMember));
+        when(companyRepository.findById(10L)).thenReturn(Optional.of(company));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(2L, 10L)).thenReturn(Optional.of(hrMembership));
+
+        assertThatThrownBy(() -> recruiterCompanyService.deleteCompany("hr2@fpt.vn", 10L))
+                .isInstanceOf(UnauthorizedException.class)
+                .hasMessageContaining("MAIN_HR");
+        verify(companyRepository, never()).delete(any());
+        verify(companyRecruiterRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("Người dùng ngoài công ty bị chặn khi gọi xóa hoặc rời công ty")
+    void deleteAndLeaveCompany_Outsider_ThrowsUnauthorized() {
+        when(userRepository.findByEmail("hr2@fpt.vn")).thenReturn(Optional.of(hrMember));
+        when(companyRepository.findById(10L)).thenReturn(Optional.of(company));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(2L, 10L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> recruiterCompanyService.deleteCompany("hr2@fpt.vn", 10L))
+                .isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> recruiterCompanyService.leaveCompany("hr2@fpt.vn", 10L))
+                .isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test
+    @DisplayName("HR thường rời khỏi công ty chỉ xóa tư cách thành viên cá nhân")
+    void leaveCompany_RegularHr_DeletesMembershipOnly() {
+        CompanyRecruiter hrMembership = CompanyRecruiter.builder()
+                .id(101L)
+                .recruiter(hrMember)
+                .company(company)
+                .role(CompanyRecruiterRole.HR)
+                .status(CompanyRecruiterStatus.APPROVED)
+                .build();
+
+        when(userRepository.findByEmail("hr2@fpt.vn")).thenReturn(Optional.of(hrMember));
+        when(companyRepository.findById(10L)).thenReturn(Optional.of(company));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(2L, 10L)).thenReturn(Optional.of(hrMembership));
+
+        recruiterCompanyService.leaveCompany("hr2@fpt.vn", 10L);
+
+        verify(companyRecruiterRepository).delete(hrMembership);
+        verify(companyRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("MAIN_HR không thể tự rời công ty qua endpoint leave")
+    void leaveCompany_MainHr_ThrowsBadRequest() {
+        when(userRepository.findByEmail("main@fpt.vn")).thenReturn(Optional.of(mainHr));
+        when(companyRepository.findById(10L)).thenReturn(Optional.of(company));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 10L)).thenReturn(Optional.of(mainMembership));
+
+        assertThatThrownBy(() -> recruiterCompanyService.leaveCompany("main@fpt.vn", 10L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("MAIN_HR");
+        verify(companyRecruiterRepository, never()).delete(any());
     }
 }

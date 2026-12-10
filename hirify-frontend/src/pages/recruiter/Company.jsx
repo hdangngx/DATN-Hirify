@@ -1,4 +1,4 @@
-import { Building2, Save, Plus, Search, Users, UserCheck, UserX, Trash2 } from 'lucide-react'
+import { Building2, Save, Plus, Search, Users, UserCheck, UserX, Trash2, LogOut } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import PageHeader from '../../components/PageHeader'
@@ -111,11 +111,9 @@ export default function RecruiterCompany() {
   }
 
   async function handleDeleteCompany(c) {
-    if (!c || !c.companyId) return
-    const isMainRole = c.role === 'MAIN_HR'
-    const confirmMsg = isMainRole
-      ? `Bạn có chắc chắn muốn xóa công ty "${c.name}" không?\n\nToàn bộ dữ liệu tin tuyển dụng và thông tin liên quan sẽ bị xóa vĩnh viễn. Hành động này không thể hoàn tác.`
-      : `Bạn có chắc chắn muốn rời khỏi công ty "${c.name}" không?`
+    if (!c || !c.companyId || c.role !== 'MAIN_HR') return
+    const confirmMsg =
+      `Bạn có chắc chắn muốn xóa công ty "${c.name}" không?\n\nToàn bộ dữ liệu tin tuyển dụng và thông tin liên quan sẽ bị xóa vĩnh viễn. Hành động này không thể hoàn tác.`
 
     if (!window.confirm(confirmMsg)) return
 
@@ -127,7 +125,27 @@ export default function RecruiterCompany() {
         companyService.clearCurrentCompany(user.id)
       }
       await reload()
-      setSuccess(`Đã ${isMainRole ? 'xóa' : 'rời khỏi'} công ty "${c.name}" thành công.`)
+      setSuccess(`Đã xóa công ty "${c.name}" thành công.`)
+    } catch (e) {
+      setError(msg(e))
+    }
+  }
+
+  async function handleLeaveCompany(c) {
+    if (!c || !c.companyId || c.role === 'MAIN_HR') return
+    const confirmMsg = `Bạn có chắc chắn muốn rời khỏi công ty "${c.name}" không?`
+
+    if (!window.confirm(confirmMsg)) return
+
+    setError('')
+    setSuccess('')
+    try {
+      await companyService.leaveCompany(c.companyId)
+      if (companyId === c.companyId && user?.id) {
+        companyService.clearCurrentCompany(user.id)
+      }
+      await reload()
+      setSuccess(`Đã rời khỏi công ty "${c.name}" thành công.`)
     } catch (e) {
       setError(msg(e))
     }
@@ -226,18 +244,26 @@ export default function RecruiterCompany() {
                   </span>
                 </div>
 
-                {/* Nút Thùng rác để recruiter tự xóa công ty */}
+                {/* Nút xóa công ty (MAIN_HR) hoặc rời công ty (HR) */}
                 <button
                   type="button"
                   title={c.role === 'MAIN_HR' ? 'Xóa công ty' : 'Rời khỏi công ty'}
-                  aria-label={`Xóa công ty ${c.name}`}
+                  aria-label={c.role === 'MAIN_HR' ? `Xóa công ty ${c.name}` : `Rời khỏi công ty ${c.name}`}
                   onClick={(e) => {
                     e.stopPropagation()
-                    handleDeleteCompany(c)
+                    if (c.role === 'MAIN_HR') {
+                      handleDeleteCompany(c)
+                    } else {
+                      handleLeaveCompany(c)
+                    }
                   }}
                   className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors shrink-0"
                 >
-                  <Trash2 size={16} />
+                  {c.role === 'MAIN_HR' ? (
+                    <Trash2 size={16} aria-hidden="true" />
+                  ) : (
+                    <LogOut size={16} aria-hidden="true" />
+                  )}
                 </button>
               </div>
             ))}
@@ -349,13 +375,25 @@ export default function RecruiterCompany() {
                       onClick={() => handleDeleteCompany(company)}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100 transition-colors"
                     >
-                      <Trash2 size={16} /> Xóa công ty này
+                      <Trash2 size={16} aria-hidden="true" /> Xóa công ty này
                     </button>
                   ) : <div />}
 
                   <button className="btn-primary" disabled={saving}>
-                    <Save size={17} />
+                    <Save size={17} aria-hidden="true" />
                     {saving ? 'Đang lưu...' : mode === 'create' ? 'Tạo công ty' : 'Lưu thay đổi'}
+                  </button>
+                </div>
+              )}
+
+              {mode !== 'create' && !isMain && company && (
+                <div className="flex justify-start pt-2">
+                  <button
+                    type="button"
+                    onClick={() => handleLeaveCompany(company)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100 transition-colors"
+                  >
+                    <LogOut size={16} aria-hidden="true" /> Rời khỏi công ty
                   </button>
                 </div>
               )}

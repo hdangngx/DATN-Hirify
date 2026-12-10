@@ -498,28 +498,48 @@ public class RecruiterCompanyServiceImpl implements RecruiterCompanyService {
     @Transactional
     public void deleteCompany(String recruiterEmail, Long companyId) {
         User recruiter = getRecruiter(recruiterEmail);
+        Company company = companyRepository.findById(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Công ty", "id", companyId));
+
         CompanyRecruiter membership = companyRecruiterRepository
                 .findByRecruiter_IdAndCompany_Id(recruiter.getId(), companyId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin thành viên trong công ty"));
+                .orElseThrow(() -> new UnauthorizedException("Bạn không thuộc công ty này!"));
 
-        Company company = membership.getCompany();
+        if (membership.getStatus() != CompanyRecruiterStatus.APPROVED
+                || membership.getRole() != CompanyRecruiterRole.MAIN_HR) {
+            throw new UnauthorizedException("Chỉ HR chính (MAIN_HR) mới có quyền xóa công ty!");
+        }
+
+        if (jobRepository != null) {
+            List<Job> companyJobs = jobRepository.findByCompanyId(companyId, Pageable.unpaged()).getContent();
+            for (Job job : companyJobs) {
+                if (applicationRepository != null) {
+                    applicationRepository.deleteByJobId(job.getId());
+                }
+                job.getSkills().clear();
+                jobRepository.save(job);
+                jobRepository.delete(job);
+            }
+        }
+        companyRecruiterRepository.deleteByCompanyId(companyId);
+        companyRepository.delete(company);
+    }
+
+    @Override
+    @Transactional
+    public void leaveCompany(String recruiterEmail, Long companyId) {
+        User recruiter = getRecruiter(recruiterEmail);
+        companyRepository.findById(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Công ty", "id", companyId));
+
+        CompanyRecruiter membership = companyRecruiterRepository
+                .findByRecruiter_IdAndCompany_Id(recruiter.getId(), companyId)
+                .orElseThrow(() -> new UnauthorizedException("Bạn không thuộc công ty này!"));
 
         if (membership.getRole() == CompanyRecruiterRole.MAIN_HR) {
-            if (jobRepository != null) {
-                List<Job> companyJobs = jobRepository.findByCompanyId(companyId, Pageable.unpaged()).getContent();
-                for (Job job : companyJobs) {
-                    if (applicationRepository != null) {
-                        applicationRepository.deleteByJobId(job.getId());
-                    }
-                    job.getSkills().clear();
-                    jobRepository.save(job);
-                    jobRepository.delete(job);
-                }
-            }
-            companyRecruiterRepository.deleteByCompanyId(companyId);
-            companyRepository.delete(company);
-        } else {
-            companyRecruiterRepository.delete(membership);
+            throw new BadRequestException("HR chính (MAIN_HR) không thể tự rời khỏi công ty. Vui lòng sử dụng chức năng xóa công ty.");
         }
+
+        companyRecruiterRepository.delete(membership);
     }
 }
