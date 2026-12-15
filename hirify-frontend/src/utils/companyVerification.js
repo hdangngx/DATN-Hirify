@@ -74,3 +74,67 @@ export function findRuleResult(verification, ruleId) {
   const rules = Array.isArray(verification?.rules) ? verification.rules : []
   return rules.find((r) => r?.ruleId === ruleId) || null
 }
+
+function cleanCompanyCopy(text) {
+  if (!text || typeof text !== 'string') return ''
+  return text
+    .replace(/\bCompanyRecruiter\b/g, 'danh sách nhân sự đại diện')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+export function extractCompanyChecks(verification) {
+  if (!verification || !Array.isArray(verification.rules)) return []
+
+  const items = []
+  const seen = new Set()
+  const addItem = ({ key, severity, text, detail }) => {
+    const cleanText = cleanCompanyCopy(text)
+    if (!cleanText || seen.has(cleanText)) return
+    seen.add(cleanText)
+    items.push({ key, severity, text: cleanText, detail: cleanCompanyCopy(detail) })
+  }
+
+  // Prioritize concrete HIGH / MEDIUM conflicts from real findings.
+  for (const rule of verification.rules) {
+    const findings = Array.isArray(rule?.findings) ? rule.findings : []
+    for (const f of findings) {
+      if (f?.severity === 'HIGH' || f?.severity === 'MEDIUM') {
+        const detailParts = []
+        if (f.observed) detailParts.push(`Ghi nhận: ${f.observed}`)
+        if (f.expectedOrReference) detailParts.push(`Đối chiếu: ${f.expectedOrReference}`)
+        addItem({
+          key: `${rule.ruleId}-${f.code || items.length}`,
+          severity: f.severity,
+          text: f.summary,
+          detail: detailParts.join(' · '),
+        })
+      }
+    }
+  }
+
+  // Include concise contextual items (e.g. personal email, missing website) and rule-level verification guidance.
+  for (const rule of verification.rules) {
+    const findings = Array.isArray(rule?.findings) ? rule.findings : []
+    for (const f of findings) {
+      if (f?.severity === 'INFO' && f?.code && f.code !== 'NO_TRUSTED_REFERENCE_SOURCE') {
+        addItem({
+          key: `${rule.ruleId}-${f.code}`,
+          severity: 'INFO',
+          text: f.summary,
+          detail: '',
+        })
+      }
+    }
+    if (rule?.status && rule.status !== 'NO_CONFLICT_FOUND' && rule.verificationNeeded) {
+      addItem({
+        key: `${rule.ruleId}-guidance`,
+        severity: rule.status === 'NEEDS_REVIEW' ? 'MEDIUM' : 'INFO',
+        text: rule.verificationNeeded,
+        detail: '',
+      })
+    }
+  }
+
+  return items
+}
