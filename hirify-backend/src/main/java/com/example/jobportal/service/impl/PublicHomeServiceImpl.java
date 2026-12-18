@@ -54,7 +54,7 @@ public class PublicHomeServiceImpl
                         )
                 )
                 .companies(
-                        companyRepository.count()
+                        companyRepository.countByStatusIgnoreCase("APPROVED")
                 )
                 .candidates(
                         userRepository.countActiveUsersByRole(

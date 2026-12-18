@@ -6,11 +6,21 @@ export const companyService = {
   // ==========================================
   // 1. KÊNH CÔNG KHAI (PUBLIC COMPANIES)
   // ==========================================
-  getCompanies: async (keyword = '') => {
-    const response = await api.get('/companies', {
-      params: { keyword: keyword ? keyword.trim() : '' },
-    });
-    return unwrap(response) || [];
+  getCompanies: async (keywordOrParams = '', page = 0, size = 12) => {
+    const params =
+      typeof keywordOrParams === 'object' && keywordOrParams !== null
+        ? {
+            keyword: keywordOrParams.keyword ? String(keywordOrParams.keyword).trim() : '',
+            page: keywordOrParams.page ?? 0,
+            size: keywordOrParams.size ?? 12,
+          }
+        : {
+            keyword: keywordOrParams ? String(keywordOrParams).trim() : '',
+            page,
+            size,
+          };
+    const response = await api.get('/companies', { params });
+    return unwrap(response) ?? [];
   },
 
   getCompanyById: async (companyId) => {
@@ -44,6 +54,11 @@ export const companyService = {
 
   deleteCompany: async (companyId) => {
     const response = await api.delete(`/recruiter/companies/${companyId}`);
+    return unwrap(response);
+  },
+
+  leaveCompany: async (companyId) => {
+    const response = await api.delete(`/recruiter/companies/${companyId}/leave`);
     return unwrap(response);
   },
 

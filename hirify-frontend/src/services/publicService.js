@@ -13,13 +13,25 @@ const publicService = {
   },
 
   async getCompanies(
-    keyword = '',
+    keywordOrParams = '',
+    page = 0,
+    size = 12,
   ) {
+    const params =
+      typeof keywordOrParams === 'object' && keywordOrParams !== null
+        ? {
+            keyword: keywordOrParams.keyword || '',
+            page: keywordOrParams.page ?? 0,
+            size: keywordOrParams.size ?? 12,
+          }
+        : {
+            keyword: keywordOrParams || '',
+            page,
+            size,
+          }
     return unwrap(
       await api.get('/companies', {
-        params: {
-          keyword,
-        },
+        params,
       }),
     )
   },

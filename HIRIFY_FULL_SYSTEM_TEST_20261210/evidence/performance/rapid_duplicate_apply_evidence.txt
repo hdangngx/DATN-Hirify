@@ -1,0 +1,15 @@
+Test Case: CAND-06 (DEF-FST-006)
+Target: POST /api/v1/applications/apply (5 concurrent requests via ThreadPoolExecutor(max_workers=5))
+Environment: Isolated Docker stack hirify-fst (http://127.0.0.1:25173/api/v1 -> PostgreSQL hirify-fst-postgres)
+
+Verbatim Execution Log (Step 483):
+Created At: 2026-12-10T19:38:49+07:00
+Completed At: 2026-12-10T19:38:55+07:00
+Command exited with code 0.
+
+Command output:
+RAPID_DUPLICATE_APPLY: {'statuses': [200, 200, 200, 200, 200], 'db_rows': 5}
+
+Observed PostgreSQL Verification:
+- All 5 parallel HTTP requests returned status 200 OK instead of allowing at most 1 success.
+- SELECT COUNT(*) FROM applications for the target (job_id, candidate_id) returned 5 duplicate rows.

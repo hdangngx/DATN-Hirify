@@ -15,6 +15,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
@@ -83,7 +84,7 @@ class ApplicationServiceImplTest {
         when(jobRepository.findById(40L)).thenReturn(Optional.of(job));
         when(applicationRepository.existsByJobIdAndCandidateInfoId(40L, 10L)).thenReturn(false);
         when(resumeRepository.findById(50L)).thenReturn(Optional.of(resume));
-        when(applicationRepository.save(any(Application.class))).thenReturn(application);
+        when(applicationRepository.saveAndFlush(any(Application.class))).thenReturn(application);
         when(companyRecruiterRepository.findByCompany_IdAndStatus(20L, CompanyRecruiterStatus.APPROVED))
                 .thenReturn(List.of(membership));
 
@@ -112,6 +113,27 @@ class ApplicationServiceImplTest {
     }
 
     @Test
+    @DisplayName("Xử lý race condition khi DB ném DataIntegrityViolationException ở saveAndFlush")
+    void applyJob_ConcurrentDuplicateConstraintViolation_ThrowsBadRequestWithoutNotifications() {
+        ApplyJobRequest request = new ApplyJobRequest();
+        request.setJobId(40L);
+        request.setResumeId(50L);
+
+        when(userRepository.findByEmail("cand@hirify.vn")).thenReturn(Optional.of(candidate));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(candidateInfo));
+        when(jobRepository.findById(40L)).thenReturn(Optional.of(job));
+        when(applicationRepository.existsByJobIdAndCandidateInfoId(40L, 10L)).thenReturn(false);
+        when(resumeRepository.findById(50L)).thenReturn(Optional.of(resume));
+        when(applicationRepository.saveAndFlush(any(Application.class)))
+                .thenThrow(new DataIntegrityViolationException("uk_applications_job_candidate"));
+
+        assertThatThrownBy(() -> applicationService.applyJob("cand@hirify.vn", request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("đã nộp CV");
+        verifyNoInteractions(notificationService);
+    }
+
+    @Test
     @DisplayName("Chặn ứng tuyển bằng CV của người khác")
     void applyJob_ForeignResume_ThrowsUnauthorized() {
         CandidateInfo otherCandidate = CandidateInfo.builder().id(99L).build();
@@ -128,7 +150,28 @@ class ApplicationServiceImplTest {
         when(resumeRepository.findById(50L)).thenReturn(Optional.of(resume));
 
         assertThatThrownBy(() -> applicationService.applyJob("cand@hirify.vn", request))
-                .isInstanceOf(UnauthorizedException.class);
+                .isInstanceOf(UnauthorizedException.class)
+                .hasMessage("Bạn không có quyền sử dụng CV này!");
+    }
+
+    @Test
+    @DisplayName("Chặn ứng tuyển bằng CV người khác ngay cả khi ứng viên chưa tạo hồ sơ cá nhân")
+    void applyJob_NoProfileWithForeignResume_ThrowsUnauthorized() {
+        User otherUser = User.builder().id(99L).email("other@hirify.vn").build();
+        CandidateInfo otherCandidate = CandidateInfo.builder().id(99L).user(otherUser).build();
+        resume.setCandidateInfo(otherCandidate);
+
+        ApplyJobRequest request = new ApplyJobRequest();
+        request.setJobId(40L);
+        request.setResumeId(50L);
+
+        when(userRepository.findByEmail("cand@hirify.vn")).thenReturn(Optional.of(candidate));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.empty());
+        when(resumeRepository.findById(50L)).thenReturn(Optional.of(resume));
+
+        assertThatThrownBy(() -> applicationService.applyJob("cand@hirify.vn", request))
+                .isInstanceOf(UnauthorizedException.class)
+                .hasMessage("Bạn không có quyền sử dụng CV này!");
     }
 
     @Test

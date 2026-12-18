@@ -17,6 +17,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -30,19 +32,21 @@ class PublicHomeServiceImplTest {
     private PublicHomeServiceImpl publicHomeService;
 
     @Test
-    @DisplayName("Tổng hợp thống kê việc làm, công ty, ứng viên và số lượng theo từng danh mục")
+    @DisplayName("Tổng hợp thống kê việc làm, công ty APPROVED, ứng viên và số lượng theo từng danh mục")
     void getHomeStats_Success() {
         when(jobRepository.countByStatusAndCategory(eq(JobStatus.PUBLISHED), any(JobCategory.class))).thenReturn(1L);
         when(jobRepository.countByStatusAndCategory(JobStatus.PUBLISHED, JobCategory.INFORMATION_TECHNOLOGY)).thenReturn(10L);
         when(jobRepository.countByStatus(JobStatus.PUBLISHED)).thenReturn(16L);
-        when(companyRepository.count()).thenReturn(8L);
+        when(companyRepository.countByStatusIgnoreCase("APPROVED")).thenReturn(5L);
         when(userRepository.countActiveUsersByRole(RoleName.ROLE_CANDIDATE)).thenReturn(45L);
 
         HomeStatsResponse result = publicHomeService.getHomeStats();
 
         assertThat(result.getOpenJobs()).isEqualTo(16L);
-        assertThat(result.getCompanies()).isEqualTo(8L);
+        assertThat(result.getCompanies()).isEqualTo(5L);
         assertThat(result.getCandidates()).isEqualTo(45L);
         assertThat(result.getCategoryCounts().get(JobCategory.INFORMATION_TECHNOLOGY)).isEqualTo(10L);
+        verify(companyRepository).countByStatusIgnoreCase("APPROVED");
+        verify(companyRepository, never()).count();
     }
 }

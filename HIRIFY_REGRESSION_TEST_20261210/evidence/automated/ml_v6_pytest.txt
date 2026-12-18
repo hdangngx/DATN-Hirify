@@ -1,0 +1,20 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.11.4, pytest-9.2.0, pluggy-1.7.0 -- /Users/hdangngx/ĐỒ ÁN TỐT NGHIỆP/HỌC MÁY/outputs/step10_4_virecax_xlmr/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/hdangngx/ĐỒ ÁN TỐT NGHIỆP/DATN-Hirify
+plugins: anyio-4.16.0
+collecting ... collected 5 items
+
+hirify-ml-v6/tests/test_hybrid_v6.py::test_rule_version_and_constants PASSED [ 20%]
+hirify-ml-v6/tests/test_hybrid_v6.py::test_all_rules_r01_through_r06_detect_expected_cues PASSED [ 40%]
+hirify-ml-v6/tests/test_hybrid_v6.py::test_rules_respect_negation_and_employer_paid_fees PASSED [ 60%]
+hirify-ml-v6/tests/test_hybrid_v6.py::test_make_windows_covers_full_content_with_overlap PASSED [ 80%]
+hirify-ml-v6/tests/test_hybrid_v6.py::test_missing_weights_returns_503_health_and_analyze PASSED [100%]
+
+=============================== warnings summary ===============================
+../HỌC MÁY/outputs/step10_4_virecax_xlmr/.venv/lib/python3.11/site-packages/fastapi/testclient.py:1
+  /Users/hdangngx/ĐỒ ÁN TỐT NGHIỆP/HỌC MÁY/outputs/step10_4_virecax_xlmr/.venv/lib/python3.11/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+========================= 5 passed, 1 warning in 4.04s =========================

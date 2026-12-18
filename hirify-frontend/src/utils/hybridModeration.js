@@ -1,4 +1,9 @@
+import { readPage } from './dataIntegrity.js'
+
 export const ACTIVE_AUTOMATION_STATES = new Set(['PENDING', 'PROCESSING', 'RETRY_PENDING'])
+
+const BACKEND_MAX_PAGE_SIZE = 50
+const NON_COMPLETED_ANALYSIS_FILTERS = new Set(['IN_PROGRESS', 'NOT_ANALYZED', 'FAILED', 'DISABLED'])
 
 export function isAutomationActive(automation) {
   return Boolean(automation?.state && ACTIVE_AUTOMATION_STATES.has(automation.state))
@@ -26,45 +31,282 @@ export function getPriorityMeta(reviewPriority, analysisStatus) {
   if (analysisStatus !== 'COMPLETED') {
     return {
       code: 'UNSET',
-      label: 'Chưa có mức ưu tiên',
-      shortLabel: 'Chưa đánh giá',
+      rawCode: 'UNSET',
+      label: 'Chưa có kết quả',
+      shortLabel: 'Chưa phân tích',
       tone: 'neutral',
-      description: 'Chưa có kết quả Hybrid hợp lệ cho nội dung hiện tại.',
+      description: 'Chưa có kết quả phân tích AI cho phiên bản nội dung hiện tại.',
     }
   }
   switch (reviewPriority) {
     case 'HIGH':
-      return {
-        code: 'HIGH',
-        label: 'Ưu tiên kiểm duyệt cao',
-        shortLabel: 'Ưu tiên cao',
-        tone: 'danger',
-        description: 'Có tín hiệu cần Admin rà soát kỹ trước khi quyết định (không phải kết luận lừa đảo).',
-      }
     case 'ELEVATED':
       return {
-        code: 'ELEVATED',
-        label: 'Cần chú ý',
-        shortLabel: 'Cần chú ý',
+        code: 'NEEDS_REVIEW',
+        rawCode: reviewPriority,
+        label: 'Cần xem xét',
+        shortLabel: 'Cần xem xét',
         tone: 'warning',
-        description: 'Vượt ngưỡng tham chiếu hoặc có dấu hiệu trung bình cần đối chiếu nội dung.',
+        description:
+          'Hệ thống phát hiện tín hiệu rủi ro hoặc dấu hiệu bất thường cần Admin rà soát kỹ trước khi quyết định (không phải kết luận chắc chắn là lừa đảo).',
       }
     case 'STANDARD':
       return {
-        code: 'STANDARD',
-        label: 'Kiểm duyệt thông thường',
-        shortLabel: 'Thông thường',
-        tone: 'neutral',
-        description: 'Không kích hoạt cảnh báo ưu tiên cao, vẫn cần Admin kiểm duyệt thủ công (không đồng nghĩa tin an toàn).',
+        code: 'SAFE',
+        rawCode: 'STANDARD',
+        label: 'An toàn',
+        shortLabel: 'An toàn',
+        tone: 'positive',
+        description:
+          'Nhãn “An toàn” chỉ có nghĩa là hệ thống chưa phát hiện dấu hiệu rủi ro từ mô hình AI và bộ quy tắc hiện hành — không phải kết luận chắc chắn tin tuyển dụng hợp lệ. Admin vẫn cần kiểm duyệt thủ công trước khi phê duyệt.',
       }
     default:
       return {
         code: 'UNSET',
-        label: 'Chưa có mức ưu tiên',
-        shortLabel: 'Chưa đánh giá',
+        rawCode: 'UNSET',
+        label: 'Chưa có kết quả',
+        shortLabel: 'Chưa phân tích',
         tone: 'neutral',
-        description: 'Chưa có mức ưu tiên hợp lệ.',
+        description: 'Chưa có kết quả phân loại AI hợp lệ.',
       }
+  }
+}
+
+export function getAiResultMeta(hybrid) {
+  const autoState = hybrid?.automation?.state || null
+  const status = hybrid?.analysisStatus || null
+  const priority = hybrid?.assessment?.reviewPriority ?? hybrid?.reviewPriority ?? null
+
+  if (autoState === 'PENDING') {
+    return { code: 'PENDING', group: 'IN_PROGRESS', label: 'Đang chờ phân tích', tone: 'info', active: true }
+  }
+  if (autoState === 'PROCESSING') {
+    return { code: 'PROCESSING', group: 'IN_PROGRESS', label: 'Đang phân tích', tone: 'info', active: true }
+  }
+  if (autoState === 'RETRY_PENDING') {
+    return { code: 'RETRY_PENDING', group: 'IN_PROGRESS', label: 'Đang thử lại', tone: 'info', active: true }
+  }
+  if (autoState === 'FAILED' || (!autoState && status === 'UNAVAILABLE')) {
+    return { code: 'FAILED', group: 'FAILED', label: 'Phân tích thất bại', tone: 'danger', active: false }
+  }
+  if (status === 'COMPLETED' && (priority === 'HIGH' || priority === 'ELEVATED')) {
+    return {
+      code: 'NEEDS_REVIEW',
+      group: 'NEEDS_REVIEW',
+      rawPriority: priority,
+      label: 'Cần xem xét',
+      tone: 'warning',
+      active: false,
+    }
+  }
+  if (status === 'COMPLETED' && priority === 'STANDARD') {
+    return {
+      code: 'SAFE',
+      group: 'SAFE',
+      rawPriority: 'STANDARD',
+      label: 'An toàn',
+      tone: 'positive',
+      active: false,
+    }
+  }
+  if (autoState === 'STALE') {
+    return { code: 'STALE', group: 'NOT_ANALYZED', label: 'Cần phân tích lại', tone: 'neutral', active: false }
+  }
+  if (status === 'DISABLED') {
+    return { code: 'DISABLED', group: 'NOT_ANALYZED', label: 'AI đang tắt', tone: 'neutral', active: false }
+  }
+  return { code: 'NOT_ANALYZED', group: 'NOT_ANALYZED', label: 'Chưa phân tích', tone: 'neutral', active: false }
+}
+
+export function getSummaryResultCounts(summary) {
+  if (!summary) {
+    return { needsReviewCount: null, safeCount: null }
+  }
+  return {
+    needsReviewCount: Number(summary.highPriorityCount || 0) + Number(summary.elevatedPriorityCount || 0),
+    safeCount: summary.standardPriorityCount != null ? Number(summary.standardPriorityCount) : null,
+  }
+}
+
+function normalizeUtcIso(value, assumeUtc = false) {
+  if (
+    assumeUtc &&
+    typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) &&
+    !/(Z|[+-]\d{2}:\d{2})$/.test(value)
+  ) {
+    return `${value}Z`
+  }
+  return value
+}
+
+function toMillis(value, { assumeUtc = false } = {}) {
+  if (!value) return null
+  const ms = Date.parse(normalizeUtcIso(value, assumeUtc))
+  return Number.isFinite(ms) ? ms : null
+}
+
+function compareCreatedDesc(a, b) {
+  const tA = toMillis(a?.createdAt)
+  const tB = toMillis(b?.createdAt)
+  if (tA !== tB) {
+    if (tA == null) return 1
+    if (tB == null) return -1
+    return tB - tA
+  }
+  const idA = Number(a?.id ?? 0)
+  const idB = Number(b?.id ?? 0)
+  return idB - idA
+}
+
+function priorityRank(job) {
+  if (job?.hybrid?.analysisStatus !== 'COMPLETED') return 0
+  switch (job?.hybrid?.reviewPriority) {
+    case 'HIGH':
+      return 3
+    case 'ELEVATED':
+      return 2
+    case 'STANDARD':
+      return 1
+    default:
+      return 0
+  }
+}
+
+export function compareModerationJobs(a, b, sortBy = 'priority', sortDir = 'desc') {
+  const asc = String(sortDir).toLowerCase() === 'asc'
+  const field = String(sortBy || 'createdAt')
+
+  if (field === 'priority') {
+    const rankA = priorityRank(a)
+    const rankB = priorityRank(b)
+    const hasA = rankA > 0
+    const hasB = rankB > 0
+    if (hasA !== hasB) {
+      return hasA ? -1 : 1
+    }
+    if (hasA) {
+      if (rankA !== rankB) return asc ? rankA - rankB : rankB - rankA
+      const scoreA = Number(a?.hybrid?.mlScore ?? 0)
+      const scoreB = Number(b?.hybrid?.mlScore ?? 0)
+      if (scoreA !== scoreB) return asc ? scoreA - scoreB : scoreB - scoreA
+    }
+    return compareCreatedDesc(a, b)
+  }
+
+  if (field === 'analyzedAt') {
+    const tA = toMillis(a?.hybrid?.analyzedAt, { assumeUtc: true })
+    const tB = toMillis(b?.hybrid?.analyzedAt, { assumeUtc: true })
+    if (tA == null && tB == null) return compareCreatedDesc(a, b)
+    if (tA == null) return 1
+    if (tB == null) return -1
+    if (tA !== tB) return asc ? tA - tB : tB - tA
+    return compareCreatedDesc(a, b)
+  }
+
+  if (asc) {
+    const tA = toMillis(a?.createdAt)
+    const tB = toMillis(b?.createdAt)
+    if (tA !== tB) {
+      if (tA == null) return 1
+      if (tB == null) return -1
+      return tA - tB
+    }
+    return Number(a?.id ?? 0) - Number(b?.id ?? 0)
+  }
+  return compareCreatedDesc(a, b)
+}
+
+export async function fetchModerationJobsPage(
+  fetchPageFn,
+  {
+    status = 'PENDING_APPROVAL',
+    aiResult = 'ALL',
+    analysisState = 'ALL',
+    keyword = '',
+    sortBy = 'priority',
+    sortDir = 'desc',
+    page = 0,
+    size = 10,
+  } = {},
+  { signal } = {}
+) {
+  const safeSize = Math.max(1, Number(size) || 10)
+  const safeRequestedPage = Math.max(0, Number(page) || 0)
+
+  if (aiResult !== 'NEEDS_REVIEW') {
+    const priority = aiResult === 'SAFE' ? 'STANDARD' : aiResult === 'NONE' ? 'NONE' : 'ALL'
+    const params = {
+      status,
+      priority,
+      analysisState,
+      sortBy,
+      sortDir,
+      page: safeRequestedPage,
+      size: safeSize,
+    }
+    if (keyword) params.keyword = keyword
+    const payload = await fetchPageFn(params, { signal })
+    const parsed = readPage(payload)
+    return {
+      ...parsed,
+      page: parsed.totalPages > 0 ? Math.min(safeRequestedPage, parsed.totalPages - 1) : 0,
+      size: safeSize,
+    }
+  }
+
+  if (NON_COMPLETED_ANALYSIS_FILTERS.has(analysisState)) {
+    return { content: [], totalElements: 0, totalPages: 0, page: 0, size: safeSize }
+  }
+
+  const fetchAllForPriority = async (priorityCode) => {
+    const baseParams = {
+      status,
+      priority: priorityCode,
+      analysisState,
+      sortBy,
+      sortDir,
+      page: 0,
+      size: BACKEND_MAX_PAGE_SIZE,
+    }
+    if (keyword) baseParams.keyword = keyword
+
+    const first = readPage(await fetchPageFn(baseParams, { signal }))
+    if (first.totalPages <= 1) return first.content
+
+    const remaining = await Promise.all(
+      Array.from({ length: first.totalPages - 1 }, (_, idx) =>
+        fetchPageFn({ ...baseParams, page: idx + 1 }, { signal }).then(readPage)
+      )
+    )
+    return [first, ...remaining].flatMap((p) => p.content)
+  }
+
+  const [highItems, elevatedItems] = await Promise.all([
+    fetchAllForPriority('HIGH'),
+    fetchAllForPriority('ELEVATED'),
+  ])
+
+  const deduped = new Map()
+  for (const item of [...highItems, ...elevatedItems]) {
+    if (item?.id != null && !deduped.has(item.id)) {
+      deduped.set(item.id, item)
+    }
+  }
+
+  const merged = Array.from(deduped.values()).sort((a, b) =>
+    compareModerationJobs(a, b, sortBy, sortDir)
+  )
+  const totalElements = merged.length
+  const totalPages = totalElements === 0 ? 0 : Math.ceil(totalElements / safeSize)
+  const safePage = totalPages > 0 ? Math.min(safeRequestedPage, totalPages - 1) : 0
+  const start = safePage * safeSize
+  return {
+    content: merged.slice(start, start + safeSize),
+    totalElements,
+    totalPages,
+    page: safePage,
+    size: safeSize,
   }
 }
 
@@ -91,7 +333,7 @@ export function getAnalysisStateMeta(hybrid) {
     return { key: 'COMPLETED', label: 'Đã phân tích', tone: 'positive', active: false }
   }
   if (status === 'DISABLED') {
-    return { key: 'DISABLED', label: 'Hybrid ML đang tắt', tone: 'neutral', active: false }
+    return { key: 'DISABLED', label: 'Phân tích AI đang tắt', tone: 'neutral', active: false }
   }
   return { key: 'NOT_ANALYZED', label: 'Chưa phân tích', tone: 'neutral', active: false }
 }

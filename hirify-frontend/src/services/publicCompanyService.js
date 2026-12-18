@@ -1,11 +1,17 @@
 import api from "./api";
 
 const publicCompanyService = {
-  getCompanies: async (keyword = "") => {
-    const response = await api.get("/companies", {
-      params: { keyword },
-    });
-    return response.data?.data || [];
+  getCompanies: async (keywordOrParams = "", page = 0, size = 12) => {
+    const params =
+      typeof keywordOrParams === "object" && keywordOrParams !== null
+        ? {
+            keyword: keywordOrParams.keyword || "",
+            page: keywordOrParams.page ?? 0,
+            size: keywordOrParams.size ?? 12,
+          }
+        : { keyword: keywordOrParams || "", page, size };
+    const response = await api.get("/companies", { params });
+    return response.data?.data ?? [];
   },
 
   getCompanyById: async (id) => {

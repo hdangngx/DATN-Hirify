@@ -1,0 +1,26 @@
+Isolated E2E artifacts (docker mode): /var/folders/4f/zk0_rqvn5x7dpn64wvwn6zvr0000gn/T//hirify-e2e.RUEcf7
+
+Running 11 tests using 1 worker
+
+  ✓   1 e2e/functional.spec.js:18:1 › AUTH-01 registration OTP, cooldown, attempt limit, expiry and role escalation (1.4s)
+  ✓   2 e2e/functional.spec.js:37:1 › AUTH-02 login errors, refresh, reset password, logout and locked account (1.2s)
+  ✓   3 e2e/functional.spec.js:63:1 › SEC-01 anonymous, role and company ownership boundaries (78ms)
+  ✓   4 e2e/functional.spec.js:81:1 › CV-00 first CV read on PostgreSQL stays read-only and returns an empty list (548ms)
+  ✓   5 e2e/functional.spec.js:87:1 › ERR-01 Redis timeout returns 503 and registration recovers without partial user (4.2s)
+  ✓   6 e2e/functional.spec.js:101:1 › COMP-01 company pending, approval, HR join, rejection and removal (174ms)
+     7.1 e2e/functional.spec.js:122:1 › FLOW-01 moderation → CV → save → apply → process → interview → notifications › JOB-01 create pending; public/save/apply/publish blocked before approval (275ms)
+     7.2 e2e/functional.spec.js:122:1 › FLOW-01 moderation → CV → save → apply → process → interview → notifications › CV-01 persisted PDF bytes and owner isolation; invalid upload rejected (41ms)
+     7.3 e2e/functional.spec.js:122:1 › FLOW-01 moderation → CV → save → apply → process → interview → notifications › JOB-02 admin rejects; rejected job invisible and cannot self-publish (77ms)
+     7.4 e2e/functional.spec.js:122:1 › FLOW-01 moderation → CV → save → apply → process → interview → notifications › JOB-03 admin approves and candidate saves/unsaves (60ms)
+     7.5 e2e/functional.spec.js:122:1 › FLOW-01 moderation → CV → save → apply → process → interview → notifications › APP-01 foreign CV rejected; real application and duplicate prevention (75ms)
+     7.6 e2e/functional.spec.js:122:1 › FLOW-01 moderation → CV → save → apply → process → interview → notifications › INT-01 future interview, candidate visibility and cross-user privacy (90ms)
+     7.7 e2e/functional.spec.js:122:1 › FLOW-01 moderation → CV → save → apply → process → interview → notifications › NOTIF-01 generated notifications, owner-only read/delete and local SMTP (62ms)
+     7.8 e2e/functional.spec.js:122:1 › FLOW-01 moderation → CV → save → apply → process → interview → notifications › JOB-04 editing published job re-enters moderation and removes public visibility (55ms)
+  ✓   7 e2e/functional.spec.js:122:1 › FLOW-01 moderation → CV → save → apply → process → interview → notifications (739ms)
+  ✓   8 e2e/functional.spec.js:211:1 › AI-01 missing provider configuration, deterministic matching, real ML 503 gateway (630ms)
+  ✓   9 e2e/functional.spec.js:254:1 › UI-01 real browser login and route guards for Candidate, Recruiter and Admin (2.8s)
+  ✓  10 e2e/functional.spec.js:280:1 › UI-02 API failure is visible, without fake successful data (844ms)
+  ✓  11 e2e/functional.spec.js:288:1 › UI-03 recruiter posts, admin approves, candidate uploads/saves/applies, recruiter processes (5.4s)
+
+  11 passed (21.6s)
+Preserved E2E artifacts: /var/folders/4f/zk0_rqvn5x7dpn64wvwn6zvr0000gn/T//hirify-e2e.RUEcf7

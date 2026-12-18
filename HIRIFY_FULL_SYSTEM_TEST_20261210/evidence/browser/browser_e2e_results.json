@@ -1,0 +1,552 @@
+{
+  "e2eResults": [
+    {
+      "id": "E2E-01",
+      "name": "Luồng 1: Đăng ký NTD -> OTP -> Tạo công ty -> Admin duyệt -> Đăng tin -> ML -> Admin duyệt -> Công khai",
+      "status": "PASS",
+      "detail": "comp=Công ty UI E2E mxhf083c, jobId=18, visible_on_public=true"
+    },
+    {
+      "id": "E2E-02",
+      "name": "Luồng 2: Ứng viên đăng ký -> OTP -> Hồ sơ -> Upload & Phân tích CV -> Ứng tuyển -> Phỏng vấn -> Thông báo",
+      "status": "PASS",
+      "detail": "cv_uploaded=true, parse_http=not_clicked, applied_and_reviewed=true"
+    },
+    {
+      "id": "E2E-03",
+      "name": "Luồng 3: HR2 xin gia nhập công ty -> MAIN_HR duyệt -> HR2 làm việc -> MAIN_HR gỡ quyền",
+      "status": "PASS",
+      "detail": "hr2_joined_and_saw_jobs=true, removed_via_ui=true"
+    },
+    {
+      "id": "E2E-04",
+      "name": "Luồng 4: Tin rủi ro (R01+R02) -> ML gắn Cần xem xét -> Admin mở chi tiết & từ chối",
+      "status": "PASS",
+      "detail": "riskyJobId=19, badge=Cần xem xét, rejected_hidden=404"
+    },
+    {
+      "id": "E2E-05",
+      "name": "Luồng 5: Chatbot AI UI + Nhật ký Admin + Giả lập lỗi ML (không mặc định An toàn) & Phục hồi",
+      "status": "PASS",
+      "detail": "chat_logs_loaded=true, ml_down_not_safe=true, ml_recovered_reanalysis=false"
+    }
+  ],
+  "uiAuditCount": 36,
+  "overflowIssues": [],
+  "brokenImgIssues": [],
+  "consoleErrors": [
+    {
+      "page": "public",
+      "text": "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "hr2",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "hr2",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "hr2",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "hr2",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "public",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "public",
+      "text": "Failed to load resource: net::ERR_NETWORK_CHANGED"
+    },
+    {
+      "page": "public",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "public",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "public",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "public",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "public",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "public",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "public",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "public",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "public",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "public",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "page": "public",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    }
+  ],
+  "pageErrors": [],
+  "failedHttp": [],
+  "keyboardTabActiveTag": "A",
+  "uiAuditSample": [
+    {
+      "route": "Home",
+      "finalPath": "/",
+      "viewport": "375px",
+      "loadMs": 673,
+      "overflowPx": 0,
+      "mainHeight": 5393,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Home",
+      "finalPath": "/",
+      "viewport": "390px",
+      "loadMs": 9940,
+      "overflowPx": 0,
+      "mainHeight": 5375,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Home",
+      "finalPath": "/",
+      "viewport": "768px",
+      "loadMs": 706,
+      "overflowPx": 0,
+      "mainHeight": 3898,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Home",
+      "finalPath": "/",
+      "viewport": "1024px",
+      "loadMs": 652,
+      "overflowPx": 0,
+      "mainHeight": 3770,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Home",
+      "finalPath": "/",
+      "viewport": "1440px",
+      "loadMs": 733,
+      "overflowPx": 0,
+      "mainHeight": 3833,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Home",
+      "finalPath": "/",
+      "viewport": "1920px",
+      "loadMs": 782,
+      "overflowPx": 0,
+      "mainHeight": 3839,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicJobs",
+      "finalPath": "/jobs",
+      "viewport": "375px",
+      "loadMs": 629,
+      "overflowPx": 0,
+      "mainHeight": 4797,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicJobs",
+      "finalPath": "/jobs",
+      "viewport": "390px",
+      "loadMs": 562,
+      "overflowPx": 0,
+      "mainHeight": 4797,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicJobs",
+      "finalPath": "/jobs",
+      "viewport": "768px",
+      "loadMs": 546,
+      "overflowPx": 0,
+      "mainHeight": 4184,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicJobs",
+      "finalPath": "/jobs",
+      "viewport": "1024px",
+      "loadMs": 549,
+      "overflowPx": 0,
+      "mainHeight": 4081,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicJobs",
+      "finalPath": "/jobs",
+      "viewport": "1440px",
+      "loadMs": 544,
+      "overflowPx": 0,
+      "mainHeight": 4095,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicJobs",
+      "finalPath": "/jobs",
+      "viewport": "1920px",
+      "loadMs": 550,
+      "overflowPx": 0,
+      "mainHeight": 4095,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateDashboard",
+      "finalPath": "/candidate",
+      "viewport": "375px",
+      "loadMs": 662,
+      "overflowPx": 0,
+      "mainHeight": 2850,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateDashboard",
+      "finalPath": "/candidate",
+      "viewport": "390px",
+      "loadMs": 609,
+      "overflowPx": 0,
+      "mainHeight": 2814,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateDashboard",
+      "finalPath": "/candidate",
+      "viewport": "768px",
+      "loadMs": 620,
+      "overflowPx": 0,
+      "mainHeight": 1968,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateDashboard",
+      "finalPath": "/candidate",
+      "viewport": "1024px",
+      "loadMs": 631,
+      "overflowPx": 0,
+      "mainHeight": 1956,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateDashboard",
+      "finalPath": "/candidate",
+      "viewport": "1440px",
+      "loadMs": 651,
+      "overflowPx": 0,
+      "mainHeight": 1661,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateDashboard",
+      "finalPath": "/candidate",
+      "viewport": "1920px",
+      "loadMs": 617,
+      "overflowPx": 0,
+      "mainHeight": 1661,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateRecommendations",
+      "finalPath": "/candidate/recommendations",
+      "viewport": "375px",
+      "loadMs": 594,
+      "overflowPx": 0,
+      "mainHeight": 4231,
+      "brokenImages": 0,
+      "unlabeledInputs": 3
+    },
+    {
+      "route": "CandidateRecommendations",
+      "finalPath": "/candidate/recommendations",
+      "viewport": "390px",
+      "loadMs": 592,
+      "overflowPx": 0,
+      "mainHeight": 4231,
+      "brokenImages": 0,
+      "unlabeledInputs": 3
+    },
+    {
+      "route": "CandidateRecommendations",
+      "finalPath": "/candidate/recommendations",
+      "viewport": "768px",
+      "loadMs": 599,
+      "overflowPx": 0,
+      "mainHeight": 2270,
+      "brokenImages": 0,
+      "unlabeledInputs": 3
+    },
+    {
+      "route": "CandidateRecommendations",
+      "finalPath": "/candidate/recommendations",
+      "viewport": "1024px",
+      "loadMs": 587,
+      "overflowPx": 0,
+      "mainHeight": 2169,
+      "brokenImages": 0,
+      "unlabeledInputs": 3
+    },
+    {
+      "route": "CandidateRecommendations",
+      "finalPath": "/candidate/recommendations",
+      "viewport": "1440px",
+      "loadMs": 574,
+      "overflowPx": 0,
+      "mainHeight": 1993,
+      "brokenImages": 0,
+      "unlabeledInputs": 3
+    },
+    {
+      "route": "CandidateRecommendations",
+      "finalPath": "/candidate/recommendations",
+      "viewport": "1920px",
+      "loadMs": 565,
+      "overflowPx": 0,
+      "mainHeight": 1993,
+      "brokenImages": 0,
+      "unlabeledInputs": 3
+    },
+    {
+      "route": "RecruiterJobs",
+      "finalPath": "/recruiter/jobs",
+      "viewport": "375px",
+      "loadMs": 587,
+      "overflowPx": 0,
+      "mainHeight": 785,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterJobs",
+      "finalPath": "/recruiter/jobs",
+      "viewport": "390px",
+      "loadMs": 590,
+      "overflowPx": 0,
+      "mainHeight": 785,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterJobs",
+      "finalPath": "/recruiter/jobs",
+      "viewport": "768px",
+      "loadMs": 584,
+      "overflowPx": 0,
+      "mainHeight": 538,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterJobs",
+      "finalPath": "/recruiter/jobs",
+      "viewport": "1024px",
+      "loadMs": 606,
+      "overflowPx": 0,
+      "mainHeight": 531,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterJobs",
+      "finalPath": "/recruiter/jobs",
+      "viewport": "1440px",
+      "loadMs": 598,
+      "overflowPx": 0,
+      "mainHeight": 486,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterJobs",
+      "finalPath": "/recruiter/jobs",
+      "viewport": "1920px",
+      "loadMs": 637,
+      "overflowPx": 0,
+      "mainHeight": 486,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminJobs",
+      "finalPath": "/admin/jobs",
+      "viewport": "375px",
+      "loadMs": 571,
+      "overflowPx": 0,
+      "mainHeight": 2403,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminJobs",
+      "finalPath": "/admin/jobs",
+      "viewport": "390px",
+      "loadMs": 577,
+      "overflowPx": 0,
+      "mainHeight": 2383,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminJobs",
+      "finalPath": "/admin/jobs",
+      "viewport": "768px",
+      "loadMs": 561,
+      "overflowPx": 0,
+      "mainHeight": 1237,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminJobs",
+      "finalPath": "/admin/jobs",
+      "viewport": "1024px",
+      "loadMs": 560,
+      "overflowPx": 0,
+      "mainHeight": 1115,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminJobs",
+      "finalPath": "/admin/jobs",
+      "viewport": "1440px",
+      "loadMs": 576,
+      "overflowPx": 0,
+      "mainHeight": 951,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminJobs",
+      "finalPath": "/admin/jobs",
+      "viewport": "1920px",
+      "loadMs": 542,
+      "overflowPx": 0,
+      "mainHeight": 857,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    }
+  ]
+}

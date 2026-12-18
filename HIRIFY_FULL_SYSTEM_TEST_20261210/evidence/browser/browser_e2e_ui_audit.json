@@ -1,0 +1,1192 @@
+{
+  "e2eResults": [
+    {
+      "id": "E2E-01",
+      "name": "Luồng 1: Đăng ký NTD -> OTP -> Tạo công ty -> Admin duyệt -> Đăng tin -> ML -> Admin duyệt -> Công khai",
+      "status": "FAIL",
+      "detail": "locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Phê duyệt Công ty UI E2E mxhepxq5', exact: true }) to be visible\n\n    at /Users/hdangngx/.gemini/antigravity/brain/c7ff9de6-ee2e-436f-b6f6-a99fa6e67d0a/scratch/fst/run_browser_e2e_ui.mjs:158:22\n    at async recordE2E (/Users/hdangngx/.gemini/antigravity/brain/c7ff9de6-ee2e-436f-b6f6-a99fa6e67d0a/scratch/fst/run_browser_e2e_ui.mjs:98:20)\n    at async file:///Users/hdangngx/.gemini/antigravity/brain/c7ff9de6-ee2e-436f-b6f6-a99fa6e67d0a/scratch/fst/run_browser_e2e_ui.mjs:140:3"
+    },
+    {
+      "id": "E2E-02",
+      "name": "Luồng 2: Ứng viên đăng ký -> OTP -> Hồ sơ -> Upload & Phân tích CV -> Ứng tuyển -> Phỏng vấn -> Thông báo",
+      "status": "FAIL",
+      "detail": "locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Lưu việc', exact: true })\n\n    at /Users/hdangngx/.gemini/antigravity/brain/c7ff9de6-ee2e-436f-b6f6-a99fa6e67d0a/scratch/fst/run_browser_e2e_ui.mjs:245:69\n    at async recordE2E (/Users/hdangngx/.gemini/antigravity/brain/c7ff9de6-ee2e-436f-b6f6-a99fa6e67d0a/scratch/fst/run_browser_e2e_ui.mjs:98:20)\n    at async file:///Users/hdangngx/.gemini/antigravity/brain/c7ff9de6-ee2e-436f-b6f6-a99fa6e67d0a/scratch/fst/run_browser_e2e_ui.mjs:211:3"
+    },
+    {
+      "id": "E2E-03",
+      "name": "Luồng 3: HR2 xin gia nhập công ty -> MAIN_HR duyệt -> HR2 làm việc -> MAIN_HR gỡ quyền",
+      "status": "FAIL",
+      "detail": "page.waitForResponse: Timeout 30000ms exceeded while waiting for event \"response\"\n    at /Users/hdangngx/.gemini/antigravity/brain/c7ff9de6-ee2e-436f-b6f6-a99fa6e67d0a/scratch/fst/run_browser_e2e_ui.mjs:279:25\n    at async recordE2E (/Users/hdangngx/.gemini/antigravity/brain/c7ff9de6-ee2e-436f-b6f6-a99fa6e67d0a/scratch/fst/run_browser_e2e_ui.mjs:98:20)\n    at async file:///Users/hdangngx/.gemini/antigravity/brain/c7ff9de6-ee2e-436f-b6f6-a99fa6e67d0a/scratch/fst/run_browser_e2e_ui.mjs:270:3"
+    },
+    {
+      "id": "E2E-04",
+      "name": "Luồng 4: Tin rủi ro (R01+R02) -> ML gắn Cần xem xét -> Admin mở chi tiết & từ chối",
+      "status": "FAIL",
+      "detail": "locator.fill: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('input[name=\"title\"]')\n\n    at /Users/hdangngx/.gemini/antigravity/brain/c7ff9de6-ee2e-436f-b6f6-a99fa6e67d0a/scratch/fst/run_browser_e2e_ui.mjs:307:45\n    at async recordE2E (/Users/hdangngx/.gemini/antigravity/brain/c7ff9de6-ee2e-436f-b6f6-a99fa6e67d0a/scratch/fst/run_browser_e2e_ui.mjs:98:20)\n    at async file:///Users/hdangngx/.gemini/antigravity/brain/c7ff9de6-ee2e-436f-b6f6-a99fa6e67d0a/scratch/fst/run_browser_e2e_ui.mjs:305:3"
+    },
+    {
+      "id": "E2E-05",
+      "name": "Luồng 5: Chatbot AI UI + Nhật ký Admin + Giả lập lỗi ML (không mặc định An toàn) & Phục hồi",
+      "status": "FAIL",
+      "detail": "locator.fill: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('input[name=\"title\"]')\n\n    at /Users/hdangngx/.gemini/antigravity/brain/c7ff9de6-ee2e-436f-b6f6-a99fa6e67d0a/scratch/fst/run_browser_e2e_ui.mjs:365:47\n    at async recordE2E (/Users/hdangngx/.gemini/antigravity/brain/c7ff9de6-ee2e-436f-b6f6-a99fa6e67d0a/scratch/fst/run_browser_e2e_ui.mjs:98:20)\n    at async file:///Users/hdangngx/.gemini/antigravity/brain/c7ff9de6-ee2e-436f-b6f6-a99fa6e67d0a/scratch/fst/run_browser_e2e_ui.mjs:348:3"
+    }
+  ],
+  "uiAuditCount": 114,
+  "overflowIssues": [],
+  "brokenImgIssues": [],
+  "consoleErrors": [
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: the server responded with a status of 400 ()"
+    },
+    {
+      "page": "candidate",
+      "text": "Failed to load resource: the server responded with a status of 400 ()"
+    }
+  ],
+  "pageErrors": [],
+  "failedHttp": [],
+  "keyboardTabActiveTag": "A",
+  "uiAuditSample": [
+    {
+      "route": "Home",
+      "finalPath": "/",
+      "viewport": "375px",
+      "loadMs": 1010,
+      "overflowPx": 0,
+      "mainHeight": 5364,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Home",
+      "finalPath": "/",
+      "viewport": "390px",
+      "loadMs": 550,
+      "overflowPx": 0,
+      "mainHeight": 5321,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Home",
+      "finalPath": "/",
+      "viewport": "768px",
+      "loadMs": 562,
+      "overflowPx": 0,
+      "mainHeight": 3767,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Home",
+      "finalPath": "/",
+      "viewport": "1024px",
+      "loadMs": 558,
+      "overflowPx": 0,
+      "mainHeight": 3660,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Home",
+      "finalPath": "/",
+      "viewport": "1440px",
+      "loadMs": 546,
+      "overflowPx": 0,
+      "mainHeight": 3728,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Home",
+      "finalPath": "/",
+      "viewport": "1920px",
+      "loadMs": 542,
+      "overflowPx": 0,
+      "mainHeight": 3742,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicJobs",
+      "finalPath": "/jobs",
+      "viewport": "375px",
+      "loadMs": 571,
+      "overflowPx": 0,
+      "mainHeight": 4556,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicJobs",
+      "finalPath": "/jobs",
+      "viewport": "390px",
+      "loadMs": 541,
+      "overflowPx": 0,
+      "mainHeight": 4482,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicJobs",
+      "finalPath": "/jobs",
+      "viewport": "768px",
+      "loadMs": 551,
+      "overflowPx": 0,
+      "mainHeight": 3894,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicJobs",
+      "finalPath": "/jobs",
+      "viewport": "1024px",
+      "loadMs": 542,
+      "overflowPx": 0,
+      "mainHeight": 3818,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicJobs",
+      "finalPath": "/jobs",
+      "viewport": "1440px",
+      "loadMs": 551,
+      "overflowPx": 0,
+      "mainHeight": 3805,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicJobs",
+      "finalPath": "/jobs",
+      "viewport": "1920px",
+      "loadMs": 569,
+      "overflowPx": 0,
+      "mainHeight": 3805,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicCompanies",
+      "finalPath": "/companies",
+      "viewport": "375px",
+      "loadMs": 551,
+      "overflowPx": 0,
+      "mainHeight": 1635,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicCompanies",
+      "finalPath": "/companies",
+      "viewport": "390px",
+      "loadMs": 551,
+      "overflowPx": 0,
+      "mainHeight": 1625,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicCompanies",
+      "finalPath": "/companies",
+      "viewport": "768px",
+      "loadMs": 537,
+      "overflowPx": 0,
+      "mainHeight": 1248,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicCompanies",
+      "finalPath": "/companies",
+      "viewport": "1024px",
+      "loadMs": 541,
+      "overflowPx": 0,
+      "mainHeight": 965,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicCompanies",
+      "finalPath": "/companies",
+      "viewport": "1440px",
+      "loadMs": 536,
+      "overflowPx": 0,
+      "mainHeight": 958,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "PublicCompanies",
+      "finalPath": "/companies",
+      "viewport": "1920px",
+      "loadMs": 540,
+      "overflowPx": 0,
+      "mainHeight": 1080,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "About",
+      "finalPath": "/about",
+      "viewport": "375px",
+      "loadMs": 520,
+      "overflowPx": 0,
+      "mainHeight": 1818,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "About",
+      "finalPath": "/about",
+      "viewport": "390px",
+      "loadMs": 531,
+      "overflowPx": 0,
+      "mainHeight": 1818,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "About",
+      "finalPath": "/about",
+      "viewport": "768px",
+      "loadMs": 519,
+      "overflowPx": 0,
+      "mainHeight": 1191,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "About",
+      "finalPath": "/about",
+      "viewport": "1024px",
+      "loadMs": 520,
+      "overflowPx": 0,
+      "mainHeight": 1080,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "About",
+      "finalPath": "/about",
+      "viewport": "1440px",
+      "loadMs": 526,
+      "overflowPx": 0,
+      "mainHeight": 1110,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "About",
+      "finalPath": "/about",
+      "viewport": "1920px",
+      "loadMs": 521,
+      "overflowPx": 0,
+      "mainHeight": 1163,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Terms",
+      "finalPath": "/terms",
+      "viewport": "375px",
+      "loadMs": 524,
+      "overflowPx": 0,
+      "mainHeight": 1731,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Terms",
+      "finalPath": "/terms",
+      "viewport": "390px",
+      "loadMs": 513,
+      "overflowPx": 0,
+      "mainHeight": 1704,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Terms",
+      "finalPath": "/terms",
+      "viewport": "768px",
+      "loadMs": 520,
+      "overflowPx": 0,
+      "mainHeight": 1299,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Terms",
+      "finalPath": "/terms",
+      "viewport": "1024px",
+      "loadMs": 518,
+      "overflowPx": 0,
+      "mainHeight": 1215,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Terms",
+      "finalPath": "/terms",
+      "viewport": "1440px",
+      "loadMs": 525,
+      "overflowPx": 0,
+      "mainHeight": 1243,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Terms",
+      "finalPath": "/terms",
+      "viewport": "1920px",
+      "loadMs": 519,
+      "overflowPx": 0,
+      "mainHeight": 1271,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Privacy",
+      "finalPath": "/privacy",
+      "viewport": "375px",
+      "loadMs": 524,
+      "overflowPx": 0,
+      "mainHeight": 1702,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Privacy",
+      "finalPath": "/privacy",
+      "viewport": "390px",
+      "loadMs": 518,
+      "overflowPx": 0,
+      "mainHeight": 1677,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Privacy",
+      "finalPath": "/privacy",
+      "viewport": "768px",
+      "loadMs": 520,
+      "overflowPx": 0,
+      "mainHeight": 1271,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Privacy",
+      "finalPath": "/privacy",
+      "viewport": "1024px",
+      "loadMs": 517,
+      "overflowPx": 0,
+      "mainHeight": 1187,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Privacy",
+      "finalPath": "/privacy",
+      "viewport": "1440px",
+      "loadMs": 516,
+      "overflowPx": 0,
+      "mainHeight": 1215,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "Privacy",
+      "finalPath": "/privacy",
+      "viewport": "1920px",
+      "loadMs": 524,
+      "overflowPx": 0,
+      "mainHeight": 1243,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "NotFound404",
+      "finalPath": "/404",
+      "viewport": "375px",
+      "loadMs": 526,
+      "overflowPx": 0,
+      "mainHeight": 585,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "NotFound404",
+      "finalPath": "/404",
+      "viewport": "390px",
+      "loadMs": 522,
+      "overflowPx": 0,
+      "mainHeight": 608,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "NotFound404",
+      "finalPath": "/404",
+      "viewport": "768px",
+      "loadMs": 523,
+      "overflowPx": 0,
+      "mainHeight": 737,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "NotFound404",
+      "finalPath": "/404",
+      "viewport": "1024px",
+      "loadMs": 519,
+      "overflowPx": 0,
+      "mainHeight": 553,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "NotFound404",
+      "finalPath": "/404",
+      "viewport": "1440px",
+      "loadMs": 519,
+      "overflowPx": 0,
+      "mainHeight": 648,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "NotFound404",
+      "finalPath": "/404",
+      "viewport": "1920px",
+      "loadMs": 522,
+      "overflowPx": 0,
+      "mainHeight": 778,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateDashboard",
+      "finalPath": "/candidate",
+      "viewport": "375px",
+      "loadMs": 3134,
+      "overflowPx": 0,
+      "mainHeight": 2991,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateDashboard",
+      "finalPath": "/candidate",
+      "viewport": "390px",
+      "loadMs": 3080,
+      "overflowPx": 0,
+      "mainHeight": 2955,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateDashboard",
+      "finalPath": "/candidate",
+      "viewport": "768px",
+      "loadMs": 3082,
+      "overflowPx": 0,
+      "mainHeight": 2107,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateDashboard",
+      "finalPath": "/candidate",
+      "viewport": "1024px",
+      "loadMs": 3096,
+      "overflowPx": 0,
+      "mainHeight": 2095,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateDashboard",
+      "finalPath": "/candidate",
+      "viewport": "1440px",
+      "loadMs": 1736,
+      "overflowPx": 0,
+      "mainHeight": 1644,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateDashboard",
+      "finalPath": "/candidate",
+      "viewport": "1920px",
+      "loadMs": 582,
+      "overflowPx": 0,
+      "mainHeight": 1644,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateProfile",
+      "finalPath": "/candidate/profile",
+      "viewport": "375px",
+      "loadMs": 559,
+      "overflowPx": 0,
+      "mainHeight": 1853,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateProfile",
+      "finalPath": "/candidate/profile",
+      "viewport": "390px",
+      "loadMs": 559,
+      "overflowPx": 0,
+      "mainHeight": 1853,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateProfile",
+      "finalPath": "/candidate/profile",
+      "viewport": "768px",
+      "loadMs": 555,
+      "overflowPx": 0,
+      "mainHeight": 1506,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateProfile",
+      "finalPath": "/candidate/profile",
+      "viewport": "1024px",
+      "loadMs": 555,
+      "overflowPx": 0,
+      "mainHeight": 1532,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateProfile",
+      "finalPath": "/candidate/profile",
+      "viewport": "1440px",
+      "loadMs": 560,
+      "overflowPx": 0,
+      "mainHeight": 1047,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateProfile",
+      "finalPath": "/candidate/profile",
+      "viewport": "1920px",
+      "loadMs": 567,
+      "overflowPx": 0,
+      "mainHeight": 1047,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateCV",
+      "finalPath": "/candidate/cv",
+      "viewport": "375px",
+      "loadMs": 552,
+      "overflowPx": 0,
+      "mainHeight": 878,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateCV",
+      "finalPath": "/candidate/cv",
+      "viewport": "390px",
+      "loadMs": 568,
+      "overflowPx": 0,
+      "mainHeight": 878,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateCV",
+      "finalPath": "/candidate/cv",
+      "viewport": "768px",
+      "loadMs": 553,
+      "overflowPx": 0,
+      "mainHeight": 512,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateCV",
+      "finalPath": "/candidate/cv",
+      "viewport": "1024px",
+      "loadMs": 556,
+      "overflowPx": 0,
+      "mainHeight": 465,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateCV",
+      "finalPath": "/candidate/cv",
+      "viewport": "1440px",
+      "loadMs": 561,
+      "overflowPx": 0,
+      "mainHeight": 483,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateCV",
+      "finalPath": "/candidate/cv",
+      "viewport": "1920px",
+      "loadMs": 566,
+      "overflowPx": 0,
+      "mainHeight": 483,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "CandidateRecommendations",
+      "finalPath": "/candidate/recommendations",
+      "viewport": "375px",
+      "loadMs": 3072,
+      "overflowPx": 0,
+      "mainHeight": 3906,
+      "brokenImages": 0,
+      "unlabeledInputs": 3
+    },
+    {
+      "route": "CandidateRecommendations",
+      "finalPath": "/candidate/recommendations",
+      "viewport": "390px",
+      "loadMs": 575,
+      "overflowPx": 0,
+      "mainHeight": 3906,
+      "brokenImages": 0,
+      "unlabeledInputs": 3
+    },
+    {
+      "route": "CandidateRecommendations",
+      "finalPath": "/candidate/recommendations",
+      "viewport": "768px",
+      "loadMs": 562,
+      "overflowPx": 0,
+      "mainHeight": 2270,
+      "brokenImages": 0,
+      "unlabeledInputs": 3
+    },
+    {
+      "route": "CandidateRecommendations",
+      "finalPath": "/candidate/recommendations",
+      "viewport": "1024px",
+      "loadMs": 558,
+      "overflowPx": 0,
+      "mainHeight": 2169,
+      "brokenImages": 0,
+      "unlabeledInputs": 3
+    },
+    {
+      "route": "CandidateRecommendations",
+      "finalPath": "/candidate/recommendations",
+      "viewport": "1440px",
+      "loadMs": 575,
+      "overflowPx": 0,
+      "mainHeight": 1993,
+      "brokenImages": 0,
+      "unlabeledInputs": 3
+    },
+    {
+      "route": "CandidateRecommendations",
+      "finalPath": "/candidate/recommendations",
+      "viewport": "1920px",
+      "loadMs": 560,
+      "overflowPx": 0,
+      "mainHeight": 1993,
+      "brokenImages": 0,
+      "unlabeledInputs": 3
+    },
+    {
+      "route": "RecruiterDashboard",
+      "finalPath": "/recruiter",
+      "viewport": "375px",
+      "loadMs": 578,
+      "overflowPx": 0,
+      "mainHeight": 1055,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterDashboard",
+      "finalPath": "/recruiter",
+      "viewport": "390px",
+      "loadMs": 579,
+      "overflowPx": 0,
+      "mainHeight": 1055,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterDashboard",
+      "finalPath": "/recruiter",
+      "viewport": "768px",
+      "loadMs": 550,
+      "overflowPx": 0,
+      "mainHeight": 857,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterDashboard",
+      "finalPath": "/recruiter",
+      "viewport": "1024px",
+      "loadMs": 569,
+      "overflowPx": 0,
+      "mainHeight": 810,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterDashboard",
+      "finalPath": "/recruiter",
+      "viewport": "1440px",
+      "loadMs": 569,
+      "overflowPx": 0,
+      "mainHeight": 828,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterDashboard",
+      "finalPath": "/recruiter",
+      "viewport": "1920px",
+      "loadMs": 562,
+      "overflowPx": 0,
+      "mainHeight": 828,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterJobs",
+      "finalPath": "/recruiter/jobs",
+      "viewport": "375px",
+      "loadMs": 565,
+      "overflowPx": 0,
+      "mainHeight": 1055,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterJobs",
+      "finalPath": "/recruiter/jobs",
+      "viewport": "390px",
+      "loadMs": 561,
+      "overflowPx": 0,
+      "mainHeight": 1036,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterJobs",
+      "finalPath": "/recruiter/jobs",
+      "viewport": "768px",
+      "loadMs": 556,
+      "overflowPx": 0,
+      "mainHeight": 857,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterJobs",
+      "finalPath": "/recruiter/jobs",
+      "viewport": "1024px",
+      "loadMs": 554,
+      "overflowPx": 0,
+      "mainHeight": 810,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterJobs",
+      "finalPath": "/recruiter/jobs",
+      "viewport": "1440px",
+      "loadMs": 570,
+      "overflowPx": 0,
+      "mainHeight": 828,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterJobs",
+      "finalPath": "/recruiter/jobs",
+      "viewport": "1920px",
+      "loadMs": 555,
+      "overflowPx": 0,
+      "mainHeight": 828,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterStatistics",
+      "finalPath": "/recruiter/statistics",
+      "viewport": "375px",
+      "loadMs": 550,
+      "overflowPx": 0,
+      "mainHeight": 1055,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterStatistics",
+      "finalPath": "/recruiter/statistics",
+      "viewport": "390px",
+      "loadMs": 558,
+      "overflowPx": 0,
+      "mainHeight": 1036,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterStatistics",
+      "finalPath": "/recruiter/statistics",
+      "viewport": "768px",
+      "loadMs": 554,
+      "overflowPx": 0,
+      "mainHeight": 857,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterStatistics",
+      "finalPath": "/recruiter/statistics",
+      "viewport": "1024px",
+      "loadMs": 555,
+      "overflowPx": 0,
+      "mainHeight": 810,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterStatistics",
+      "finalPath": "/recruiter/statistics",
+      "viewport": "1440px",
+      "loadMs": 556,
+      "overflowPx": 0,
+      "mainHeight": 828,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "RecruiterStatistics",
+      "finalPath": "/recruiter/statistics",
+      "viewport": "1920px",
+      "loadMs": 579,
+      "overflowPx": 0,
+      "mainHeight": 828,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminDashboard",
+      "finalPath": "/admin",
+      "viewport": "375px",
+      "loadMs": 596,
+      "overflowPx": 0,
+      "mainHeight": 2508,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminDashboard",
+      "finalPath": "/admin",
+      "viewport": "390px",
+      "loadMs": 573,
+      "overflowPx": 0,
+      "mainHeight": 2447,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminDashboard",
+      "finalPath": "/admin",
+      "viewport": "768px",
+      "loadMs": 562,
+      "overflowPx": 0,
+      "mainHeight": 1523,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminDashboard",
+      "finalPath": "/admin",
+      "viewport": "1024px",
+      "loadMs": 591,
+      "overflowPx": 0,
+      "mainHeight": 1285,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminDashboard",
+      "finalPath": "/admin",
+      "viewport": "1440px",
+      "loadMs": 586,
+      "overflowPx": 0,
+      "mainHeight": 1048,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminDashboard",
+      "finalPath": "/admin",
+      "viewport": "1920px",
+      "loadMs": 581,
+      "overflowPx": 0,
+      "mainHeight": 1048,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminUsers",
+      "finalPath": "/admin/users",
+      "viewport": "375px",
+      "loadMs": 556,
+      "overflowPx": 0,
+      "mainHeight": 3903,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminUsers",
+      "finalPath": "/admin/users",
+      "viewport": "390px",
+      "loadMs": 584,
+      "overflowPx": 0,
+      "mainHeight": 3883,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminUsers",
+      "finalPath": "/admin/users",
+      "viewport": "768px",
+      "loadMs": 557,
+      "overflowPx": 0,
+      "mainHeight": 1282,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminUsers",
+      "finalPath": "/admin/users",
+      "viewport": "1024px",
+      "loadMs": 567,
+      "overflowPx": 0,
+      "mainHeight": 1235,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminUsers",
+      "finalPath": "/admin/users",
+      "viewport": "1440px",
+      "loadMs": 558,
+      "overflowPx": 0,
+      "mainHeight": 1104,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminUsers",
+      "finalPath": "/admin/users",
+      "viewport": "1920px",
+      "loadMs": 563,
+      "overflowPx": 0,
+      "mainHeight": 1104,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminJobs",
+      "finalPath": "/admin/jobs",
+      "viewport": "375px",
+      "loadMs": 563,
+      "overflowPx": 0,
+      "mainHeight": 1730,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminJobs",
+      "finalPath": "/admin/jobs",
+      "viewport": "390px",
+      "loadMs": 561,
+      "overflowPx": 0,
+      "mainHeight": 1705,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminJobs",
+      "finalPath": "/admin/jobs",
+      "viewport": "768px",
+      "loadMs": 564,
+      "overflowPx": 0,
+      "mainHeight": 1227,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminJobs",
+      "finalPath": "/admin/jobs",
+      "viewport": "1024px",
+      "loadMs": 560,
+      "overflowPx": 0,
+      "mainHeight": 1105,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminJobs",
+      "finalPath": "/admin/jobs",
+      "viewport": "1440px",
+      "loadMs": 568,
+      "overflowPx": 0,
+      "mainHeight": 979,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminJobs",
+      "finalPath": "/admin/jobs",
+      "viewport": "1920px",
+      "loadMs": 564,
+      "overflowPx": 0,
+      "mainHeight": 946,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminSkills",
+      "finalPath": "/admin/skills",
+      "viewport": "375px",
+      "loadMs": 574,
+      "overflowPx": 0,
+      "mainHeight": 2293,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminSkills",
+      "finalPath": "/admin/skills",
+      "viewport": "390px",
+      "loadMs": 559,
+      "overflowPx": 0,
+      "mainHeight": 2293,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminSkills",
+      "finalPath": "/admin/skills",
+      "viewport": "768px",
+      "loadMs": 557,
+      "overflowPx": 0,
+      "mainHeight": 1289,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminSkills",
+      "finalPath": "/admin/skills",
+      "viewport": "1024px",
+      "loadMs": 569,
+      "overflowPx": 0,
+      "mainHeight": 1241,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminSkills",
+      "finalPath": "/admin/skills",
+      "viewport": "1440px",
+      "loadMs": 560,
+      "overflowPx": 0,
+      "mainHeight": 828,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminSkills",
+      "finalPath": "/admin/skills",
+      "viewport": "1920px",
+      "loadMs": 560,
+      "overflowPx": 0,
+      "mainHeight": 684,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminCategories",
+      "finalPath": "/admin/categories",
+      "viewport": "375px",
+      "loadMs": 561,
+      "overflowPx": 0,
+      "mainHeight": 1876,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminCategories",
+      "finalPath": "/admin/categories",
+      "viewport": "390px",
+      "loadMs": 558,
+      "overflowPx": 0,
+      "mainHeight": 1876,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminCategories",
+      "finalPath": "/admin/categories",
+      "viewport": "768px",
+      "loadMs": 563,
+      "overflowPx": 0,
+      "mainHeight": 803,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminCategories",
+      "finalPath": "/admin/categories",
+      "viewport": "1024px",
+      "loadMs": 564,
+      "overflowPx": 0,
+      "mainHeight": 755,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminCategories",
+      "finalPath": "/admin/categories",
+      "viewport": "1440px",
+      "loadMs": 555,
+      "overflowPx": 0,
+      "mainHeight": 748,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    },
+    {
+      "route": "AdminCategories",
+      "finalPath": "/admin/categories",
+      "viewport": "1920px",
+      "loadMs": 560,
+      "overflowPx": 0,
+      "mainHeight": 748,
+      "brokenImages": 0,
+      "unlabeledInputs": 0
+    }
+  ]
+}

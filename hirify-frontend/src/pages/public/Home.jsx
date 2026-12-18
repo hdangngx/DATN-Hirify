@@ -64,7 +64,7 @@ export default function Home() {
           sortBy: 'createdAt',
           sortDir: 'desc',
         }),
-        publicService.getCompanies(),
+        publicService.getCompanies({ page: 0, size: 12 }),
         publicService.getHomeStats(),
       ])
 

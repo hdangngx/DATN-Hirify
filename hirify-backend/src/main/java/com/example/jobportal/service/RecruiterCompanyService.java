@@ -49,4 +49,9 @@ public interface RecruiterCompanyService {
             String recruiterEmail,
             Long companyId
     );
+
+    void leaveCompany(
+            String recruiterEmail,
+            Long companyId
+    );
 }

@@ -8,30 +8,34 @@ import com.example.jobportal.repository.CompanyRepository;
 import com.example.jobportal.repository.JobRepository;
 import com.example.jobportal.service.PublicCompanyService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 @SuppressWarnings("null")
 public class PublicCompanyServiceImpl implements PublicCompanyService {
 
+    private static final int MAX_PAGE_SIZE = 100;
+
     private final CompanyRepository companyRepository;
     private final JobRepository jobRepository;
 
     @Override
     @Transactional(readOnly = true)
-    public List<CompanyPublicResponse> getCompanies(String keyword) {
+    public Page<CompanyPublicResponse> getCompanies(String keyword, int page, int size) {
         String searchKeyword = keyword == null ? "" : keyword.trim();
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.ASC, "name"));
 
         return companyRepository
-                .findByNameContainingIgnoreCaseOrderByNameAsc(searchKeyword)
-                .stream()
-                .filter(company -> "APPROVED".equalsIgnoreCase(company.getStatus()))
-                .map(this::mapToResponse)
-                .toList();
+                .findApprovedByNameContainingIgnoreCase(searchKeyword, pageable)
+                .map(this::mapToResponse);
     }
 
     @Override

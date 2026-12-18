@@ -93,6 +93,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Object>> handleDataIntegrityViolationException(DataIntegrityViolationException ex) {
         Throwable rootCause = ex.getRootCause();
         String detailMessage = (rootCause != null && rootCause.getMessage() != null) ? rootCause.getMessage() : ex.getMessage();
+        if (detailMessage != null) {
+            String lower = detailMessage.toLowerCase();
+            if (lower.contains("uk_applications_job_candidate") || lower.contains("ux_applications_job_candidate")) {
+                return ResponseEntity
+                        .status(HttpStatus.BAD_REQUEST)
+                        .body(ApiResponse.error("Bạn đã nộp CV cho vị trí tuyển dụng này rồi!"));
+            }
+        }
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(ApiResponse.error("Lỗi vi phạm ràng buộc dữ liệu trong hệ thống: " + detailMessage));

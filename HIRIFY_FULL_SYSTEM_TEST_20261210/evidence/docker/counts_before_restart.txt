@@ -1,0 +1,5 @@
+ users | companies | jobs | skills | applications 
+-------+-----------+------+--------+--------------
+     1 |         0 |    0 |     70 |            0
+(1 row)
+

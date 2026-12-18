@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.*;
 class HybridModerationClientTest {
     private final ObjectMapper mapper = new ObjectMapper();
     private ObjectNode fixture() throws Exception {
-        try (var in = getClass().getResourceAsStream("/hybrid-response.json")) {
+        try (var in = getClass().getResourceAsStream("/hybrid-v6-response.json")) {
             return (ObjectNode) mapper.readTree(in);
         }
     }
@@ -19,10 +19,10 @@ class HybridModerationClientTest {
         var result = HybridModerationClient.parse(fixture());
         assertThat(result.windowCount()).isEqualTo(1);
         assertThat(result.ruleHits()).isEmpty();
-        assertThat(result.modelInfo().scoreType()).isEqualTo("weighted_softmax_uncalibrated");
+        assertThat(result.modelInfo().scoreType()).isEqualTo("uncalibrated_risk_score");
     }
     @Test void rejectsIncompatibleOrUnsafeContracts() throws Exception {
-        for (String field : new String[]{"analysis_version", "priority_policy_version", "review_priority"}) {
+        for (String field : new String[]{"analysis_version", "review_priority"}) {
             var root = fixture(); root.put(field, "unsupported");
             assertThatThrownBy(() -> HybridModerationClient.parse(root)).isInstanceOf(IllegalArgumentException.class);
         }
@@ -34,12 +34,14 @@ class HybridModerationClientTest {
     @Test void rejectsContradictorySignalAndWrongWindowSize() throws Exception {
         var root = fixture(); ((ObjectNode) root.get("ml")).put("review_signal", "SAFE");
         assertThatThrownBy(() -> HybridModerationClient.parse(root)).isInstanceOf(IllegalArgumentException.class);
-        var wrong = fixture(); ((ObjectNode) wrong.path("ml").path("model_info")).put("max_length", 512);
+        var wrong = fixture(); ((ObjectNode) wrong.path("ml").path("model_info")).put("max_length", 256);
         assertThatThrownBy(() -> HybridModerationClient.parse(wrong)).isInstanceOf(IllegalArgumentException.class);
     }
     @Test void restrictsEndpointAndDoesNotInventScores() {
         for (String url : new String[]{"https://127.0.0.1:8001", "http://example.com:8001", "http://localhost:8001/path", "http://u:p@localhost:8001"})
             assertThatThrownBy(() -> HybridModerationClient.localEndpoint(url)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(HybridModerationClient.localEndpoint("http://ml-hybrid-v6:8006").toString())
+                .isEqualTo("http://ml-hybrid-v6:8006/v6/analyze");
         var disabled = new HybridModerationClient(mapper, false, "http://127.0.0.1:1", 20, 20);
         assertThat(disabled.analyze("hello").status()).isEqualTo("DISABLED");
         var enabled = new HybridModerationClient(mapper, true, "http://127.0.0.1:1", 20, 20);
@@ -48,7 +50,7 @@ class HybridModerationClientTest {
     }
     @Test void malformedJsonAndTimeoutHaveNoScore() throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/v3/analyze", exchange -> {
+        server.createContext("/v6/analyze", exchange -> {
             exchange.getRequestBody().readAllBytes();
             byte[] body = "{broken".getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(200, body.length);
@@ -58,8 +60,8 @@ class HybridModerationClientTest {
         try {
             var client = new HybridModerationClient(mapper, true, "http://127.0.0.1:" + server.getAddress().getPort(), 100, 100);
             assertThat(client.analyze("test content").status()).isEqualTo("UNAVAILABLE");
-            server.removeContext("/v3/analyze");
-            server.createContext("/v3/analyze", exchange -> {
+            server.removeContext("/v6/analyze");
+            server.createContext("/v6/analyze", exchange -> {
                 try { Thread.sleep(300); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
                 exchange.close();
             });
@@ -71,7 +73,7 @@ class HybridModerationClientTest {
     @Test void classifiesHttpFailuresForBoundedRetries() throws Exception {
         for (int status : new int[]{400, 401, 422, 408, 429, 500, 503}) {
             var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-            server.createContext("/v3/analyze", e -> {
+            server.createContext("/v6/analyze", e -> {
                 e.getRequestBody().readAllBytes(); e.sendResponseHeaders(status, -1); e.close();
             }); server.start();
             try {

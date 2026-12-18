@@ -8,7 +8,7 @@ import {
   UsersRound,
   X,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import Pagination from '../../components/Pagination'
 import publicService from '../../services/publicService'
@@ -27,34 +27,64 @@ export default function Companies() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
+  const [totalElements, setTotalElements] = useState(0)
+  const latestRequest = useRef(0)
   const PAGE_SIZE = 12
 
   useEffect(() => {
-    setPage(0)
     loadCompanies()
-  }, [searchKeyword])
+  }, [searchKeyword, page])
 
   async function loadCompanies() {
+    const requestId = ++latestRequest.current
     try {
       setLoading(true)
       setError('')
-      const data = await publicService.getCompanies(searchKeyword)
-      setCompanies(Array.isArray(data) ? data : Array.isArray(data?.content) ? data.content : [])
+      const data = await publicService.getCompanies({
+        keyword: searchKeyword,
+        page,
+        size: PAGE_SIZE,
+      })
+      if (requestId !== latestRequest.current) return
+      if (Array.isArray(data)) {
+        setCompanies(data)
+        setTotalElements(data.length)
+        setTotalPages(data.length > 0 ? Math.ceil(data.length / PAGE_SIZE) : 0)
+      } else {
+        const content = Array.isArray(data?.content) ? data.content : []
+        const rawTotal = data?.totalElements ?? data?.page?.totalElements
+        const rawPages = data?.totalPages ?? data?.page?.totalPages
+        const total = Number.isFinite(Number(rawTotal)) ? Number(rawTotal) : content.length
+        const pages = Number.isFinite(Number(rawPages))
+          ? Number(rawPages)
+          : total > 0
+          ? Math.ceil(total / PAGE_SIZE)
+          : 0
+        setCompanies(content)
+        setTotalElements(total)
+        setTotalPages(pages)
+      }
     } catch (err) {
+      if (requestId !== latestRequest.current) return
       setCompanies([])
+      setTotalElements(0)
+      setTotalPages(0)
       setError(getErrorMessage(err))
     } finally {
-      setLoading(false)
+      if (requestId === latestRequest.current) setLoading(false)
     }
   }
 
   function handleSearch(event) {
     event.preventDefault()
+    setPage(0)
     setSearchKeyword(keyword.trim())
   }
 
   function handleReset() {
     setKeyword('')
+    setPage(0)
     setSearchKeyword('')
   }
 
@@ -104,7 +134,7 @@ export default function Companies() {
             </h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               {searchKeyword
-                ? `Tìm thấy ${companies.length} doanh nghiệp phù hợp với từ khóa của bạn.`
+                ? `Tìm thấy ${totalElements} doanh nghiệp phù hợp với từ khóa của bạn.`
                 : 'Các doanh nghiệp uy tín đang tuyển dụng nhân tài trên hệ thống Hirify.'}
             </p>
           </div>
@@ -112,7 +142,7 @@ export default function Companies() {
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
                 <Building2 className="w-3.5 h-3.5" />
-                {companies.length} doanh nghiệp
+                {totalElements} doanh nghiệp
               </span>
               {searchKeyword && (
                 <button
@@ -173,16 +203,16 @@ export default function Companies() {
         {!loading && !error && companies.length > 0 && (
           <div className="space-y-8">
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4">
-              {companies.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((company) => (
+              {companies.map((company) => (
                 <CompanyCard key={company.id} company={company} />
               ))}
             </div>
-            {companies.length > PAGE_SIZE && (
+            {totalPages > 1 && (
               <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
                 <Pagination
                   page={page}
-                  totalPages={Math.ceil(companies.length / PAGE_SIZE)}
-                  totalElements={companies.length}
+                  totalPages={totalPages}
+                  totalElements={totalElements}
                   pageSize={PAGE_SIZE}
                   onPageChange={setPage}
                 />

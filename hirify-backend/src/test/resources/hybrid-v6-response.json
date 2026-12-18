@@ -1,0 +1,36 @@
+{
+  "analysis_version": "6.0.0",
+  "ml": {
+    "fraud_score": 0.01,
+    "threshold": 0.03,
+    "review_signal": "BELOW_THRESHOLD",
+    "content_token_count": 78,
+    "covered_content_tokens": 78,
+    "window_count": 1,
+    "window_overlap_content_tokens": 128,
+    "full_content_covered": true,
+    "truncated": false,
+    "model_info": {
+      "version": "hybrid-v6",
+      "model": "XLM-R Adapted Full-text",
+      "language": "vi",
+      "threshold": 0.03,
+      "max_length": 512,
+      "overlap": 128,
+      "aggregation": "learned_attention",
+      "rule_version": "vi-text-rules-0.1.0",
+      "device": "mps",
+      "score_type": "uncalibrated_risk_score",
+      "automated_action_allowed": false
+    }
+  },
+  "rules": {
+    "rule_version": "vi-text-rules-0.1.0",
+    "matched_rule_count": 0,
+    "matches": []
+  },
+  "review_priority": "STANDARD",
+  "priority_reasons": [],
+  "manual_review_required": true,
+  "automated_action_allowed": false
+}

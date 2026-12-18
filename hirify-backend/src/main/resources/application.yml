@@ -42,8 +42,8 @@ spring:
       max-request-size: 5MB
   jpa:
     hibernate:
-      ddl-auto: update
-      show-sql: true
+      ddl-auto: ${JPA_DDL_AUTO:update}
+      show-sql: ${JPA_SHOW_SQL:false}
     properties:
       hibernate:
         format_sql: true
@@ -81,7 +81,8 @@ app:
       timeout-ms: ${ML_MODERATION_TIMEOUT_MS:2000}
     hybrid-moderation:
       enabled: ${ML_HYBRID_ENABLED:false}
-      base-url: ${ML_HYBRID_BASE_URL:http://127.0.0.1:8001}
+      base-url: ${ML_HYBRID_BASE_URL:http://127.0.0.1:8006}
+      allowed-hosts: ${ML_HYBRID_ALLOWED_HOSTS:127.0.0.1,localhost,ml-hybrid-v6,hirify-ml-v6}
       connect-timeout-ms: ${ML_HYBRID_CONNECT_TIMEOUT_MS:2000}
       read-timeout-ms: ${ML_HYBRID_READ_TIMEOUT_MS:30000}
       automatic-enabled: ${ML_HYBRID_AUTOMATIC_ENABLED:false}
@@ -109,6 +110,26 @@ app:
         core-size: ${AI_EXECUTOR_CV_PARSING_CORE_SIZE:2}
         max-size: ${AI_EXECUTOR_CV_PARSING_MAX_SIZE:8}
         queue-capacity: ${AI_EXECUTOR_CV_PARSING_QUEUE_CAPACITY:50}
+
+  bootstrap:
+    admin:
+      enabled: ${ADMIN_BOOTSTRAP_ENABLED:false}
+      email: ${ADMIN_BOOTSTRAP_EMAIL:}
+      password: ${ADMIN_BOOTSTRAP_PASSWORD:}
+      full-name: ${ADMIN_BOOTSTRAP_FULL_NAME:Quản Trị Viên Hệ Thống}
+      only-if-no-admin: ${ADMIN_BOOTSTRAP_ONLY_IF_NO_ADMIN:true}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+  health:
+    mail:
+      enabled: false
 
 springdoc:
   api-docs:

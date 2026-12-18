@@ -11,6 +11,7 @@ import com.example.jobportal.repository.*;
 import com.example.jobportal.service.ApplicationService;
 import com.example.jobportal.service.NotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -69,7 +70,20 @@ public class ApplicationServiceImpl implements ApplicationService {
     public ApplicationHistoryResponse applyJob(String candidateEmail, ApplyJobRequest request) {
         User user = getUserByEmail(candidateEmail);
         CandidateInfo candidateInfo = candidateProfileRepository.findByUserId(user.getId())
-                .orElseThrow(() -> new BadRequestException("Bạn cần cập nhật hồ sơ ứng viên trước khi nộp CV!"));
+                .orElse(null);
+
+        if (candidateInfo == null) {
+            if (request.getResumeId() != null) {
+                Resume requestedResume = resumeRepository.findById(request.getResumeId()).orElse(null);
+                if (requestedResume != null
+                        && (requestedResume.getCandidateInfo() == null
+                        || requestedResume.getCandidateInfo().getUser() == null
+                        || !requestedResume.getCandidateInfo().getUser().getId().equals(user.getId()))) {
+                    throw new UnauthorizedException("Bạn không có quyền sử dụng CV này!");
+                }
+            }
+            throw new BadRequestException("Bạn cần cập nhật hồ sơ ứng viên trước khi nộp CV!");
+        }
 
         Job job = jobRepository.findById(request.getJobId())
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", request.getJobId()));
@@ -85,8 +99,8 @@ public class ApplicationServiceImpl implements ApplicationService {
         Resume resume = resumeRepository.findById(request.getResumeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Resume", "id", request.getResumeId()));
 
-        if (!resume.getCandidateInfo().getId().equals(candidateInfo.getId())) {
-            throw new UnauthorizedException("Bạn chỉ có thể sử dụng CV của chính mình!");
+        if (resume.getCandidateInfo() == null || !resume.getCandidateInfo().getId().equals(candidateInfo.getId())) {
+            throw new UnauthorizedException("Bạn không có quyền sử dụng CV này!");
         }
 
         Application application = Application.builder()
@@ -97,7 +111,12 @@ public class ApplicationServiceImpl implements ApplicationService {
                 .status(ApplicationStatus.PENDING)
                 .build();
 
-        Application saved = applicationRepository.save(application);
+        Application saved;
+        try {
+            saved = applicationRepository.saveAndFlush(application);
+        } catch (DataIntegrityViolationException ex) {
+            throw new BadRequestException("Bạn đã nộp CV cho vị trí tuyển dụng này rồi!");
+        }
         if (notificationService != null) {
             // 1. Thông báo cho HR của công ty
             if (job.getCompany() != null) {

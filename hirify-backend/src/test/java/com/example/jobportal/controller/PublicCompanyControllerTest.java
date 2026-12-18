@@ -48,13 +48,17 @@ class PublicCompanyControllerTest {
                 .build();
         JobResponse job = JobResponse.builder().id(10L).title("Java Developer").build();
 
-        when(publicCompanyService.getCompanies("FPT")).thenReturn(List.of(company));
+        when(publicCompanyService.getCompanies("FPT", 1, 5)).thenReturn(new PageImpl<>(List.of(company)));
         when(publicCompanyService.getCompanyById(1L)).thenReturn(company);
         when(jobService.getPublishedJobsByCompany(1L, 0, 10)).thenReturn(new PageImpl<>(List.of(job)));
 
-        mockMvc.perform(get("/api/v1/companies").param("keyword", "FPT"))
+        mockMvc.perform(get("/api/v1/companies")
+                        .param("keyword", "FPT")
+                        .param("page", "1")
+                        .param("size", "5"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].name").value("FPT Software"));
+                .andExpect(jsonPath("$.data.content[0].name").value("FPT Software"))
+                .andExpect(jsonPath("$.data.totalElements").value(1));
 
         mockMvc.perform(get("/api/v1/companies/1"))
                 .andExpect(status().isOk())

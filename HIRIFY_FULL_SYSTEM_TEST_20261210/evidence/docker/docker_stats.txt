@@ -1,0 +1,6 @@
+NAME                  CPU %     MEM USAGE / LIMIT     MEM %
+hirify-fst-frontend   0.00%     8.211MiB / 7.653GiB   0.10%
+hirify-fst-backend    1.67%     1.206GiB / 7.653GiB   15.75%
+hirify-fst-postgres   0.10%     43.35MiB / 7.653GiB   0.55%
+hirify-fst-redis      0.86%     7.695MiB / 7.653GiB   0.10%
+hirify-fst-ml-v6      0.21%     1.56GiB / 7.653GiB    20.38%

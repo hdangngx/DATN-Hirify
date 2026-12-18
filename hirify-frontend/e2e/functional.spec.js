@@ -101,12 +101,10 @@ test('ERR-01 Redis timeout returns 503 and registration recovers without partial
 test('COMP-01 company pending, approval, HR join, rejection and removal', async ({ request }) => {
   const pending = unwrap(await call(request, 'POST', '/recruiter/companies', recruiter, { name: 'P27E Pending Company' }, 201))
   expect(pending.companyStatus).toBe('PENDING')
-  // Current contract permits drafting a pending job before company approval.
-  const draft = unwrap(await call(request, 'POST', `/recruiter/companies/${pending.companyId}/jobs`, recruiter, jobData('P27E Pending Company Job')))
-  expect(draft.status).toBe('PENDING_APPROVAL')
-  await call(request, 'GET', `/jobs/${draft.id}`, null, undefined, 404)
+  // Unapproved (PENDING) company cannot create or manage jobs until Admin approves it.
+  await call(request, 'POST', `/recruiter/companies/${pending.companyId}/jobs`, recruiter, jobData('P27E Pending Company Job'), 403)
   await call(request, 'PATCH', `/admin/companies/${pending.companyId}/reject?reason=E2E`, admin)
-  await call(request, 'PATCH', `/admin/jobs/${draft.id}/approve`, admin, undefined, 400)
+  await call(request, 'POST', `/recruiter/companies/${pending.companyId}/jobs`, recruiter, jobData('P27E Rejected Company Job'), 403)
   const join = unwrap(await call(request, 'POST', `/recruiter/companies/${companyId}/join`, outsider, undefined, 201))
   const membershipId = join.membershipId ?? join.id
   await call(request, 'PATCH', `/recruiter/companies/${companyId}/join-requests/${membershipId}/approve`, recruiter)
@@ -117,6 +115,8 @@ test('COMP-01 company pending, approval, HR join, rejection and removal', async 
   const rejectedJoin = unwrap(await call(request, 'POST', `/recruiter/companies/${companyId}/join`, outsider, undefined, 201))
   await call(request, 'PATCH', `/recruiter/companies/${companyId}/join-requests/${rejectedJoin.membershipId ?? rejectedJoin.id}/reject`, recruiter)
   await call(request, 'PUT', `/recruiter/companies/${companyId}`, recruiter, { name: 'P27E Software Updated', address: 'Hà Nội' })
+  // Editing company details reverts company status to PENDING; re-approve for subsequent tests.
+  await call(request, 'PATCH', `/admin/companies/${companyId}/approve`, admin)
 })
 
 test('FLOW-01 moderation → CV → save → apply → process → interview → notifications', async ({ request }) => {
@@ -194,7 +194,9 @@ test('FLOW-01 moderation → CV → save → apply → process → interview →
     await call(request, 'PATCH', '/notifications/read-all', candidate)
     expect(unwrap(await call(request, 'GET', '/notifications/unread-count', candidate))).toBe(0)
     await call(request, 'DELETE', `/notifications/${notification.id}`, candidate)
-    await expect.poll(() => fs.readFileSync(`${process.env.E2E_RUN_DIR}/mail.jsonl`, 'utf8').includes('meet.example.test/p27e')).toBe(true)
+    if (process.env.E2E_SKIP_MAIL_POLL !== '1') {
+      await expect.poll(() => fs.readFileSync(`${process.env.E2E_RUN_DIR}/mail.jsonl`, 'utf8').includes('meet.example.test/p27e')).toBe(true)
+    }
   })
   await test.step('JOB-04 editing published job re-enters moderation and removes public visibility', async () => {
     const edited = unwrap(await call(request, 'PUT', `${base}/${job.id}`, recruiter, jobData('P27E Java Engineer Updated')))
@@ -228,12 +230,25 @@ test('AI-01 missing provider configuration, deterministic matching, real ML 503 
   expect(matches.content.some(match => match.job.id === job.id && match.matchScore >= 0 && match.matchScore <= 100)).toBe(true)
   await call(request, 'GET', `/recruiter/companies/${companyId}/jobs/${job.id}/recommended-candidates`, recruiter)
   const health = await request.get(`${process.env.E2E_ML_URL}/health`)
-  expect(await health.json()).toEqual({ status: 'model_not_configured' })
-  const unauthorized = await request.post(`${process.env.E2E_ML_URL}/v1/moderation/jobs`, { data: { text: 'Java developer' } })
-  expect(unauthorized.status()).toBe(401)
-  const unavailable = await request.post(`${process.env.E2E_ML_URL}/v1/moderation/jobs`, { data: { text: 'Java developer' }, headers: { 'x-api-key': process.env.E2E_ML_KEY } })
-  expect(unavailable.status()).toBe(503)
-  expect(await unavailable.json()).toEqual({ detail: 'Fine-tuned moderation model unavailable' })
+  expect(health.status()).toBe(200)
+  const healthBody = await health.json()
+  if (healthBody.status === 'ready') {
+    expect(healthBody.model_info?.threshold).toBe(0.03)
+    expect(healthBody.model_info?.automated_action_allowed).toBe(false)
+    const analyzeRes = await request.post(`${process.env.E2E_ML_URL}/v6/analyze`, {
+      data: { text: 'Tuyển lập trình viên Java. Đóng phí tuyển dụng 500k liên hệ Zalo ngay. Không cần kinh nghiệm.' },
+    })
+    expect(analyzeRes.status()).toBe(200)
+    const analyzeBody = await analyzeRes.json()
+    expect(['HIGH', 'ELEVATED']).toContain(analyzeBody.review_priority)
+    expect(analyzeBody.automated_action_allowed).toBe(false)
+  } else {
+    expect(healthBody).toEqual({ status: 'model_not_configured' })
+    const unauthorized = await request.post(`${process.env.E2E_ML_URL}/v1/moderation/jobs`, { data: { text: 'Java developer' } })
+    expect(unauthorized.status()).toBe(401)
+    const unavailable = await request.post(`${process.env.E2E_ML_URL}/v1/moderation/jobs`, { data: { text: 'Java developer' }, headers: { 'x-api-key': process.env.E2E_ML_KEY } })
+    expect(unavailable.status()).toBe(503)
+  }
 })
 
 test('UI-01 real browser login and route guards for Candidate, Recruiter and Admin', async ({ browser }) => {

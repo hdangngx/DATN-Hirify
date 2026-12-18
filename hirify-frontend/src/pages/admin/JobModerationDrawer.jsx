@@ -1,5 +1,4 @@
 import {
-  AlertOctagon,
   AlertTriangle,
   Building2,
   CheckCircle2,
@@ -49,9 +48,12 @@ import {
 const POLL_INTERVAL_MS = 2500
 
 function PriorityIcon({ code }) {
-  if (code === 'HIGH') return <AlertOctagon size={13} aria-hidden="true" />
-  if (code === 'ELEVATED') return <AlertTriangle size={13} aria-hidden="true" />
-  if (code === 'STANDARD') return <ShieldCheck size={13} aria-hidden="true" />
+  if (code === 'NEEDS_REVIEW' || code === 'HIGH' || code === 'ELEVATED') {
+    return <AlertTriangle size={13} aria-hidden="true" />
+  }
+  if (code === 'SAFE' || code === 'STANDARD') {
+    return <ShieldCheck size={13} aria-hidden="true" />
+  }
   return <MinusCircle size={13} aria-hidden="true" />
 }
 
@@ -128,7 +130,7 @@ export default function JobModerationDrawer({
         if (seq !== requestSeq.current || activeJobId.current !== targetId) return
         setHybridError(
           sanitizeErrorMessage(
-            err?.response?.data?.message || err?.message || 'Không thể tải trạng thái phân tích Hybrid.'
+            err?.response?.data?.message || err?.message || 'Không thể tải trạng thái phân tích AI.'
           )
         )
       } finally {
@@ -233,18 +235,18 @@ export default function JobModerationDrawer({
       if (seq !== requestSeq.current || activeJobId.current !== targetId) return
       setHybridView(view)
       if (view?.analysisStatus === 'DISABLED') {
-        setActionFeedback('Chế độ Hybrid ML hiện đang tắt trong cấu hình hệ thống.')
+        setActionFeedback('Chế độ phân tích AI hiện đang tắt trong cấu hình hệ thống.')
       } else if (isAutomationActive(view?.automation)) {
         setActionFeedback('Đã tiếp nhận yêu cầu phân tích lại vào hàng đợi. Hệ thống sẽ tự cập nhật khi hoàn tất.')
       } else {
-        setActionFeedback('Đã cập nhật kết quả phân tích Hybrid mới nhất.')
+        setActionFeedback('Đã cập nhật kết quả phân tích AI mới nhất.')
       }
       onJobUpdated?.()
     } catch (err) {
       if (seq !== requestSeq.current || activeJobId.current !== targetId) return
       setHybridError(
         sanitizeErrorMessage(
-          err?.response?.data?.message || err?.message || 'Không thể gửi yêu cầu phân tích Hybrid.'
+          err?.response?.data?.message || err?.message || 'Không thể gửi yêu cầu phân tích AI.'
         )
       )
     } finally {
@@ -272,10 +274,11 @@ export default function JobModerationDrawer({
     effectiveHybrid.analysisStatus === 'COMPLETED'
       ? formatMlScore100(assessment?.mlScore ?? currentJob.hybrid?.mlScore)
       : null
-  const threshold100 =
-    assessment?.modelInfo?.englishThreshold != null
-      ? formatMlScore100(assessment.modelInfo.englishThreshold)
-      : null
+  const modelThreshold =
+    assessment?.modelInfo?.threshold ??
+    assessment?.modelInfo?.englishThreshold
+
+  const threshold100 = formatMlScore100(modelThreshold)
 
   const canAnalyze =
     hybridEnabled &&
@@ -302,7 +305,7 @@ export default function JobModerationDrawer({
                   <AnalysisIcon stateKey={analysisMeta.key} />
                   <span>{analysisMeta.label}</span>
                 </span>
-                {effectiveHybrid.analysisStatus === 'COMPLETED' && (
+                {effectiveHybrid.analysisStatus === 'COMPLETED' && priorityMeta.code !== 'UNSET' && (
                   <span className="hybrid-badge" data-tone={priorityMeta.tone}>
                     <PriorityIcon code={priorityMeta.code} />
                     <span>{priorityMeta.label}</span>
@@ -349,7 +352,7 @@ export default function JobModerationDrawer({
               className="btn-secondary"
               title={
                 !hybridEnabled
-                  ? 'Hybrid ML đang tắt'
+                  ? 'Phân tích AI đang tắt'
                   : currentJob.status !== 'PENDING_APPROVAL'
                   ? 'Chỉ phân tích tin đang chờ phê duyệt'
                   : analysisMeta.active
@@ -364,7 +367,7 @@ export default function JobModerationDrawer({
                 ? 'Đang xử lý...'
                 : effectiveHybrid.analysisStatus === 'COMPLETED'
                 ? 'Phân tích lại'
-                : 'Phân tích Hybrid'}
+                : 'Phân tích bằng AI'}
             </button>
           </div>
 
@@ -398,9 +401,9 @@ export default function JobModerationDrawer({
         <div className="hybrid-drawer-body thin-scrollbar">
           {/* Manual Review Guarantee Notice */}
           <div className="rounded-xl border border-[#dce4d8] bg-[#f5f8f2] px-3.5 py-2.5 text-xs text-[#2d3b2f]">
-            <strong>Quy tắc kiểm duyệt thủ công:</strong> Kết quả Hybrid ML chỉ là tín hiệu hỗ trợ rà soát (
+            <strong>Quy tắc kiểm duyệt thủ công:</strong> Kết quả phân tích AI chỉ là tín hiệu hỗ trợ rà soát (
             <code>manualReviewRequired=true</code>, <code>automatedActionAllowed=false</code>). Admin luôn có
-            quyền phê duyệt hoặc từ chối ngay cả khi dịch vụ ML đang chạy hoặc không khả dụng.
+            quyền phê duyệt hoặc từ chối ngay cả khi dịch vụ phân tích AI đang chạy hoặc không khả dụng.
           </div>
 
           {actionFeedback && (
@@ -419,7 +422,7 @@ export default function JobModerationDrawer({
             <div className="hybrid-section-head">
               <h3 id="hybrid-sec-automation" className="hybrid-section-title">
                 <Clock size={15} className="text-jade-700" aria-hidden="true" />
-                Trạng thái xử lý &amp; hàng đợi Hybrid
+                Trạng thái xử lý &amp; hàng đợi phân tích AI
               </h3>
               <button
                 type="button"
@@ -447,7 +450,7 @@ export default function JobModerationDrawer({
 
               <p className="text-xs text-muted">
                 {effectiveHybrid.analysisStatus === 'DISABLED'
-                  ? 'Tính năng Hybrid ML đang tắt. Hệ thống vẫn giữ nguyên kết quả quét bảo mật kỹ thuật và quyền duyệt thủ công.'
+                  ? 'Tính năng phân tích rủi ro bằng AI đang tắt. Hệ thống vẫn giữ nguyên kết quả quét bảo mật kỹ thuật và quyền duyệt thủ công.'
                   : analysisMeta.key === 'PENDING'
                   ? 'Tin đã được đưa vào hàng đợi PostgreSQL và đang chờ worker xử lý.'
                   : analysisMeta.key === 'PROCESSING'
@@ -467,7 +470,7 @@ export default function JobModerationDrawer({
                       effectiveHybrid.analyzedAt,
                       { assumeUtc: true }
                     )}.`
-                  : 'Tin chưa có bản phân tích Hybrid cho phiên bản nội dung hiện tại.'}
+                  : 'Tin chưa có bản phân tích AI cho phiên bản nội dung hiện tại.'}
               </p>
 
               {(automation?.lastError || effectiveHybrid.message) &&
@@ -535,9 +538,9 @@ export default function JobModerationDrawer({
             <div className="hybrid-section-head">
               <h3 id="hybrid-sec-ml" className="hybrid-section-title">
                 <Cpu size={15} className="text-jade-700" aria-hidden="true" />
-                Nhóm 1 · Tín hiệu học máy (XLM-R)
+                Nhóm 1 · Phân tích rủi ro tuyển dụng bằng AI
               </h3>
-              {effectiveHybrid.analysisStatus === 'COMPLETED' && (
+              {effectiveHybrid.analysisStatus === 'COMPLETED' && priorityMeta.code !== 'UNSET' && (
                 <span className="hybrid-badge" data-tone={priorityMeta.tone}>
                   <PriorityIcon code={priorityMeta.code} />
                   <span>{priorityMeta.label}</span>
@@ -553,17 +556,17 @@ export default function JobModerationDrawer({
                 </div>
               ) : effectiveHybrid.analysisStatus !== 'COMPLETED' || !assessment ? (
                 <div className="rounded-xl border border-dashed border-[#cfd9ca] bg-[#fafaf7] p-4 text-xs text-muted">
-                  <strong className="block text-sm text-ink">Chưa có kết quả phân tích XLM-R</strong>
+                  <strong className="block text-sm text-ink">Chưa có kết quả phân tích AI</strong>
                   <p className="mt-1">
-                    Không hiển thị điểm 0 hoặc nhãn an toàn khi tác vụ chưa hoàn tất hoặc dịch vụ không khả
-                    dụng.
+                    Không hiển thị điểm 0 hoặc nhãn “An toàn” khi tác vụ chưa phân tích, đang xử lý, thất bại
+                    hoặc dịch vụ không khả dụng.
                   </p>
                 </div>
               ) : (
                 <>
                   <div className="flex flex-wrap items-end justify-between gap-4">
                     <div>
-                      <span className="hybrid-kv-label">Điểm tín hiệu XLM-R (thang 0–100)</span>
+                      <span className="hybrid-kv-label">Điểm tín hiệu rủi ro (thang 0–100)</span>
                       <div className="mt-1 flex items-baseline gap-2">
                         <span className="text-2xl font-bold tracking-tight text-ink tabular-nums">
                           {formatMlScoreLabel(assessment.mlScore)}
@@ -574,11 +577,13 @@ export default function JobModerationDrawer({
                       </div>
                     </div>
                     <div className="text-right">
-                      <span className="hybrid-kv-label">Tín hiệu cửa sổ</span>
+                      <span className="hybrid-kv-label">Tín hiệu toàn bộ nội dung</span>
                       <span className="mt-1 inline-block rounded-md border border-[#dce3d6] bg-[#f4f7f1] px-2.5 py-1 text-xs font-semibold text-ink">
-                        {assessment.mlSignal === 'WINDOW_SIGNAL_FOR_REVIEW'
-                          ? 'Có cửa sổ vượt ngưỡng (WINDOW_SIGNAL_FOR_REVIEW)'
-                          : 'Không có cửa sổ vượt ngưỡng (NO_WINDOW_SIGNAL)'}
+                        {['FLAG_FOR_REVIEW', 'WINDOW_SIGNAL_FOR_REVIEW'].includes(assessment.mlSignal)
+                          ? 'Cần rà soát nội dung'
+                          : ['BELOW_THRESHOLD', 'NO_WINDOW_SIGNAL'].includes(assessment.mlSignal)
+                            ? 'Dưới ngưỡng cảnh báo'
+                            : 'Chưa xác định tín hiệu'}
                       </span>
                     </div>
                   </div>
@@ -588,23 +593,19 @@ export default function JobModerationDrawer({
                       <div className="hybrid-score-track max-w-full" aria-hidden="true">
                         <div
                           className={`hybrid-score-fill ${
-                            priorityMeta.code === 'HIGH'
-                              ? 'is-high'
-                              : priorityMeta.code === 'ELEVATED'
-                              ? 'is-elevated'
-                              : 'is-standard'
+                            priorityMeta.code === 'NEEDS_REVIEW' ? 'is-review' : 'is-safe'
                           }`}
-                          style={{ width: `${Math.max(3, score100)}%` }}
+                          style={{ width: `${score100}%` }}
                         />
                       </div>
                       <p className="mt-1.5 text-xs text-muted">
                         <strong>Lưu ý khoa học:</strong> Đây là điểm tín hiệu mô hình chưa hiệu chỉnh (
-                        <code>{assessment.modelInfo?.scoreType || 'weighted_softmax_uncalibrated'}</code>),{' '}
+                        <code>{assessment.modelInfo?.scoreType || 'Chưa xác định'}</code>),{' '}
                         <strong>không phải xác suất lừa đảo</strong>.
                         {threshold100 != null && (
                           <>
                             {' '}
-                            Ngưỡng tham chiếu từ tập validation tiếng Anh:{' '}
+                            Ngưỡng cảnh báo của mô hình:{' '}
                             <strong className="tabular-nums">
                               {threshold100.toLocaleString('vi-VN', {
                                 minimumFractionDigits: 1,
@@ -612,18 +613,49 @@ export default function JobModerationDrawer({
                               })}{' '}
                               / 100
                             </strong>{' '}
-                            ({assessment.modelInfo.englishThreshold}).
+                            ({modelThreshold}).
                           </>
                         )}
                       </p>
                     </div>
                   )}
 
-                  <div className="rounded-lg border border-[#e5ebe1] bg-[#fafaf7] px-3 py-2 text-xs text-ink">
-                    <strong>Giải thích mức ưu tiên ({priorityMeta.label}):</strong>{' '}
-                    {priorityMeta.description}
+                  <div
+                    className={`rounded-lg border px-3.5 py-2.5 text-xs ${
+                      priorityMeta.code === 'SAFE'
+                        ? 'border-[#bfe0c6] bg-[#f2f9f4] text-[#1e3d27]'
+                        : priorityMeta.code === 'NEEDS_REVIEW'
+                        ? 'border-[#f3c88b] bg-[#fff8ec] text-[#7c3a08]'
+                        : 'border-[#e5ebe1] bg-[#fafaf7] text-ink'
+                    }`}
+                  >
+                    {priorityMeta.code === 'SAFE' ? (
+                      <>
+                        <strong>Giải thích kết quả (An toàn):</strong> Nhãn <strong>“An toàn”</strong> chỉ có
+                        nghĩa là hệ thống <strong>chưa phát hiện dấu hiệu rủi ro</strong> từ mô hình AI và bộ quy
+                        tắc hiện hành, <strong>không phải kết luận chắc chắn</strong> tin tuyển dụng hợp lệ. Admin
+                        vẫn cần kiểm tra thông tin doanh nghiệp và kiểm duyệt thủ công.
+                      </>
+                    ) : (
+                      <>
+                        <strong>Giải thích kết quả ({priorityMeta.label}):</strong> {priorityMeta.description}
+                      </>
+                    )}
+                    {priorityMeta.rawCode && priorityMeta.rawCode !== 'UNSET' && (
+                      <span className="mt-1 block opacity-85">
+                        Mức ưu tiên phân tích AI:{' '}
+                        <strong>
+                          {priorityMeta.rawCode === 'HIGH'
+                            ? 'Cao'
+                            : priorityMeta.rawCode === 'ELEVATED'
+                            ? 'Trung bình'
+                            : 'Tiêu chuẩn'}
+                        </strong>{' '}
+                        (<code>{priorityMeta.rawCode}</code>)
+                      </span>
+                    )}
                     {Array.isArray(assessment.priorityReasons) && assessment.priorityReasons.length > 0 && (
-                      <span className="mt-1 block text-muted">
+                      <span className="mt-1 block opacity-85">
                         Lý do chính sách: {assessment.priorityReasons.join(' · ')}
                       </span>
                     )}
@@ -640,15 +672,21 @@ export default function JobModerationDrawer({
                     <div>
                       <dt className="hybrid-kv-label">Sliding Window &amp; độ bao phủ</dt>
                       <dd className="hybrid-kv-val">
-                        {assessment.windowCount} cửa sổ ({assessment.modelInfo?.maxLength || 256} token/cửa sổ) ·{' '}
+                        {assessment.windowCount} cửa sổ ({assessment.modelInfo?.maxLength ?? '—'} token/cửa sổ) ·{' '}
                         {assessment.fullContentCovered ? 'Bao phủ 100% nội dung' : 'Chưa bao phủ hết'}
                       </dd>
                     </div>
                     <div>
                       <dt className="hybrid-kv-label">Phiên bản mô hình</dt>
                       <dd className="hybrid-kv-val">
-                        {assessment.modelInfo?.model} (epoch {assessment.modelInfo?.bestEpoch} ·{' '}
-                        {assessment.modelInfo?.device})
+                        {assessment.modelInfo?.model || '—'}
+                        {' · '}
+                        {assessment.modelInfo?.version || assessment.analysisVersion}
+                        {' · '}
+                        {assessment.modelInfo?.device || '—'}
+                        {assessment.modelInfo?.bestEpoch != null && (
+                          <> · Epoch {assessment.modelInfo.bestEpoch}</>
+                        )}
                       </dd>
                     </div>
                     <div>
