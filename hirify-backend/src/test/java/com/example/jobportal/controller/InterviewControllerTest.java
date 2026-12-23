@@ -73,7 +73,7 @@ class InterviewControllerTest {
     @DisplayName("POST /api/v1/recruiter/companies/{cId}/applications/{aId}/interview - Lên lịch phỏng vấn thành công")
     void scheduleInterview_Success() throws Exception {
         InterviewScheduleRequest request = new InterviewScheduleRequest();
-        request.setInterviewTime(LocalDateTime.of(2026, 12, 15, 10, 0));
+        request.setInterviewTime(LocalDateTime.now().plusDays(1));
         request.setLocationOrLink("https://meet.google.com/test");
 
         InterviewResponse response = InterviewResponse.builder()
