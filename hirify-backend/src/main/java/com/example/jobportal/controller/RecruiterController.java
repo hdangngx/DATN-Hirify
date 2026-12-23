@@ -151,14 +151,18 @@ public class RecruiterController {
             @PathVariable Long companyId,
             @PathVariable Long jobId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer minScore
     ) {
         Page<CandidateRecommendationResponse> recommendations = aiJobMatchingService.getRecommendedCandidatesForJob(
                 userPrincipal.getUsername(),
                 companyId,
                 jobId,
                 page,
-                size
+                size,
+                keyword,
+                minScore
         );
         return ResponseEntity.ok(
                 ApiResponse.success(
@@ -175,14 +179,18 @@ public class RecruiterController {
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @PathVariable Long companyId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer minScore
     ) {
         Page<CandidateRecommendationResponse> recommendations = aiJobMatchingService.getRecommendedCandidatesForJob(
                 userPrincipal.getUsername(),
                 companyId,
                 null,
                 page,
-                size
+                size,
+                keyword,
+                minScore
         );
         return ResponseEntity.ok(
                 ApiResponse.success(

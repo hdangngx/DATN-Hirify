@@ -2,12 +2,7 @@ import DashboardDialog from '../../components/DashboardDialog'
 import {
   FileText,
   Search,
-  Sparkles,
   X,
-  Award,
-  MapPin,
-  Mail,
-  Phone,
   Calendar,
   Video,
   Clock
@@ -17,7 +12,6 @@ import PageHeader from '../../components/PageHeader'
 import { useCompany } from '../../context/CompanyContext'
 import applicationApi from '../../services/applicationApi'
 import { openResumePdf } from '../../services/resumeFileService'
-import api from '../../services/api'
 import interviewApi from '../../services/interviewApi'
 import Pagination from '../../components/Pagination'
 import CompanyApprovalGuard from '../../components/CompanyApprovalGuard'
@@ -47,7 +41,6 @@ export default function RecruiterApplications() {
   const { company, isApproved, reload, loading: loadingCompanies } = useCompany()
   const companyId = company?.companyId
   const interviewTrigger = useRef(null)
-  const aiTrigger = useRef(null)
   const currentCompanyId = useRef(companyId)
   currentCompanyId.current = companyId
 
@@ -64,12 +57,6 @@ export default function RecruiterApplications() {
   const [totalPages, setTotalPages] = useState(1)
   const [totalElements, setTotalElements] = useState(0)
   const pageSize = 10
-
-  // State cho Modal AI Candidate Matching (giữ nguyên gốc)
-  const [aiModalOpen, setAiModalOpen] = useState(false)
-  const [aiCandidates, setAiCandidates] = useState([])
-  const [loadingAi, setLoadingAi] = useState(false)
-  const [selectedJobForAi, setSelectedJobForAi] = useState(null)
 
   // State cho Quản lý Lịch phỏng vấn (Bổ sung mới)
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false)
@@ -260,27 +247,6 @@ export default function RecruiterApplications() {
     }
   }
 
-  // Gọi API AI Gợi ý Ứng viên cho tin đăng cụ thể (giữ nguyên gốc)
-  const handleOpenAiMatching = async (jobId, jobTitle) => {
-    if (!companyId || !jobId) return
-    setSelectedJobForAi({ id: jobId, title: jobTitle })
-    setAiModalOpen(true)
-    setLoadingAi(true)
-    try {
-      const res = await api.get(
-        `/recruiter/companies/${companyId}/jobs/${jobId}/recommended-candidates`,
-        { params: { page: 0, size: 10 } }
-      )
-      const data = res.data?.data?.content || res.data?.content || []
-      setAiCandidates(data)
-    } catch (err) {
-      console.error('Lỗi khi lấy AI Candidates:', err)
-      setAiCandidates([])
-    } finally {
-      setLoadingAi(false)
-    }
-  }
-
   return (
     <div className="workspace-page space-y-6">
       <PageHeader
@@ -393,16 +359,6 @@ export default function RecruiterApplications() {
                     </td>
                     <td className="p-4">
                       <p className="font-medium text-slate-900">{app.jobTitle}</p>
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                              aiTrigger.current = event.currentTarget
-                              handleOpenAiMatching(app.jobId, app.jobTitle)
-                            }}
-                        className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 hover:underline"
-                      >
-                        <Sparkles size={12} /> AI Gợi ý tương tự
-                      </button>
                     </td>
                     <td className="p-4">
                       {app.candidateExperienceYears != null
@@ -650,79 +606,6 @@ export default function RecruiterApplications() {
                 onClick={() => setViewInterviewModalOpen(false)}
                 className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
               >
-                Đóng
-              </button>
-            </div>
-          </div>
-        </DashboardDialog>
-      )}
-
-      {/* Modal AI Gợi ý Ứng viên theo tin tuyển dụng (Nguyên vẹn 100%) */}
-      {aiModalOpen && (
-        <DashboardDialog labelledBy="recruiter-ai-title" returnFocus={aiTrigger} onClose={() => setAiModalOpen(false)}>
-          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[85vh] flex flex-col overflow-hidden border border-slate-200 shadow-xl">
-            <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-emerald-600" />
-                <h3 id="recruiter-ai-title" className="font-bold text-slate-900 text-base">
-                  AI Gợi ý ứng viên cho: {selectedJobForAi?.title}
-                </h3>
-              </div>
-              <button onClick={() => setAiModalOpen(false)} className="text-slate-400 hover:text-slate-600">
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="p-6 overflow-y-auto flex-1 space-y-4">
-              {loadingAi ? (
-                <div className="py-12 text-center text-sm text-slate-500">
-                  Đang phân tích và đối soát hồ sơ ứng viên...
-                </div>
-              ) : aiCandidates.length === 0 ? (
-                <div className="py-12 text-center text-sm text-slate-500">
-                  Chưa tìm thấy ứng viên tiềm năng phù hợp với tiêu chí bài đăng này.
-                </div>
-              ) : (
-                aiCandidates.map((item, idx) => (
-                  <div key={idx} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <h4 className="font-bold text-slate-900">{item.candidate?.fullName}</h4>
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                        {item.matchScore}% Phù hợp
-                      </span>
-                    </div>
-                    <p className="text-xs text-emerald-700 font-semibold">{item.candidate?.headline}</p>
-                    <div className="flex flex-wrap gap-3 text-xs text-slate-500">
-                      <span className="flex items-center gap-1">
-                        <Award size={13} /> {item.candidate?.experienceYears} năm KN
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <MapPin size={13} /> {item.candidate?.location}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Mail size={13} /> {item.candidate?.email}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Phone size={13} /> {item.candidate?.phoneNumber}
-                      </span>
-                    </div>
-                    {item.matchReasons && item.matchReasons.length > 0 && (
-                      <div className="mt-2 text-xs text-slate-600 bg-white p-2.5 rounded-lg border">
-                        <span className="font-semibold text-slate-800 block mb-1">Lý do gợi ý từ AI:</span>
-                        <ul className="list-disc pl-4 space-y-0.5">
-                          {item.matchReasons.map((r, rIdx) => (
-                            <li key={rIdx}>{r}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div className="p-4 border-t border-slate-200 bg-white flex justify-end">
-              <button onClick={() => setAiModalOpen(false)} className="btn-secondary py-2 px-4 text-xs">
                 Đóng
               </button>
             </div>

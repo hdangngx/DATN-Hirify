@@ -38,4 +38,14 @@ public interface AiJobMatchingService {
     Page<CandidateRecommendationResponse> getRecommendedCandidatesForJob(
             String recruiterEmail, Long companyId, Long jobId, int page, int size
     );
+    /**
+     * Gợi ý danh sách Ứng viên phù hợp cho 1 bài đăng tuyển dụng cụ thể (dành cho Nhà tuyển dụng)
+     * có hỗ trợ tìm kiếm từ khóa và lọc điểm tối thiểu trên toàn bộ tập ứng viên trước khi phân trang.
+     */
+    default Page<CandidateRecommendationResponse> getRecommendedCandidatesForJob(
+            String recruiterEmail, Long companyId, Long jobId, int page, int size,
+            String keyword, Integer minScore
+    ) {
+        return getRecommendedCandidatesForJob(recruiterEmail, companyId, jobId, page, size);
+    }
 }
