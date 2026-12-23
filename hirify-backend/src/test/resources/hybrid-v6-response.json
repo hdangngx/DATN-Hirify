@@ -2,7 +2,7 @@
   "analysis_version": "6.0.0",
   "ml": {
     "fraud_score": 0.01,
-    "threshold": 0.03,
+    "threshold": 0.23,
     "review_signal": "BELOW_THRESHOLD",
     "content_token_count": 78,
     "covered_content_tokens": 78,
@@ -12,9 +12,9 @@
     "truncated": false,
     "model_info": {
       "version": "hybrid-v6",
-      "model": "XLM-R Adapted Full-text",
+      "model": "XLM-R EMSCAD + ViReCAX Full-text",
       "language": "vi",
-      "threshold": 0.03,
+      "threshold": 0.23,
       "max_length": 512,
       "overlap": 128,
       "aggregation": "learned_attention",

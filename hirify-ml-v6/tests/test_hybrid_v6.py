@@ -23,7 +23,7 @@ class FakeTokenizer:
 
 def test_rule_version_and_constants():
     assert risk_rules.RULE_VERSION == "vi-text-rules-0.1.0"
-    assert ml_app.THRESHOLD == 0.03
+    assert ml_app.THRESHOLD == 0.23
     assert MAX_LENGTH == 512
     assert OVERLAP == 128
 

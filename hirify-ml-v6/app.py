@@ -17,11 +17,11 @@ from model_core import FullTextClassifier, MAX_LENGTH, OVERLAP, make_windows
 
 assert rules.RULE_VERSION == "vi-text-rules-0.1.0"
 
-THRESHOLD = 0.03
+THRESHOLD = 0.23
 MAX_WINDOWS = 128
 
 MODEL_DIR = Path(
-    os.getenv("HIRIFY_MODEL_DIR", "/models/hirify_vi_adapted_v1/full")
+    os.getenv("HIRIFY_MODEL_DIR", "/models/hirify_emscad_virecax_fulltext/full")
 )
 
 
@@ -54,7 +54,7 @@ load_error = None
 MODEL_INFO = {
     "version": "hybrid-v6",
     "language": "vi",
-    "model": "XLM-R Adapted Full-text",
+    "model": "XLM-R EMSCAD + ViReCAX Full-text",
     "threshold": THRESHOLD,
     "max_length": MAX_LENGTH,
     "overlap": OVERLAP,
@@ -76,7 +76,7 @@ def validate_model_dir(model_dir: Path) -> str | None:
     if missing:
         return (
             f"Missing Hybrid V6 model artifacts in {model_dir}: {', '.join(missing)}. "
-            "Mount or copy the trained hirify_vi_adapted_v1/full weights before starting."
+            "Mount or copy the trained hirify_emscad_virecax_fulltext/full weights before starting."
         )
     return None
 
