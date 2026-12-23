@@ -285,6 +285,14 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
     @Transactional(readOnly = true)
     public Page<CandidateRecommendationResponse> getRecommendedCandidatesForJob(
             String recruiterEmail, Long companyId, Long jobId, int page, int size) {
+        return getRecommendedCandidatesForJob(recruiterEmail, companyId, jobId, page, size, null, null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<CandidateRecommendationResponse> getRecommendedCandidatesForJob(
+            String recruiterEmail, Long companyId, Long jobId, int page, int size,
+            String keyword, Integer minScore) {
         User recruiter = userRepository.findByEmail(recruiterEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "email", recruiterEmail));
         CompanyRecruiter membership = companyRecruiterRepository
@@ -300,126 +308,137 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
             throw new UnauthorizedException("Công ty đang chờ Quản trị viên (Admin) phê duyệt hoặc đã bị từ chối. Không thể xem danh sách ứng viên gợi ý!");
         }
 
+        List<CandidateRecommendationResponse> recommendations;
+
         // 1. Trường hợp chọn "Tất cả bài đăng tuyển dụng" (jobId == null hoặc <= 0)
         if (jobId == null || jobId <= 0) {
             List<Application> applications = (applicationRepository != null)
                     ? applicationRepository.findByJob_Company_Id(companyId)
                     : List.of();
 
+            // Chấm điểm toàn bộ đơn ứng tuyển rồi giữ lại hồ sơ có điểm phù hợp CAO NHẤT cho mỗi ứng viên
+            Map<Long, CandidateRecommendationResponse> bestByCandidate = new LinkedHashMap<>();
+            if (applications != null) {
+                for (Application app : applications) {
+                    CandidateInfo cand = app != null ? app.getCandidateInfo() : null;
+                    if (cand == null || cand.getId() == null) {
+                        continue;
+                    }
+                    CandidateRecommendationResponse rec = buildCandidateRecommendation(cand, app.getJob(), app);
+                    CandidateRecommendationResponse existing = bestByCandidate.get(cand.getId());
+                    if (existing == null || rec.getMatchScore() > existing.getMatchScore()) {
+                        bestByCandidate.put(cand.getId(), rec);
+                    }
+                }
+            }
+            recommendations = new ArrayList<>(bestByCandidate.values());
+        } else {
+            // 2. Trường hợp chọn 1 bài đăng tuyển dụng cụ thể (jobId != null)
+            Job job = jobRepository.findById(jobId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
+
+            if (job.getCompany() == null || !job.getCompany().getId().equals(companyId)) {
+                throw new UnauthorizedException("Tin tuyển dụng không thuộc công ty này!");
+            }
+
+            // Lọc CHÍNH XÁC những ứng viên đã ứng tuyển vào tin này (không lấy lẫn tin khác)
+            List<Application> applications = (applicationRepository != null)
+                    ? applicationRepository.findByJobId(jobId)
+                    : List.of();
+
             Map<Long, Application> candidateAppMap = new LinkedHashMap<>();
             if (applications != null) {
                 for (Application app : applications) {
-                    if (app.getCandidateInfo() != null && !candidateAppMap.containsKey(app.getCandidateInfo().getId())) {
-                        candidateAppMap.put(app.getCandidateInfo().getId(), app);
+                    CandidateInfo cand = app != null ? app.getCandidateInfo() : null;
+                    if (cand != null && cand.getId() != null && !candidateAppMap.containsKey(cand.getId())) {
+                        candidateAppMap.put(cand.getId(), app);
                     }
                 }
             }
 
-            List<CandidateRecommendationResponse> recommendations = candidateAppMap.values().stream()
-                    .map(app -> {
-                        CandidateInfo cand = app.getCandidateInfo();
-                        Job candidateJob = app.getJob();
-                        JobRecommendationResponse matchResult = null;
-                        if (candidateJob != null) {
-                            String cacheKey = buildDynamicCacheKey(cand, candidateJob);
-                            matchResult = MATCH_CACHE.get(cacheKey);
-                            if (matchResult == null) {
-                                matchResult = calculateMatchingByHybrid(cand, candidateJob);
-                                MATCH_CACHE.put(cacheKey, matchResult);
-                            }
-                        }
-                        CandidateProfileResponse profile = mapToCandidateProfileResponse(cand);
-                        if (app.getResumeUrl() != null && !app.getResumeUrl().isBlank()) {
-                            profile.setResumeUrl(app.getResumeUrl());
-                        }
-                        return CandidateRecommendationResponse.builder()
-                                .candidate(profile)
-                                .matchScore(matchResult != null ? matchResult.getMatchScore() : 75)
-                                .matchReasons(matchResult != null ? matchResult.getMatchReasons() : List.of("Hồ sơ đã nộp vào công ty"))
-                                .skillMatchScore(matchResult != null ? matchResult.getSkillMatchScore() : 80.0)
-                                .locationMatchScore(matchResult != null ? matchResult.getLocationMatchScore() : 100.0)
-                                .experienceMatchScore(matchResult != null ? matchResult.getExperienceMatchScore() : 80.0)
-                                .titleCategoryMatchScore(matchResult != null ? matchResult.getTitleCategoryMatchScore() : 80.0)
-                                .salaryMatchScore(matchResult != null ? matchResult.getSalaryMatchScore() : 80.0)
-                                .jobTitle(candidateJob != null ? candidateJob.getTitle() : null)
-                                .hasApplied(true)
-                                .canViewCv(true)
-                                .build();
-                    })
-                    .sorted(Comparator.comparingInt(CandidateRecommendationResponse::getMatchScore).reversed())
+            recommendations = candidateAppMap.values().stream()
+                    .map(app -> buildCandidateRecommendation(app.getCandidateInfo(), job, app))
                     .collect(Collectors.toList());
-
-            int safePage = Math.max(0, page);
-            int safeSize = size <= 0 ? 10 : size;
-            int start = Math.min(safePage * safeSize, recommendations.size());
-            int end = Math.min(start + safeSize, recommendations.size());
-            List<CandidateRecommendationResponse> pagedList = recommendations.subList(start, end);
-
-            Pageable pageable = PageRequest.of(safePage, safeSize);
-            return new PageImpl<>(pagedList, pageable, recommendations.size());
         }
 
-        // 2. Trường hợp chọn 1 bài đăng tuyển dụng cụ thể (jobId != null)
-        Job job = jobRepository.findById(jobId)
-                .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
+        // Lọc theo từ khóa và điểm phù hợp tối thiểu TRÊN TOÀN BỘ danh sách trước khi phân trang
+        String normalizedKeyword = normalizeText(keyword);
+        int effectiveMinScore = (minScore != null && minScore > 0) ? minScore : 0;
 
-        if (job.getCompany() == null || !job.getCompany().getId().equals(companyId)) {
-            throw new UnauthorizedException("Tin tuyển dụng không thuộc công ty này!");
-        }
-
-        // Lọc CHÍNH XÁC những ứng viên đã ứng tuyển vào tin này (không lấy lẫn tin khác)
-        List<Application> applications = (applicationRepository != null)
-                ? applicationRepository.findByJobId(jobId)
-                : List.of();
-
-        Map<Long, Application> candidateAppMap = new LinkedHashMap<>();
-        if (applications != null) {
-            for (Application app : applications) {
-                if (app.getCandidateInfo() != null && !candidateAppMap.containsKey(app.getCandidateInfo().getId())) {
-                    candidateAppMap.put(app.getCandidateInfo().getId(), app);
-                }
-            }
-        }
-
-        List<CandidateRecommendationResponse> recommendations = candidateAppMap.values().stream()
-                .map(app -> {
-                    CandidateInfo cand = app.getCandidateInfo();
-                    String cacheKey = buildDynamicCacheKey(cand, job);
-                    JobRecommendationResponse matchResult = MATCH_CACHE.get(cacheKey);
-                    if (matchResult == null) {
-                        matchResult = calculateMatchingByHybrid(cand, job);
-                        MATCH_CACHE.put(cacheKey, matchResult);
-                    }
-                    CandidateProfileResponse profile = mapToCandidateProfileResponse(cand);
-                    // Đảm bảo tệp CV lấy đúng theo đơn ứng tuyển thực tế của ứng viên
-                    if (app.getResumeUrl() != null && !app.getResumeUrl().isBlank()) {
-                        profile.setResumeUrl(app.getResumeUrl());
-                    }
-                    return CandidateRecommendationResponse.builder()
-                            .candidate(profile)
-                            .matchScore(matchResult.getMatchScore())
-                            .matchReasons(matchResult.getMatchReasons())
-                            .skillMatchScore(matchResult.getSkillMatchScore())
-                            .locationMatchScore(matchResult.getLocationMatchScore())
-                            .experienceMatchScore(matchResult.getExperienceMatchScore())
-                            .titleCategoryMatchScore(matchResult.getTitleCategoryMatchScore())
-                            .salaryMatchScore(matchResult.getSalaryMatchScore())
-                            .jobTitle(job.getTitle())
-                            .hasApplied(true)
-                            .canViewCv(true)
-                            .build();
-                })
-                .sorted(Comparator.comparingInt(CandidateRecommendationResponse::getMatchScore).reversed())
+        List<CandidateRecommendationResponse> filteredAndSorted = recommendations.stream()
+                .filter(rec -> rec.getMatchScore() != null && rec.getMatchScore() >= effectiveMinScore)
+                .filter(rec -> matchesCandidateKeyword(rec, normalizedKeyword))
+                .sorted(Comparator
+                        .comparingInt((CandidateRecommendationResponse r) -> r.getMatchScore() != null ? r.getMatchScore() : 0)
+                        .reversed()
+                        .thenComparing(r -> (r.getCandidate() != null && r.getCandidate().getId() != null)
+                                ? r.getCandidate().getId()
+                                : Long.MAX_VALUE))
                 .collect(Collectors.toList());
 
         int safePage = Math.max(0, page);
         int safeSize = size <= 0 ? 10 : size;
-        int start = Math.min(safePage * safeSize, recommendations.size());
-        int end = Math.min(start + safeSize, recommendations.size());
-        List<CandidateRecommendationResponse> pagedList = recommendations.subList(start, end);
+        int start = Math.min(safePage * safeSize, filteredAndSorted.size());
+        int end = Math.min(start + safeSize, filteredAndSorted.size());
+        List<CandidateRecommendationResponse> pagedList = filteredAndSorted.subList(start, end);
 
         Pageable pageable = PageRequest.of(safePage, safeSize);
-        return new PageImpl<>(pagedList, pageable, recommendations.size());
+        return new PageImpl<>(pagedList, pageable, filteredAndSorted.size());
+    }
+
+    private CandidateRecommendationResponse buildCandidateRecommendation(CandidateInfo cand, Job job, Application app) {
+        JobRecommendationResponse matchResult = null;
+        if (job != null) {
+            String cacheKey = buildDynamicCacheKey(cand, job);
+            matchResult = MATCH_CACHE.get(cacheKey);
+            if (matchResult == null) {
+                matchResult = calculateMatchingByHybrid(cand, job);
+                MATCH_CACHE.put(cacheKey, matchResult);
+            }
+        }
+        CandidateProfileResponse profile = mapToCandidateProfileResponse(cand);
+        // Chỉ gắn đúng tệp CV đã nộp trong đơn ứng tuyển (không để lộ CV mặc định chưa từng nộp vào công ty)
+        boolean hasAppResume = app != null && app.getResumeUrl() != null && !app.getResumeUrl().isBlank();
+        profile.setResumeUrl(hasAppResume ? app.getResumeUrl() : null);
+
+        return CandidateRecommendationResponse.builder()
+                .candidate(profile)
+                .matchScore(matchResult != null ? matchResult.getMatchScore() : 75)
+                .matchReasons(matchResult != null ? matchResult.getMatchReasons() : List.of("Hồ sơ đã nộp vào công ty"))
+                .skillMatchScore(matchResult != null ? matchResult.getSkillMatchScore() : 80.0)
+                .locationMatchScore(matchResult != null ? matchResult.getLocationMatchScore() : 100.0)
+                .experienceMatchScore(matchResult != null ? matchResult.getExperienceMatchScore() : 80.0)
+                .titleCategoryMatchScore(matchResult != null ? matchResult.getTitleCategoryMatchScore() : 80.0)
+                .salaryMatchScore(matchResult != null ? matchResult.getSalaryMatchScore() : 80.0)
+                .jobTitle(job != null ? job.getTitle() : null)
+                .hasApplied(true)
+                .canViewCv(hasAppResume)
+                .build();
+    }
+
+    private boolean matchesCandidateKeyword(CandidateRecommendationResponse rec, String normalizedKeyword) {
+        if (normalizedKeyword == null || normalizedKeyword.isBlank()) {
+            return true;
+        }
+        CandidateProfileResponse candidate = rec.getCandidate();
+        if (candidate == null) {
+            return false;
+        }
+        if (normalizeText(candidate.getFullName()).contains(normalizedKeyword)
+                || normalizeText(candidate.getHeadline()).contains(normalizedKeyword)
+                || normalizeText(candidate.getDesiredPosition()).contains(normalizedKeyword)
+                || normalizeText(candidate.getEmail()).contains(normalizedKeyword)
+                || normalizeText(rec.getJobTitle()).contains(normalizedKeyword)) {
+            return true;
+        }
+        if (candidate.getSkills() != null) {
+            for (SkillResponse skill : candidate.getSkills()) {
+                if (skill != null && normalizeText(skill.getName()).contains(normalizedKeyword)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private CandidateProfileResponse mapToCandidateProfileResponse(CandidateInfo candidate) {
@@ -934,8 +953,11 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
 
     private String normalizeText(String text) {
         if (text == null || text.isBlank()) return "";
-        String normalized = Normalizer.normalize(text.trim().toLowerCase(), Normalizer.Form.NFC);
-        return Pattern.compile("\\p{InCombiningDiacriticalMarks}+").matcher(normalized).replaceAll("");
+        String normalized = Normalizer.normalize(text.trim().toLowerCase(), Normalizer.Form.NFD);
+        return Pattern.compile("\\p{InCombiningDiacriticalMarks}+")
+                .matcher(normalized)
+                .replaceAll("")
+                .replace('đ', 'd');
     }
 
     private double roundTwoDecimals(double value) {

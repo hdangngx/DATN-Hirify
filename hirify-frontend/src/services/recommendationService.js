@@ -22,12 +22,16 @@ export const getJobMatchDetail = async (jobId) => {
 
 /**
  * GET /api/v1/recruiter/companies/{companyId}/jobs/{jobId}/recommended-candidates
- * Lấy danh sách Ứng viên được AI gợi ý cho bài đăng của Nhà tuyển dụng
+ * hoặc GET /api/v1/recruiter/companies/{companyId}/recommended-candidates (khi jobId == null)
+ * Lấy danh sách Ứng viên được AI gợi ý cho Nhà tuyển dụng (có phân trang, lọc từ khóa và điểm)
  */
-export const getRecommendedCandidates = async (companyId, jobId, page = 0, size = 10) => {
-  const response = await api.get(
-    `/recruiter/companies/${companyId}/jobs/${jobId}/recommended-candidates`,
-    { params: { page, size } }
-  );
+export const getRecommendedCandidates = async (companyId, jobId, page = 0, size = 10, { keyword, minScore } = {}) => {
+  const url = jobId
+    ? `/recruiter/companies/${companyId}/jobs/${jobId}/recommended-candidates`
+    : `/recruiter/companies/${companyId}/recommended-candidates`;
+  const params = { page, size };
+  if (keyword && keyword.trim()) params.keyword = keyword.trim();
+  if (minScore != null && Number(minScore) > 0) params.minScore = Number(minScore);
+  const response = await api.get(url, { params });
   return response.data;
 };
