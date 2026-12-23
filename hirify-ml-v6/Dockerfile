@@ -22,13 +22,13 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py model_core.py risk_rules.py ./
 
 RUN groupadd --system appuser && useradd --system --gid appuser --create-home appuser \
-    && mkdir -p /models/hirify_vi_adapted_v1/full \
+    && mkdir -p /models/hirify_emscad_virecax_fulltext/full \
     && chown -R appuser:appuser /app /models
 
 ENV HF_HUB_OFFLINE=1 \
     TOKENIZERS_PARALLELISM=false \
     PYTHONUNBUFFERED=1 \
-    HIRIFY_MODEL_DIR=/models/hirify_vi_adapted_v1/full \
+    HIRIFY_MODEL_DIR=/models/hirify_emscad_virecax_fulltext/full \
     HIRIFY_DEVICE=cpu
 
 USER appuser

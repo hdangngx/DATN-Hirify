@@ -30,7 +30,7 @@ public class HybridModerationClient {
     private static final Logger log = LoggerFactory.getLogger(HybridModerationClient.class);
     private static final Set<String> RULE_IDS = Set.of("R01", "R02", "R03", "R04", "R05", "R06");
     private static final Set<String> DEFAULT_ALLOWED_HOSTS = Set.of("127.0.0.1", "localhost", "ml-hybrid-v6", "hirify-ml-v6");
-    private static final String SCOPE = "EXPLORATORY_VI_ADAPTED_SYNTHETIC_VALIDATION";
+    private static final String SCOPE = "EXPLORATORY_EMSCAD_VIRECAX_BINARY_TEST";
     private final boolean enabled;
     private final String baseUrl;
     private final Set<String> allowedHosts;
@@ -203,7 +203,7 @@ public class HybridModerationClient {
         double score = score(ml, "fraud_score");
         double threshold = score(ml, "threshold");
 
-        require(Math.abs(threshold - 0.03) < 1e-9,
+        require(Math.abs(threshold - 0.23) < 1e-9,
                 "threshold");
 
         String signal = string(ml, "review_signal", 80);
@@ -225,7 +225,7 @@ public class HybridModerationClient {
         String language = string(model, "language", 16);
         String aggregation = string(model, "aggregation", 64);
 
-        require("XLM-R Adapted Full-text".equals(modelName)
+        require("XLM-R EMSCAD + ViReCAX Full-text".equals(modelName)
                 && "hybrid-v6".equals(modelVersion)
                 && "vi".equals(language)
                 && "uncalibrated_risk_score".equals(scoreType)

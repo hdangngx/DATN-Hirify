@@ -33,10 +33,10 @@ PY
   # Resolve model weights directory without sourcing .env.local or secrets
   E2E_ML_MODEL_HOST_PATH="${HIRIFY_ML_V6_MODEL_HOST_PATH:-}"
   if [[ -z "$E2E_ML_MODEL_HOST_PATH" ]]; then
-    if [[ -f "$ROOT/hirify-ml-v6/models/hirify_vi_adapted_v1/full/best_model.pt" ]]; then
-      E2E_ML_MODEL_HOST_PATH="$ROOT/hirify-ml-v6/models/hirify_vi_adapted_v1/full"
-    elif [[ -f "$ROOT/../HỌC MÁY/results/hirify_vi_adapted_v1/full/best_model.pt" ]]; then
-      E2E_ML_MODEL_HOST_PATH="$(cd "$ROOT/../HỌC MÁY/results/hirify_vi_adapted_v1/full" && pwd)"
+    if [[ -f "$ROOT/hirify-ml-v6/models/hirify_emscad_virecax_fulltext/full/best_model.pt" ]]; then
+      E2E_ML_MODEL_HOST_PATH="$ROOT/hirify-ml-v6/models/hirify_emscad_virecax_fulltext/full"
+    elif [[ -f "$ROOT/../HỌC MÁY/results/hirify_emscad_virecax_fulltext/full/best_model.pt" ]]; then
+      E2E_ML_MODEL_HOST_PATH="$(cd "$ROOT/../HỌC MÁY/results/hirify_emscad_virecax_fulltext/full" && pwd)"
     elif [[ -f "$ROOT/.env" ]]; then
       RAW_MODEL_PATH="$(grep -E '^HIRIFY_ML_V6_MODEL_HOST_PATH=' "$ROOT/.env" | head -n1 | cut -d= -f2- | tr -d '"' | tr -d "'")"
       if [[ -n "$RAW_MODEL_PATH" ]]; then

@@ -83,13 +83,13 @@ services:
     restart: unless-stopped
     environment:
       HIRIFY_DEVICE: ${HIRIFY_DEVICE:-cpu}
-      HIRIFY_MODEL_DIR: /models/hirify_vi_adapted_v1/full
+      HIRIFY_MODEL_DIR: /models/hirify_emscad_virecax_fulltext/full
       HF_HUB_OFFLINE: "1"
       TOKENIZERS_PARALLELISM: "false"
     ports:
       - "127.0.0.1:${ML_HYBRID_PORT:-8006}:8006"
     volumes:
-      - ${HIRIFY_ML_V6_MODEL_HOST_PATH:-./hirify-ml-v6/models/hirify_vi_adapted_v1/full}:/models/hirify_vi_adapted_v1/full:ro
+      - ${HIRIFY_ML_V6_MODEL_HOST_PATH:-./hirify-ml-v6/models/hirify_emscad_virecax_fulltext/full}:/models/hirify_emscad_virecax_fulltext/full:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8006/health || exit 1"]
       interval: 15s

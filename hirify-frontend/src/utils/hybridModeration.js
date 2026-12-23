@@ -446,3 +446,72 @@ export function isContentHashChanged(listItem, latestView) {
   const viewHash = latestView?.contentHash
   return Boolean(listHash && viewHash && listHash !== viewHash)
 }
+
+export function getThresholdComparisonMeta(mlScore, threshold) {
+  const score100 = formatMlScore100(mlScore)
+  if (score100 == null) return null
+
+  const threshold100 = formatMlScore100(threshold)
+  const scoreText = score100.toLocaleString('vi-VN', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })
+
+  if (threshold100 == null) {
+    return {
+      score100,
+      threshold100: null,
+      scoreText,
+      thresholdText: null,
+      aboveThreshold: null,
+      label: null,
+    }
+  }
+
+  const aboveThreshold = Number(mlScore) >= Number(threshold)
+  const thresholdText = threshold100.toLocaleString('vi-VN', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })
+
+  return {
+    score100,
+    threshold100,
+    scoreText,
+    thresholdText,
+    aboveThreshold,
+    label: aboveThreshold
+      ? `Vượt ngưỡng cảnh báo (${thresholdText})`
+      : `Dưới ngưỡng cảnh báo (${thresholdText})`,
+  }
+}
+
+export function getAiContentSummary({ analysisStatus, priorityCode, automationState } = {}) {
+  if (automationState === 'PENDING') {
+    return 'Tin đang chờ trong hàng đợi phân tích AI.'
+  }
+  if (automationState === 'PROCESSING') {
+    return 'Hệ thống đang phân tích nội dung tin tuyển dụng.'
+  }
+  if (automationState === 'RETRY_PENDING') {
+    return 'Tác vụ phân tích gặp lỗi tạm thời và đang chờ hệ thống thử lại.'
+  }
+  if (automationState === 'FAILED' || analysisStatus === 'UNAVAILABLE') {
+    return 'Không thể phân tích tự động do dịch vụ AI không phản hồi. Không mặc định tin là An toàn; Admin vẫn có thể kiểm duyệt thủ công.'
+  }
+  if (automationState === 'STALE') {
+    return 'Nội dung tin vừa thay đổi nên kết quả phân tích cũ không còn hiệu lực. Hãy bấm Phân tích lại nếu cần.'
+  }
+  if (analysisStatus === 'DISABLED') {
+    return 'Tính năng phân tích AI đang tắt. Admin vui lòng tự kiểm tra nội dung và thông tin doanh nghiệp.'
+  }
+  if (analysisStatus === 'COMPLETED') {
+    if (priorityCode === 'SAFE') {
+      return 'Chưa phát hiện dấu hiệu rủi ro trong nội dung tin; đây không phải kết luận chắc chắn — Admin vẫn cần kiểm tra xác minh doanh nghiệp trước khi phê duyệt.'
+    }
+    if (priorityCode === 'NEEDS_REVIEW') {
+      return 'Nội dung tin có dấu hiệu bất thường hoặc rủi ro — cần rà soát kỹ các dấu hiệu bên dưới trước khi quyết định.'
+    }
+  }
+  return 'Tin chưa có kết quả phân tích AI cho nội dung hiện tại. Admin có thể bấm Phân tích bằng AI hoặc kiểm duyệt thủ công.'
+}

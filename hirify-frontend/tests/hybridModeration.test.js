@@ -6,11 +6,13 @@ import {
   formatDateTime,
   formatMlScore100,
   formatMlScoreLabel,
+  getAiContentSummary,
   getAiResultMeta,
   getAnalysisStateMeta,
   getPriorityMeta,
   getScannerMeta,
   getSummaryResultCounts,
+  getThresholdComparisonMeta,
   isAutomationActive,
   isContentHashChanged,
   sanitizeErrorMessage,
@@ -288,5 +290,39 @@ test('user-facing moderation labels do not expose internal version names', () =>
     const p = getPriorityMeta(prio, 'COMPLETED')
     assert.doesNotMatch(p.label, internalNamePattern)
     assert.doesNotMatch(p.description, internalNamePattern)
+  }
+})
+
+test('getThresholdComparisonMeta compares score dynamically against real API threshold', () => {
+  assert.equal(getThresholdComparisonMeta(null, 0.23), null)
+
+  const safeMeta = getThresholdComparisonMeta(0.01, 0.23)
+  assert.equal(safeMeta.aboveThreshold, false)
+  assert.equal(safeMeta.score100, 1)
+  assert.equal(safeMeta.threshold100, 23)
+  assert.match(safeMeta.label, /Dưới ngưỡng cảnh báo/i)
+
+  const reviewMeta = getThresholdComparisonMeta(0.84, 0.23)
+  assert.equal(reviewMeta.aboveThreshold, true)
+  assert.equal(reviewMeta.score100, 84)
+  assert.match(reviewMeta.label, /Vượt ngưỡng cảnh báo/i)
+})
+
+test('getAiContentSummary distinguishes content screening from company verification and keeps incomplete states non-safe', () => {
+  const safeMsg = getAiContentSummary({ analysisStatus: 'COMPLETED', priorityCode: 'SAFE' })
+  assert.match(safeMsg, /xác minh doanh nghiệp/i)
+  assert.match(safeMsg, /không phải kết luận chắc chắn/i)
+
+  const reviewMsg = getAiContentSummary({ analysisStatus: 'COMPLETED', priorityCode: 'NEEDS_REVIEW' })
+  assert.match(reviewMsg, /rà soát kỹ/i)
+
+  for (const incomplete of [
+    { automationState: 'PENDING' },
+    { automationState: 'PROCESSING' },
+    { automationState: 'FAILED', analysisStatus: 'UNAVAILABLE' },
+    { analysisStatus: 'NOT_ANALYZED' },
+  ]) {
+    const msg = getAiContentSummary(incomplete)
+    assert.doesNotMatch(msg, /chưa phát hiện dấu hiệu rủi ro/i)
   }
 })

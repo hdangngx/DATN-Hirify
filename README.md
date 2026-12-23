@@ -180,7 +180,7 @@ DATN-Hirify/
 | **Chatbot Tư vấn AI** | Google Gemini API (fallback model chain & OpenAI API), truyền phát **Server-Sent Events (SSE)** | Ngữ cảnh theo vai trò, *sliding window* 8 tin nhắn, Redis rate limit (fallback in-memory), chặn XML/prompt injection |
 | **Phân tích CV Tự động** | Trích xuất văn bản bằng **Apache PDFBox** & **Apache Tika**, bóc tách JSON có cấu trúc qua **Google Gemini API** | Bộ nhớ đệm theo mã băm nội dung CV; trả về DTO rỗng an toàn nếu thiếu API key |
 | **Gợi ý Việc làm & Xếp hạng Ứng viên** | Chấm điểm định lượng có trọng số **5 tiêu chí** kết hợp phân tích bổ trợ từ **Google Gemini API** | `BoundedTtlCache` (tối đa 5.000 mục, TTL 3 giờ), tự xóa cache khi sửa hồ sơ/tin; thoái lui về chấm điểm heuristic |
-| **Phát hiện Tin tuyển dụng có dấu hiệu rủi ro** | Mô hình **XLM-RoBERTa** toàn văn (*sliding window* + *learned attention pooling*, ngưỡng `0.03`) kết hợp bộ quy tắc tiếng Việt `R01–R06` và kiểm tra doanh nghiệp `R07–R08` | Chỉ hỗ trợ cảnh báo (không tự động duyệt/từ chối tin); lưu hàng đợi bất đồng bộ kèm retry và bảo vệ trạng thái chưa phân tích |
+| **Phát hiện Tin tuyển dụng có dấu hiệu rủi ro** | Mô hình **XLM-RoBERTa** toàn văn (*sliding window* + *learned attention pooling*, ngưỡng `0.23`) kết hợp bộ quy tắc tiếng Việt `R01–R06` và kiểm tra doanh nghiệp `R07–R08` | Chỉ hỗ trợ cảnh báo (không tự động duyệt/từ chối tin); lưu hàng đợi bất đồng bộ kèm retry và bảo vệ trạng thái chưa phân tích |
 
 ### Chi tiết phương pháp triển khai
 1. **Chatbot tư vấn nghề nghiệp và tuyển dụng (`GeminiChatService`):**
@@ -193,7 +193,7 @@ DATN-Hirify/
      $$\text{Score} = 0.50 \times S_{\text{kỹ năng}} + 0.20 \times S_{\text{địa điểm}} + 0.15 \times S_{\text{ngành nghề / vị trí}} + 0.10 \times S_{\text{mức lương}} + 0.05 \times S_{\text{kinh nghiệm}}$$
    - Tùy cấu hình `AI_MATCHING_STRATEGY` (`BOTH`, `CANDIDATE`, `RECRUITER`), hệ thống bổ sung phân tích ngữ nghĩa từ Gemini API trên tập ứng viên/việc làm tiềm năng bằng thread pool riêng (`aiMatchingExecutor`), lưu đệm trong `BoundedTtlCache` (3 giờ / 5.000 mục).
 4. **Phát hiện tin tuyển dụng có dấu hiệu rủi ro (`hirify-ml-v6`, `HybridModerationService`, `CompanyVerificationService`):**
-   - **Mô hình học sâu toàn văn (XLM-RoBERTa):** Chia toàn bộ nội dung bài đăng đã chuẩn hóa thành các cửa sổ trượt dài tối đa 512 token với độ chồng lấp 128 token (tối đa 128 cửa sổ, không cắt xén phần cuối văn bản), tổng hợp vector biểu diễn các cửa sổ bằng tầng *learned attention pooling* để tính điểm tín hiệu rủi ro chưa hiệu chỉnh, đối chiếu với ngưỡng phân loại `0.03`.
+   - **Mô hình học sâu toàn văn (XLM-RoBERTa):** Chia toàn bộ nội dung bài đăng đã chuẩn hóa thành các cửa sổ trượt dài tối đa 512 token với độ chồng lấp 128 token (tối đa 128 cửa sổ, không cắt xén phần cuối văn bản), tổng hợp vector biểu diễn các cửa sổ bằng tầng *learned attention pooling* để tính điểm tín hiệu rủi ro chưa hiệu chỉnh, đối chiếu với ngưỡng phân loại `0.23`.
    - **Bộ quy tắc dấu hiệu rủi ro tiếng Việt (`R01–R06`):** Quét biểu thức chính quy có kiểm tra phủ định cục bộ đối với các hành vi: yêu cầu đóng phí tuyển dụng (`R01`), yêu cầu đặt cọc/ký quỹ (`R02`), yêu cầu cung cấp OTP/mật khẩu (`R03`), nạp tiền làm nhiệm vụ (`R04`), hứa hẹn việc nhẹ lương cao (`R05`) và ép chỉ liên hệ qua ứng dụng nhắn tin (`R06`).
    - **Kiểm tra doanh nghiệp độc lập (`R07–R08`):** Đánh giá tính nhất quán giữa hồ sơ doanh nghiệp, tên miền email nhà tuyển dụng và nguy cơ mạo danh thương hiệu trực tiếp trên PostgreSQL, tách biệt hoàn toàn với điểm số học máy.
    - **Nguyên tắc trình bày & kiểm duyệt:** Giao diện quản trị hợp nhất thành hai mức **An toàn** và **Cần xem xét**, giải thích rõ nhãn **An toàn** chỉ thể hiện hệ thống chưa phát hiện dấu hiệu rủi ro chứ không phải kết luận chắc chắn hợp lệ; quyền duyệt hoặc từ chối luôn thuộc về quản trị viên.
@@ -245,10 +245,10 @@ cd DATN-Hirify
 ```
 
 #### Bước 2. Chuẩn bị trọng số mô hình cho dịch vụ ML
-Vì lý do kích thước tệp lớn (~1 GB) và bảo mật repository, trọng số mô hình đã huấn luyện **không được commit lên GitHub**. Bạn cần chuẩn bị thư mục trọng số `hirify_vi_adapted_v1/full/` chứa đầy đủ cấu trúc sau (chi tiết xem [hirify-ml-v6/models/README.md](hirify-ml-v6/models/README.md)):
+Vì lý do kích thước tệp lớn (~1 GB) và bảo mật repository, trọng số mô hình đã huấn luyện **không được commit lên GitHub**. Bạn cần chuẩn bị thư mục trọng số `hirify_emscad_virecax_fulltext/full/` chứa đầy đủ cấu trúc sau (chi tiết xem [hirify-ml-v6/models/README.md](hirify-ml-v6/models/README.md)):
 
 ```text
-hirify_vi_adapted_v1/full/
+hirify_emscad_virecax_fulltext/full/
 ├── best_model.pt
 ├── encoder_config/
 │   └── config.json
@@ -260,7 +260,7 @@ hirify_vi_adapted_v1/full/
 ```
 
 Bạn có hai lựa chọn để cung cấp trọng số cho container `ml-hybrid-v6`:
-- **Phương án A (đặt trực tiếp trong repo):** Sao chép thư mục trên vào `./hirify-ml-v6/models/hirify_vi_adapted_v1/full/`.
+- **Phương án A (đặt trực tiếp trong repo):** Sao chép thư mục trên vào `./hirify-ml-v6/models/hirify_emscad_virecax_fulltext/full/`.
 - **Phương án B (mount trực tiếp từ vị trí khác trên máy):** Giữ nguyên thư mục trọng số ở ổ đĩa ngoài/thư mục song song và khai báo đường dẫn đó vào biến `HIRIFY_ML_V6_MODEL_HOST_PATH` trong `.env`.
 
 #### Bước 3. Cấu hình biến môi trường (`.env`)
@@ -277,7 +277,7 @@ Mở `.env` và cập nhật các biến quan trọng sau:
 | --- | --- |
 | `POSTGRES_PASSWORD` | Mật khẩu PostgreSQL (nếu dùng lại volume dữ liệu cũ, giữ đúng mật khẩu đã tạo trước đó) |
 | `JWT_SECRET` | Chuỗi bí mật ký JWT HS256 tối thiểu 64 ký tự hex (tạo bằng `openssl rand -hex 32`) |
-| `HIRIFY_ML_V6_MODEL_HOST_PATH` | Đường dẫn tới `.../hirify_vi_adapted_v1/full` (mặc định `./hirify-ml-v6/models/hirify_vi_adapted_v1/full`) |
+| `HIRIFY_ML_V6_MODEL_HOST_PATH` | Đường dẫn tới `.../hirify_emscad_virecax_fulltext/full` (mặc định `./hirify-ml-v6/models/hirify_emscad_virecax_fulltext/full`) |
 | `ADMIN_BOOTSTRAP_ENABLED` | Đặt `true` để tự tạo tài khoản Admin nếu DB mới chưa có `ROLE_ADMIN` |
 | `ADMIN_BOOTSTRAP_EMAIL` / `_PASSWORD` | Email và mật khẩu Admin khởi tạo (tối thiểu 8 ký tự; không ghi đè tài khoản đã tồn tại) |
 | `GEMINI_API_KEY` / `OPENAI_API_KEY` | *(Tùy chọn)* Khóa API cho Chatbot AI, Phân tích CV và bổ trợ Matching |
