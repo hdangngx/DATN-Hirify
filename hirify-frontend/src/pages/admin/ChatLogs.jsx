@@ -16,7 +16,7 @@ import EmptyState from '../../components/EmptyState'
 import PageHeader from '../../components/PageHeader'
 import Pagination from '../../components/Pagination'
 import StatusBadge from '../../components/StatusBadge'
-import api from '../../services/api'
+import adminApi from '../../services/adminApi'
 import { roleLabel } from '../../utils/status'
 import './admin-p26c.css'
 
@@ -39,12 +39,10 @@ export default function AdminChatLogs() {
     try {
       setLoading(true)
       setError(null)
-      const response = await api.get('/admin/chat-logs', {
-        params: {
-          keyword: keyword.trim(),
-          page,
-          size: pageSize,
-        },
+      const response = await adminApi.getChatLogs({
+        keyword: keyword.trim(),
+        page,
+        size: pageSize,
       })
 
       if (response.data && response.data.success) {

@@ -9,13 +9,11 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Optional;
 
 @Repository
 public interface ChatSessionRepository extends JpaRepository<ChatSession, Long> {
     Page<ChatSession> findByUserIdOrderByUpdatedAtDesc(Long userId, Pageable pageable);
     List<ChatSession> findByUserId(Long userId);
-    Optional<ChatSession> findFirstByUserIdOrderByUpdatedAtDesc(Long userId);
 
     // BỔ SUNG API DÀNH CHO ADMIN: Lấy tất cả nhật ký trò chuyện AI toàn hệ thống có hỗ trợ tìm kiếm & phân trang
     @Query("""

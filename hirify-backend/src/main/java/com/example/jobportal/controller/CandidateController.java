@@ -23,21 +23,21 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/candidate")
+@RequestMapping("/api/v1")
 @RequiredArgsConstructor
 public class CandidateController {
 
     private final CandidateService candidateService;
     private final AiJobMatchingService aiJobMatchingService;
 
-    @GetMapping("/profile")
+    @GetMapping("/candidate/profile")
     public ResponseEntity<ApiResponse<CandidateProfileResponse>> getProfile(
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
         CandidateProfileResponse profile = candidateService.getMyProfile(userPrincipal.getUsername());
         return ResponseEntity.ok(ApiResponse.success(profile));
     }
 
-    @PutMapping("/profile")
+    @PutMapping("/candidate/profile")
     public ResponseEntity<ApiResponse<CandidateProfileResponse>> updateProfile(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @RequestBody CandidateProfileRequest request) {
@@ -45,7 +45,7 @@ public class CandidateController {
         return ResponseEntity.ok(ApiResponse.success("Cập nhật hồ sơ thành công", profile));
     }
 
-    @PostMapping("/resumes")
+    @PostMapping("/candidate/resumes")
     public ResponseEntity<ApiResponse<ResumeResponse>> createResume(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @Valid @RequestBody ResumeRequest request) {
@@ -54,7 +54,7 @@ public class CandidateController {
     }
 
     @PostMapping(
-        value = "/resumes/upload",
+        value = "/candidate/resumes/upload",
         consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
     public ResponseEntity<ApiResponse<ResumeResponse>> uploadResume(
@@ -72,14 +72,14 @@ public class CandidateController {
         return ResponseEntity.ok(ApiResponse.success("Tải CV lên thành công", resume));
     }
 
-    @GetMapping("/resumes")
+    @GetMapping("/candidate/resumes")
     public ResponseEntity<ApiResponse<List<ResumeResponse>>> getMyResumes(
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
         List<ResumeResponse> resumes = candidateService.getMyResumes(userPrincipal.getUsername());
         return ResponseEntity.ok(ApiResponse.success(resumes));
     }
 
-    @PutMapping("/resumes/{id}")
+    @PutMapping("/candidate/resumes/{id}")
     public ResponseEntity<ApiResponse<ResumeResponse>> updateResume(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @PathVariable Long id,
@@ -88,7 +88,7 @@ public class CandidateController {
         return ResponseEntity.ok(ApiResponse.success("Cập nhật CV thành công", resume));
     }
 
-    @DeleteMapping("/resumes/{id}")
+    @DeleteMapping("/candidate/resumes/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteResume(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @PathVariable Long id) {
@@ -96,13 +96,13 @@ public class CandidateController {
         return ResponseEntity.ok(ApiResponse.success("Xóa CV thành công", null));
     }
 
-    @GetMapping("/skills")
+    @GetMapping("/candidate/skills")
     public ResponseEntity<ApiResponse<List<SkillResponse>>> getAllSkills() {
         List<SkillResponse> skills = candidateService.getAllSkills();
         return ResponseEntity.ok(ApiResponse.success(skills));
     }
 
-    @PostMapping("/resumes/{id}/parse")
+    @PostMapping("/candidate/resumes/{id}/parse")
     public ResponseEntity<ApiResponse<CvParsedDataResponse>> parseResume(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @PathVariable Long id
@@ -111,7 +111,7 @@ public class CandidateController {
         return ResponseEntity.ok(ApiResponse.success("Phân tích dữ liệu CV thành công", parsedData));
     }
 
-    @PostMapping("/profile/auto-fill-from-cv/{resumeId}")
+    @PostMapping("/candidate/profile/auto-fill-from-cv/{resumeId}")
     public ResponseEntity<ApiResponse<CandidateProfileResponse>> autoFillProfileFromCv(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @PathVariable Long resumeId
@@ -125,13 +125,14 @@ public class CandidateController {
 
     // =========================================================================
     // 2.1. ENDPOINT GỢI Ý VIỆC LÀM DÀNH RIÊNG CHO ỨNG VIÊN ĐĂNG NHẬP
+    //      (Hỗ trợ cả đường dẫn chuẩn /candidate/recommendations và alias cũ /recommendations)
     // =========================================================================
 
     /**
-     * GET /api/v1/candidate/recommendations
+     * GET /api/v1/candidate/recommendations (alias: /api/v1/recommendations)
      * Lấy danh sách tin tuyển dụng được AI phân tích & gợi ý cho Ứng viên đang đăng nhập
      */
-    @GetMapping("/recommendations")
+    @GetMapping({"/candidate/recommendations", "/recommendations"})
     public ResponseEntity<ApiResponse<Page<JobRecommendationResponse>>> getRecommendedJobs(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @RequestParam(defaultValue = "0") int page,
@@ -146,10 +147,10 @@ public class CandidateController {
     }
 
     /**
-     * GET /api/v1/candidate/recommendations/jobs/{jobId}
+     * GET /api/v1/candidate/recommendations/jobs/{jobId} (alias: /api/v1/recommendations/jobs/{jobId})
      * Xem phân tích chi tiết điểm số phù hợp với 1 công việc cụ thể
      */
-    @GetMapping("/recommendations/jobs/{jobId}")
+    @GetMapping({"/candidate/recommendations/jobs/{jobId}", "/recommendations/jobs/{jobId}"})
     public ResponseEntity<ApiResponse<JobRecommendationResponse>> getJobMatchDetail(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @PathVariable Long jobId

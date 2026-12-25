@@ -20,7 +20,7 @@ import EmptyState from '../../components/EmptyState'
 import PageHeader from '../../components/PageHeader'
 import Pagination from '../../components/Pagination'
 import StatusBadge from '../../components/StatusBadge'
-import api from '../../services/api'
+import adminApi from '../../services/adminApi'
 import DeleteDialog from './DeleteDialog'
 import './admin-p26c.css'
 
@@ -59,7 +59,7 @@ export default function Companies() {
       if (keyword.trim()) params.keyword = keyword.trim()
       if (statusFilter !== 'ALL') params.status = statusFilter
 
-      const response = await api.get('/admin/companies', { params })
+      const response = await adminApi.getCompanies(params)
       const responseData = response.data?.data?.content
         ? response.data.data
         : response.data?.data?.data || response.data?.data || response.data
@@ -107,7 +107,7 @@ export default function Companies() {
   const handleApprove = async (companyId) => {
     setActionLoading(true)
     try {
-      await api.patch(`/admin/companies/${companyId}/approve`)
+      await adminApi.approveCompany(companyId)
       showToast('Đã phê duyệt công ty thành công!')
       fetchCompanies()
       if (selectedCompany && selectedCompany.id === companyId) {
@@ -131,9 +131,7 @@ export default function Companies() {
     if (!rejectTargetId) return
     setActionLoading(true)
     try {
-      await api.patch(`/admin/companies/${rejectTargetId}/reject`, null, {
-        params: { reason: rejectReason },
-      })
+      await adminApi.rejectCompany(rejectTargetId, rejectReason)
       showToast('Đã từ chối hồ sơ doanh nghiệp!')
       setRejectModalOpen(false)
       setRejectTargetId(null)
@@ -158,7 +156,7 @@ export default function Companies() {
     if (!deleteTargetId) return
     setActionLoading(true)
     try {
-      await api.delete(`/admin/companies/${deleteTargetId}`)
+      await adminApi.deleteCompany(deleteTargetId)
       showToast('Đã xóa doanh nghiệp thành công!')
       setDeleteModalOpen(false)
       if (selectedCompany && selectedCompany.id === deleteTargetId) {

@@ -20,7 +20,7 @@ try {
     $env:ML_HYBRID_ENABLED = if (-not [string]::IsNullOrWhiteSpace($env:ML_HYBRID_ENABLED)) { $env:ML_HYBRID_ENABLED } else { 'true' }
     $env:ML_HYBRID_AUTOMATIC_ENABLED = if (-not [string]::IsNullOrWhiteSpace($env:ML_HYBRID_AUTOMATIC_ENABLED)) { $env:ML_HYBRID_AUTOMATIC_ENABLED } else { 'true' }
     $env:ML_MODERATION_ENABLED = 'false'
-    $env:ML_HYBRID_BASE_URL = if (-not [string]::IsNullOrWhiteSpace($env:ML_HYBRID_BASE_URL)) { $env:ML_HYBRID_BASE_URL } else { 'http://127.0.0.1:8001' }
+    $env:ML_HYBRID_BASE_URL = if (-not [string]::IsNullOrWhiteSpace($env:ML_HYBRID_BASE_URL)) { $env:ML_HYBRID_BASE_URL } else { 'http://127.0.0.1:8006' }
     $env:ML_HYBRID_READ_TIMEOUT_MS = '30000'
 
     if ([string]::IsNullOrWhiteSpace($env:JWT_SECRET)) {

@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import {
-  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   KeyRound,
   LoaderCircle,
   LockKeyhole,
   Mail,
-  RefreshCw,
 } from 'lucide-react'
 import AuthShell, { AuthFormError, AuthFormSuccess, AuthTextField } from './AuthShell'
 import { useAuth } from '../../context/AuthContext'

@@ -29,6 +29,7 @@ import java.util.Map;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -106,5 +107,44 @@ class AdminControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.content[0].userEmail").value("candidate@hirify.vn"))
                 .andExpect(jsonPath("$.data.content[0].title").value("Tư vấn sửa CV"));
+    }
+
+    @Test
+    @DisplayName("GET/PATCH /api/v1/admin/moderation/jobs - Alias kiểm duyệt sau khi hợp nhất vào AdminController")
+    void moderationAliasEndpoints_Success() throws Exception {
+        com.example.jobportal.dto.response.JobResponse pendingJob = com.example.jobportal.dto.response.JobResponse.builder()
+                .id(42L)
+                .title("Backend Engineer")
+                .status(com.example.jobportal.entity.JobStatus.PENDING_APPROVAL)
+                .build();
+        com.example.jobportal.dto.response.JobResponse approvedJob = com.example.jobportal.dto.response.JobResponse.builder()
+                .id(42L)
+                .title("Backend Engineer")
+                .status(com.example.jobportal.entity.JobStatus.PUBLISHED)
+                .build();
+        com.example.jobportal.dto.response.JobResponse rejectedJob = com.example.jobportal.dto.response.JobResponse.builder()
+                .id(42L)
+                .title("Backend Engineer")
+                .status(com.example.jobportal.entity.JobStatus.REJECTED)
+                .build();
+
+        when(adminService.getPendingJobs(0, 10)).thenReturn(new PageImpl<>(List.of(pendingJob)));
+        when(adminService.approveJob(42L)).thenReturn(approvedJob);
+        when(adminService.rejectJob(42L, "Không phù hợp")).thenReturn(rejectedJob);
+
+        mockMvc.perform(get("/api/v1/admin/moderation/jobs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.content[0].id").value(42));
+
+        mockMvc.perform(patch("/api/v1/admin/moderation/jobs/42/approve"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.status").value("PUBLISHED"));
+
+        mockMvc.perform(patch("/api/v1/admin/moderation/jobs/42/reject").param("reason", "Không phù hợp"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.status").value("REJECTED"));
     }
 }

@@ -5,8 +5,6 @@ import {
   CheckCircle2,
   KeyRound,
   LoaderCircle,
-  Mail,
-  RefreshCw,
 } from 'lucide-react'
 import AuthShell, { AuthFormError, AuthFormSuccess } from './AuthShell'
 import { useAuth } from '../../context/AuthContext'

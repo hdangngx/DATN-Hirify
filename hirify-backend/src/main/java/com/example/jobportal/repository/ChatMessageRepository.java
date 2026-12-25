@@ -14,8 +14,6 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
 
     List<ChatMessage> findBySessionIdOrderByIdAsc(Long sessionId);
 
-    long countBySessionId(Long sessionId);
-
     @Modifying
     @Query("DELETE FROM ChatMessage m WHERE m.session.id = :sessionId")
     void deleteBySessionId(@Param("sessionId") Long sessionId);

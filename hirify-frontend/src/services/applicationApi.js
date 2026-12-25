@@ -29,15 +29,6 @@ const applicationApi = {
     )
   },
 
-  async getJobApplications(companyId, jobId, page = 0, size = 50) {
-    return unwrap(
-      await api.get(
-        `/applications/companies/${companyId}/jobs/${jobId}`,
-        { params: { page, size } },
-      ),
-    )
-  },
-
   async updateStatus(companyId, applicationId, status) {
     return unwrap(
       await api.put(

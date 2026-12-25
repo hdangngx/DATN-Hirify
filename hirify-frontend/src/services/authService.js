@@ -124,5 +124,4 @@ export const loginApi = authService.login;
 export const registerApi = authService.register;
 export const getMeApi = authService.getCurrentUser;
 export const logoutApi = authService.logout;
-export const refreshTokenApi = authService.refreshToken;
 export default authService;

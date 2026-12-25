@@ -1,4 +1,4 @@
-export const COMPANY_VERIFICATION_STATUS_META = {
+const COMPANY_VERIFICATION_STATUS_META = {
   NO_CONFLICT_FOUND: {
     code: 'NO_CONFLICT_FOUND',
     label: 'Không phát hiện mâu thuẫn',
