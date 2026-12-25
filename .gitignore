@@ -26,3 +26,7 @@ hirify-ml-v6/models/*
 __pycache__/
 *.py[cod]
 .venv/
+.pytest_cache/
+
+# Generated repository exports
+repomix-output.xml

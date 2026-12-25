@@ -2,7 +2,6 @@ import DashboardDialog from '../../components/DashboardDialog'
 import Pagination from '../../components/Pagination'
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Users,
   Sparkles,
   Search,
   Filter,
@@ -11,7 +10,6 @@ import {
   Mail,
   Phone,
   FileText,
-  ExternalLink,
   Award,
   CheckCircle2,
   ChevronDown,
@@ -19,12 +17,11 @@ import {
   RefreshCw,
   Building2,
   UserCheck,
-  Star,
   AlertCircle,
-  Download,
   X
 } from 'lucide-react';
-import api from '../../services/api';
+import companyService from '../../services/companyService';
+import jobService from '../../services/jobService';
 import candidateService from '../../services/candidateService';
 import { useCompany } from '../../context/CompanyContext';
 import CompanyApprovalGuard from '../../components/CompanyApprovalGuard';
@@ -189,8 +186,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
   // Lấy danh sách công ty của Recruiter
   const fetchMyCompanies = async () => {
     try {
-      const res = await api.get('/recruiter/companies');
-      const companyData = res.data?.data || res.data || [];
+      const companyData = await companyService.getMyCompanies();
       setCompanies(companyData);
       if (companyData.length > 0 && !selectedCompanyId) {
         const preferred =
@@ -210,12 +206,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
     const id = ++companyRequest.current;
     try {
       const jobData = await collectPages(
-        async (p, s) => {
-          const res = await api.get(`/recruiter/companies/${compCompanyId}/jobs`, {
-            params: { page: p, size: s },
-          });
-          return res.data?.data ?? res.data;
-        },
+        async (p, s) => jobService.getCompanyJobs(compCompanyId, p, s),
         { pageSize: 100, isCurrent: () => id === companyRequest.current }
       );
       if (id !== companyRequest.current) return;
@@ -240,16 +231,12 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
     setError(null);
     setExpandedCandidateId(null);
     try {
-      const url = (!jId || jId === 'all')
-        ? `/recruiter/companies/${compCompanyId}/recommended-candidates`
-        : `/recruiter/companies/${compCompanyId}/jobs/${jId}/recommended-candidates`;
       const params = { page: pageNum, size: PAGE_SIZE };
       if (keywordValue && keywordValue.trim()) params.keyword = keywordValue.trim();
       if (minScoreValue > 0) params.minScore = minScoreValue;
 
-      const res = await api.get(url, { params });
+      const responseData = await jobService.getRecommendedCandidates(compCompanyId, jId, params);
       if (id !== candidateRequest.current) return;
-      const responseData = res.data?.data ?? res.data;
       const { content, totalElements: total, totalPages: pages } = parsePageResponse(responseData, PAGE_SIZE);
 
       if (pages > 0 && pageNum >= pages) {

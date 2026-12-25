@@ -34,12 +34,19 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success(adminService.getJobs(status, keyword, page, size)));
     }
 
-    @PatchMapping("/jobs/{jobId}/approve")
+    @GetMapping("/moderation/jobs")
+    public ResponseEntity<ApiResponse<Page<JobResponse>>> getPendingModerationJobs(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(ApiResponse.success(adminService.getPendingJobs(page, size)));
+    }
+
+    @PatchMapping({"/jobs/{jobId}/approve", "/moderation/jobs/{jobId}/approve"})
     public ResponseEntity<ApiResponse<JobResponse>> approveJob(@PathVariable Long jobId) {
         return ResponseEntity.ok(ApiResponse.success("Đã duyệt bài đăng tuyển dụng", adminService.approveJob(jobId)));
     }
 
-    @PatchMapping("/jobs/{jobId}/reject")
+    @PatchMapping({"/jobs/{jobId}/reject", "/moderation/jobs/{jobId}/reject"})
     public ResponseEntity<ApiResponse<JobResponse>> rejectJob(
             @PathVariable Long jobId,
             @RequestParam(required = false, defaultValue = "") String reason) {

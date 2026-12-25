@@ -4,14 +4,6 @@ const unwrap = (response) =>
   response.data.data
 
 const publicService = {
-  async getJobs(params = {}) {
-    return unwrap(
-      await api.get('/jobs', {
-        params,
-      }),
-    )
-  },
-
   async getCompanies(
     keywordOrParams = '',
     page = 0,

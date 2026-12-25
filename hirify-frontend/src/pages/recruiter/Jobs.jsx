@@ -1,5 +1,5 @@
 import StatusBadge from '../../components/StatusBadge'
-import { Briefcase, Plus, Power, PowerOff, Trash2 } from 'lucide-react'
+import { Plus, Power, PowerOff, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageHeader from '../../components/PageHeader'

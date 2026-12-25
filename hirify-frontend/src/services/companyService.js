@@ -4,38 +4,7 @@ const unwrap = (res) => (res?.data?.data !== undefined ? res.data.data : res?.da
 
 export const companyService = {
   // ==========================================
-  // 1. KÊNH CÔNG KHAI (PUBLIC COMPANIES)
-  // ==========================================
-  getCompanies: async (keywordOrParams = '', page = 0, size = 12) => {
-    const params =
-      typeof keywordOrParams === 'object' && keywordOrParams !== null
-        ? {
-            keyword: keywordOrParams.keyword ? String(keywordOrParams.keyword).trim() : '',
-            page: keywordOrParams.page ?? 0,
-            size: keywordOrParams.size ?? 12,
-          }
-        : {
-            keyword: keywordOrParams ? String(keywordOrParams).trim() : '',
-            page,
-            size,
-          };
-    const response = await api.get('/companies', { params });
-    return unwrap(response) ?? [];
-  },
-
-  getCompanyById: async (companyId) => {
-    const response = await api.get(`/companies/${companyId}`);
-    return unwrap(response);
-  },
-
-  getCompanyJobs: async (companyId, page = 0, size = 10) => {
-    const params = typeof page === 'object' && page !== null ? page : { page, size };
-    const response = await api.get(`/companies/${companyId}/jobs`, { params });
-    return unwrap(response);
-  },
-
-  // ==========================================
-  // 2. KÊNH NHÀ TUYỂN DỤNG (RECRUITER COMPANIES)
+  // 1. KÊNH NHÀ TUYỂN DỤNG (RECRUITER COMPANIES)
   // ==========================================
   getMyCompanies: async () => {
     const response = await api.get('/recruiter/companies');
@@ -125,11 +94,5 @@ export const companyService = {
     localStorage.removeItem(key);
   },
 };
-
-// Aliases tương thích chéo với các tên gọi khác trong source
-companyService.getPublicCompanies = companyService.getCompanies;
-companyService.getPublicCompanyById = companyService.getCompanyById;
-companyService.searchCompaniesToJoin = companyService.searchCompanies;
-companyService.getCompanyMembers = companyService.getMembers;
 
 export default companyService;

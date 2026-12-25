@@ -12,8 +12,6 @@ import java.util.Optional;
 @Repository
 public interface InterviewRepository extends JpaRepository<Interview, Long> {
 
-    List<Interview> findByApplicationIdOrderByInterviewTimeDesc(Long applicationId);
-
     Optional<Interview> findFirstByApplicationIdOrderByCreatedAtDesc(Long applicationId);
 
     @Query("""

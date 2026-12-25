@@ -9,11 +9,6 @@ const adminApi = {
     return response.data?.data || response.data
   },
 
-  getAnalyticsData: async (params) => {
-    const response = await api.get('/admin/dashboard/analytics', { params })
-    return response.data?.data || response.data
-  },
-
   // ==========================================
   // 2. QUẢN LÝ DOANH NGHIỆP (Companies Management)
   // ==========================================
@@ -21,11 +16,6 @@ const adminApi = {
   getCompanies: async (params) => {
     const response = await api.get('/admin/companies', { params })
     return response
-  },
-
-  getCompanyById: async (id) => {
-    const response = await api.get(`/admin/companies/${id}`)
-    return response.data?.data || response.data
   },
 
   approveCompany: async (companyId) => {
@@ -42,11 +32,6 @@ const adminApi = {
 
   deleteCompany: async (companyId) => {
     const response = await api.delete(`/admin/companies/${companyId}`)
-    return response.data
-  },
-
-  updateCompanyStatus: async (companyId, status) => {
-    const response = await api.patch(`/admin/companies/${companyId}/status`, { status })
     return response.data
   },
 
@@ -69,28 +54,8 @@ const adminApi = {
     }
   },
 
-  getUserById: async (id) => {
-    const response = await api.get(`/admin/users/${id}`)
-    return response.data?.data || response.data
-  },
-
-  createUser: async (userData) => {
-    const response = await api.post('/admin/users', userData)
-    return response.data
-  },
-
-  updateUser: async (id, userData) => {
-    const response = await api.put(`/admin/users/${id}`, userData)
-    return response.data
-  },
-
   toggleUserStatus: async (userId) => {
     const response = await api.patch(`/admin/users/${userId}/toggle-status`)
-    return response.data
-  },
-
-  deleteUser: async (userId) => {
-    const response = await api.delete(`/admin/users/${userId}`)
     return response.data
   },
 
@@ -113,11 +78,6 @@ const adminApi = {
     }
   },
 
-  getJobById: async (id) => {
-    const response = await api.get(`/admin/jobs/${id}`)
-    return response.data?.data || response.data
-  },
-
   approveJob: async (jobId) => {
     const response = await api.patch(`/admin/jobs/${jobId}/approve`)
     return response.data
@@ -127,11 +87,6 @@ const adminApi = {
     const response = await api.patch(`/admin/jobs/${jobId}/reject`, null, {
       params: { reason },
     })
-    return response.data
-  },
-
-  toggleJobStatus: async (jobId) => {
-    const response = await api.patch(`/admin/jobs/${jobId}/toggle-status`)
     return response.data
   },
 
@@ -200,11 +155,10 @@ const adminApi = {
   },
 
   // ==========================================
-  // 7. QUẢN LÝ ỨNG TUYỂN (Applications Overview)
+  // 7. NHẬT KÝ HỘI THOẠI AI (Chat Logs)
   // ==========================================
-  getApplications: async (params) => {
-    const response = await api.get('/admin/applications', { params })
-    return response
+  getChatLogs: async (params) => {
+    return api.get('/admin/chat-logs', { params })
   },
 
   // ==========================================

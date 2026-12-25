@@ -148,7 +148,7 @@ DATN-Hirify/
 │   └── src/
 │       ├── main/java/com/example/jobportal/
 │       │   ├── config/              # SecurityConfig, DatabaseSchemaInitializer, DataInitializer, ...
-│       │   ├── controller/          # 18 REST controllers theo phân hệ
+│       │   ├── controller/          # 16 REST controllers theo phân hệ
 │       │   ├── dto/                 # Request & Response DTOs
 │       │   ├── entity/              # 19 thực thể JPA ánh xạ cơ sở dữ liệu
 │       │   ├── repository/          # Spring Data JPA repositories
@@ -287,6 +287,10 @@ Mở `.env` và cập nhật các biến quan trọng sau:
 - **Mặc định dùng CPU (hoạt động trên macOS, Windows, Linux):**
   ```bash
   docker compose up -d --build
+  # hoặc sử dụng script tiện ích (mặc định --docker: kiểm tra checkpoint, build image mới,
+  # phát hiện xung đột cổng và chờ healthcheck sẵn sàng; thêm --no-build để bỏ qua build):
+  ./start-all.sh           # macOS / Linux
+  start-all.bat            # Windows
   ```
 - **Tùy chọn kèm NVIDIA GPU (trên Linux / Windows WSL2 có NVIDIA Container Toolkit):**
   ```bash
@@ -326,8 +330,10 @@ docker compose ps
    ```
    *(Nạp tự động [`schema.sql`](hirify-backend/src/main/resources/schema.sql) và [`data.sql`](hirify-backend/src/main/resources/data.sql); dữ liệu không lưu sau khi tắt JVM.)*
 
-2. **Chế độ đầy đủ với PostgreSQL + Redis trong Docker:**
-   - Khởi chạy riêng hạ tầng DB & Cache: `docker compose up -d postgres redis`
+2. **Chế độ đầy đủ với PostgreSQL + Redis trong Docker (Native Dev):**
+   - Dùng script `./start-all.sh --dev` (macOS/Linux), `start-all.bat --dev` (Windows) hoặc `./run-local.sh` (chỉ dùng dịch vụ `hirify-ml-v6` chính thức trong repository cổng `8006`, không dùng thư mục ML ngoài).
+   - Các script tự phát hiện xung đột cổng và **không tự dừng** container demo đang chạy; nếu chuyển từ chế độ Docker sang native, hãy dừng thủ công `docker compose stop backend frontend` trước (giữ nguyên database/volume).
+   - Hoặc khởi chạy hạ tầng thủ công: `docker compose up -d postgres redis`
    - Tạo cấu hình backend tại `hirify-backend/.env.local` từ [`hirify-backend/.env.example`](hirify-backend/.env.example) và chạy `./hirify-backend/run-local.sh` (hoặc `.\hirify-backend\run-local.ps1` trên Windows).
    - Khởi chạy dịch vụ ML (nếu bật kiểm duyệt AI):
      ```bash

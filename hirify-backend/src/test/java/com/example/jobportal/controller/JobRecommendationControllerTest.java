@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(controllers = {JobRecommendationController.class, CandidateController.class})
+@WebMvcTest(controllers = CandidateController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @SuppressWarnings("null")
 class JobRecommendationControllerTest {
@@ -102,5 +102,31 @@ class JobRecommendationControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.matchScore").value(90))
                 .andExpect(jsonPath("$.data.skillMatchScore").value(100.0));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/recommendations - Alias cũ vẫn hoạt động tương thích (HTTP 200)")
+    void getRecommendedJobs_LegacyAlias_Success() throws Exception {
+        JobResponse job = JobResponse.builder().id(10L).title("Java Senior Engineer").location("Hà Nội").build();
+        JobRecommendationResponse response = JobRecommendationResponse.builder()
+                .job(job)
+                .matchScore(85)
+                .matchReasons(List.of("Kỹ năng trùng khớp 100%"))
+                .build();
+
+        when(aiJobMatchingService.getRecommendedJobs(eq("candidate@hirify.vn"), anyInt(), anyInt()))
+                .thenReturn(new PageImpl<>(List.of(response)));
+
+        mockMvc.perform(get("/api/v1/recommendations"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.content[0].matchScore").value(85));
+
+        when(aiJobMatchingService.getJobMatchDetail("candidate@hirify.vn", 10L)).thenReturn(response);
+
+        mockMvc.perform(get("/api/v1/recommendations/jobs/10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.matchScore").value(85));
     }
 }

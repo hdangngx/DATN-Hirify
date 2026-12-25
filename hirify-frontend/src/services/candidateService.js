@@ -95,12 +95,6 @@ export const candidateService = {
     throw new Error('Không thể tạo luồng xem trước tệp CV.');
   },
 
-  getResumeFileUrl: (storedFileName) => {
-    const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
-    const cleanName = storedFileName.replace(/^\/api\/v1\/resumes\/files\//, '').replace(/^\/resumes\/files\//, '');
-    return `${baseURL}/resumes/files/${cleanName}`;
-  },
-
   // AI CV Parsing & Tự động điền Profile
   parseResume: async (resumeId) => {
     const response = await api.post(`/candidate/resumes/${resumeId}/parse`);
@@ -113,38 +107,13 @@ export const candidateService = {
   },
 
   // ==========================================
-  // 3. ỨNG TUYỂN (APPLICATIONS)
-  // ==========================================
-  applyJob: async ({ jobId, resumeId, coverLetter = '' }) => {
-    const response = await api.post('/applications/apply', {
-      jobId,
-      resumeId,
-      coverLetter: coverLetter ? coverLetter.trim() : null,
-    });
-    return unwrap(response);
-  },
-
-  getMyApplications: async (page = 0, size = 10) => {
-    const params = typeof page === 'object' && page !== null ? page : { page, size };
-    const response = await api.get('/applications/my-applications', { params });
-    return unwrap(response);
-  },
-
-  // ==========================================
-  // 4. GỢI Ý VIỆC LÀM AI (RECOMMENDATIONS)
+  // 3. GỢI Ý VIỆC LÀM AI (RECOMMENDATIONS)
   // ==========================================
   getRecommendedJobs: async (page = 0, size = 10) => {
     const params = typeof page === 'object' && page !== null ? page : { page, size };
     const response = await api.get('/candidate/recommendations', { params });
     return unwrap(response);
   },
-
-  getJobMatchDetail: async (jobId) => {
-    const response = await api.get(`/candidate/recommendations/jobs/${jobId}`);
-    return unwrap(response);
-  },
-
-
 };
 
 export default candidateService;

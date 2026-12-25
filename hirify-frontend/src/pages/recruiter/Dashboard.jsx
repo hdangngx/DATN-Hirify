@@ -1,4 +1,4 @@
-import { Briefcase, Users, FileText, UserCheck, Plus, Building2 } from 'lucide-react'
+import { Briefcase, Users, FileText, UserCheck, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import PageHeader from '../../components/PageHeader'

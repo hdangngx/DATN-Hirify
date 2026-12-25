@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Bot,
   Bookmark,
-  BriefcaseBusiness,
   CheckCircle2,
   FileText,
   FolderKanban,

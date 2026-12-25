@@ -162,7 +162,7 @@ class ModerationControllerSecurityIntegrationTest {
                         .with(SecurityMockMvcRequestPostProcessors.authentication(authFor(recruiterA, "ROLE_RECRUITER"))))
                 .andExpect(status().isForbidden());
 
-        // 3. Recruiter A tries AdminModerationController endpoint -> HTTP 403
+        // 3. Recruiter A tries Admin moderation alias endpoint -> HTTP 403
         mockMvc.perform(patch("/api/v1/admin/moderation/jobs/{j}/approve", pendingJob.getId())
                         .with(SecurityMockMvcRequestPostProcessors.authentication(authFor(recruiterA, "ROLE_RECRUITER"))))
                 .andExpect(status().isForbidden());

@@ -19,8 +19,6 @@ public interface CompanyRecruiterRepository extends JpaRepository<CompanyRecruit
     List<CompanyRecruiter> findByCompany_IdAndStatus(Long companyId, CompanyRecruiterStatus status);
     Optional<CompanyRecruiter> findByRecruiter_IdAndCompany_Id(Long recruiterId, Long companyId);
     Optional<CompanyRecruiter> findByCompany_IdAndRoleAndStatus(Long companyId, CompanyRecruiterRole role, CompanyRecruiterStatus status);
-    long countByCompany_IdAndRoleAndStatus(Long companyId, CompanyRecruiterRole role, CompanyRecruiterStatus status);
-    boolean existsByRecruiter_IdAndCompany_Id(Long recruiterId, Long companyId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM CompanyRecruiter cr WHERE cr.company.id = :companyId")
