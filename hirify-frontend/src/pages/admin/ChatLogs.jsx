@@ -18,6 +18,7 @@ import Pagination from '../../components/Pagination'
 import StatusBadge from '../../components/StatusBadge'
 import adminApi from '../../services/adminApi'
 import { roleLabel } from '../../utils/status'
+import { readPage } from '../../utils/dataIntegrity'
 import './admin-pages.css'
 
 export default function AdminChatLogs() {
@@ -49,18 +50,10 @@ export default function AdminChatLogs() {
         const pageData = response.data.data?.content
           ? response.data.data
           : response.data.data?.data || response.data.data || {}
-        const total = Number(
-          pageData.totalElements ?? pageData.page?.totalElements ?? pageData.content?.length ?? 0
-        )
-        setLogs(pageData.content || [])
-        setTotalPages(
-          Number(
-            pageData.totalPages ??
-              pageData.page?.totalPages ??
-              (total > 0 ? Math.ceil(total / pageSize) : 0)
-          )
-        )
-        setTotalElements(total)
+        const parsed = readPage(pageData)
+        setLogs(parsed.content)
+        setTotalPages(parsed.totalPages)
+        setTotalElements(parsed.totalElements)
       } else {
         setError(response.data?.message || 'Không thể tải nhật ký trò chuyện.')
       }

@@ -21,6 +21,7 @@ import PageHeader from '../../components/PageHeader'
 import Pagination from '../../components/Pagination'
 import StatusBadge from '../../components/StatusBadge'
 import adminApi from '../../services/adminApi'
+import { readPage } from '../../utils/dataIntegrity'
 import DeleteDialog from './DeleteDialog'
 import './admin-pages.css'
 
@@ -64,28 +65,10 @@ export default function Companies() {
         ? response.data.data
         : response.data?.data?.data || response.data?.data || response.data
 
-      if (responseData && responseData.content) {
-        setCompanies(responseData.content)
-        const total = Number(
-          responseData.totalElements ??
-            responseData.page?.totalElements ??
-            responseData.content.length
-        )
-        setTotalPages(
-          Number(
-            responseData.totalPages ??
-              responseData.page?.totalPages ??
-              (total > 0 ? Math.ceil(total / 10) : 0)
-          )
-        )
-        setTotalElements(total)
-      } else if (Array.isArray(responseData)) {
-        setCompanies(responseData)
-        setTotalPages(1)
-        setTotalElements(responseData.length)
-      } else {
-        setCompanies([])
-      }
+      const parsed = readPage(responseData)
+      setCompanies(parsed.content)
+      setTotalPages(parsed.totalPages)
+      setTotalElements(parsed.totalElements)
     } catch (err) {
       console.error('Lỗi khi tải danh sách doanh nghiệp:', err)
       setError('Không thể tải danh sách doanh nghiệp. Vui lòng thử lại!')

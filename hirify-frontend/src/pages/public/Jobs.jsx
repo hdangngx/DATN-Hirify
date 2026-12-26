@@ -11,6 +11,7 @@ import JobSearchForm from '../../components/JobSearchForm'
 import Pagination from '../../components/Pagination'
 import publicJobService from '../../services/publicJobService'
 import { jobCategories, jobTypes } from './jobLabels'
+import { readPage } from '../../utils/dataIntegrity'
 
 const categoryOptions = [{ value: '', label: 'Tất cả ngành nghề' }, ...jobCategories]
 
@@ -134,36 +135,14 @@ export default function Jobs() {
 
       if (request !== latestRequest.current) return
 
-      // Lấy danh sách jobs an toàn
-      const jobsList = Array.isArray(data?.content)
-        ? data.content
-        : Array.isArray(data)
-        ? data
-        : []
-      setJobs(jobsList)
-
-      // Xử lý lấy totalElements tương thích cả VIA_DTO (data.page.totalElements) và flat (data.totalElements)
-      const totalElements =
-        data?.totalElements ??
-        data?.page?.totalElements ??
-        (jobsList.length > 0 ? jobsList.length : (Array.isArray(data) ? data.length : 0))
-
-      const totalPages =
-        data?.totalPages ??
-        data?.page?.totalPages ??
-        (totalElements > 0 ? Math.ceil(totalElements / 10) : 1)
-
-      const pageNumber =
-        data?.number ??
-        data?.page?.number ??
-        0
-
+      const parsed = readPage(data)
+      setJobs(parsed.content)
       setPageInfo({
-        number: pageNumber,
-        totalPages: totalPages,
-        totalElements: totalElements,
-        first: data?.first ?? (pageNumber === 0),
-        last: data?.last ?? (pageNumber >= totalPages - 1),
+        number: parsed.number,
+        totalPages: parsed.totalPages,
+        totalElements: parsed.totalElements,
+        first: data?.first ?? parsed.number === 0,
+        last: data?.last ?? parsed.number >= parsed.totalPages - 1,
       })
     } catch (err) {
       if (request !== latestRequest.current) return

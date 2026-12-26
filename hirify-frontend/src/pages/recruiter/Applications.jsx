@@ -18,6 +18,7 @@ import interviewApi from '../../services/interviewApi'
 import Pagination from '../../components/Pagination'
 import CompanyApprovalGuard from '../../components/CompanyApprovalGuard'
 import { parseJobIdParam } from '../../utils/jobManagementHelpers'
+import { collectPages, paginate, readPage } from '../../utils/dataIntegrity'
 
 const statuses = [
   { value: 'PENDING', label: 'Chờ xử lý' },
@@ -57,6 +58,7 @@ export default function RecruiterApplications() {
   currentCompanyId.current = companyId
 
   const [applications, setApplications] = useState([])
+  const [companyJobTitles, setCompanyJobTitles] = useState([])
   const [loading, setLoading] = useState(true)
   const [viewingId, setViewingId] = useState(null)
   const [updatingId, setUpdatingId] = useState(null)
@@ -107,6 +109,34 @@ export default function RecruiterApplications() {
     setSelectedJobTitle('')
   }, [companyId, rawJobId])
 
+  // Tải danh sách toàn bộ tin tuyển dụng của công ty để bộ lọc "Vị trí" không bị giới hạn trong 1 trang
+  useEffect(() => {
+    let cancelled = false
+    if (!companyId || !isApproved || activeJobId != null) {
+      setCompanyJobTitles([])
+      return () => { cancelled = true }
+    }
+    collectPages((p, s) => jobService.getCompanyJobs(companyId, p, s), {
+      pageSize: 100,
+      isCurrent: () => !cancelled,
+    })
+      .then((allJobs) => {
+        if (!cancelled) {
+          setCompanyJobTitles(
+            [...new Set(allJobs.map((j) => j.title).filter(Boolean))]
+          )
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCompanyJobTitles([])
+      })
+    return () => { cancelled = true }
+  }, [companyId, isApproved, activeJobId])
+
+  const hasLocalFilters = Boolean(
+    searchTerm.trim() || selectedStatus !== 'ALL' || (activeJobId == null && selectedJob !== 'ALL')
+  )
+
   useEffect(() => {
     let cancelled = false
     setApplications([])
@@ -134,34 +164,80 @@ export default function RecruiterApplications() {
     setLoading(true)
     async function loadApplications() {
       try {
-        if (activeJobId != null) {
+        const fetchSourcePage = (p, s) =>
+          activeJobId != null
+            ? applicationApi.getJobApplications(companyId, activeJobId, p, s)
+            : applicationApi.getCompanyApplications(companyId, p, s)
+
+        const navTitle =
+          typeof location.state?.jobTitle === 'string' && location.state.jobTitle.trim()
+            ? location.state.jobTitle.trim()
+            : ''
+
+        if (hasLocalFilters) {
+          const [allItems, jobDetail] = await Promise.all([
+            collectPages(fetchSourcePage, {
+              pageSize: 100,
+              isCurrent: () => !cancelled,
+            }),
+            activeJobId != null
+              ? jobService.getCompanyJob(companyId, activeJobId).catch(() => null)
+              : Promise.resolve(null),
+          ])
+          if (cancelled) return
+
+          const keyword = searchTerm.trim().toLowerCase()
+          const filtered = allItems.filter((app) => {
+            const matchesKeyword =
+              !keyword ||
+              [app.candidateName, app.candidateEmail, app.jobTitle].some((value) =>
+                value?.toLowerCase().includes(keyword)
+              )
+            const matchesJob = activeJobId != null || selectedJob === 'ALL' || app.jobTitle === selectedJob
+            const matchesStatus = selectedStatus === 'ALL' || app.status === selectedStatus
+            return matchesKeyword && matchesJob && matchesStatus
+          })
+
+          const paged = paginate(filtered, page, pageSize)
+          setApplications(paged.content)
+          setTotalPages(paged.totalPages)
+          setTotalElements(paged.totalElements)
+          if (paged.page !== page) {
+            setPage(paged.page)
+          }
+          if (activeJobId != null) {
+            setSelectedJobTitle(
+              jobDetail?.title || allItems[0]?.jobTitle || navTitle || `Tin tuyển dụng #${activeJobId}`
+            )
+          } else {
+            setSelectedJobTitle('')
+          }
+        } else if (activeJobId != null) {
           const [data, jobDetail] = await Promise.all([
-            applicationApi.getJobApplications(companyId, activeJobId, page, pageSize),
+            fetchSourcePage(page, pageSize),
             jobService.getCompanyJob(companyId, activeJobId).catch(() => null),
           ])
           if (cancelled) return
-          const content = Array.isArray(data) ? data : data?.content || []
-          const total = data?.totalElements ?? content.length
-          const pages = data?.totalPages ?? (total > 0 ? Math.ceil(total / pageSize) : 0)
-          const navTitle =
-            typeof location.state?.jobTitle === 'string' && location.state.jobTitle.trim()
-              ? location.state.jobTitle.trim()
-              : ''
-          setApplications(content)
-          setTotalPages(pages)
-          setTotalElements(total)
+          const parsed = readPage(data)
+          setApplications(parsed.content)
+          setTotalPages(parsed.totalPages)
+          setTotalElements(parsed.totalElements)
+          if (parsed.totalPages > 0 && page >= parsed.totalPages) {
+            setPage(parsed.totalPages - 1)
+          }
           setSelectedJobTitle(
-            jobDetail?.title || content[0]?.jobTitle || navTitle || `Tin tuyển dụng #${activeJobId}`
+            jobDetail?.title || parsed.content[0]?.jobTitle || navTitle || `Tin tuyển dụng #${activeJobId}`
           )
         } else {
-          const data = await applicationApi.getCompanyApplications(companyId, page, pageSize)
+          const data = await fetchSourcePage(page, pageSize)
           if (cancelled) return
-          const content = Array.isArray(data) ? data : data?.content || []
-          const total = data?.totalElements ?? content.length
-          const pages = data?.totalPages ?? (total > 0 ? Math.ceil(total / pageSize) : 0)
-          setApplications(content)
-          setTotalPages(pages)
-          setTotalElements(total)
+          const parsed = readPage(data)
+          setApplications(parsed.content)
+          setTotalPages(parsed.totalPages)
+          setTotalElements(parsed.totalElements)
+          if (parsed.totalPages > 0 && page >= parsed.totalPages) {
+            setPage(parsed.totalPages - 1)
+          }
           setSelectedJobTitle('')
         }
       } catch (err) {
@@ -180,7 +256,7 @@ export default function RecruiterApplications() {
     return () => {
       cancelled = true
     }
-  }, [companyId, isApproved, activeJobId, isInvalidJobId, page, location.state])
+  }, [companyId, isApproved, activeJobId, isInvalidJobId, page, hasLocalFilters, searchTerm, selectedJob, selectedStatus, location.state])
 
   const handleViewAllApplications = () => {
     setPage(0)
@@ -193,26 +269,15 @@ export default function RecruiterApplications() {
     setSearchParams({})
   }
 
-  const jobOptions = useMemo(
-    () => [...new Set(applications.map((app) => app.jobTitle).filter(Boolean))],
-    [applications]
-  )
+  const jobOptions = useMemo(() => {
+    const merged = new Set([
+      ...companyJobTitles,
+      ...applications.map((app) => app.jobTitle).filter(Boolean),
+    ])
+    return [...merged]
+  }, [companyJobTitles, applications])
 
-  const filteredApplications = useMemo(() => {
-    const keyword = searchTerm.trim().toLowerCase()
-    return applications.filter((app) => {
-      const matchesKeyword =
-        !keyword ||
-        [app.candidateName, app.candidateEmail, app.jobTitle].some((value) =>
-          value?.toLowerCase().includes(keyword)
-        )
-      return (
-        matchesKeyword &&
-        (selectedJob === 'ALL' || app.jobTitle === selectedJob) &&
-        (selectedStatus === 'ALL' || app.status === selectedStatus)
-      )
-    })
-  }, [applications, searchTerm, selectedJob, selectedStatus])
+  const filteredApplications = applications
 
   async function handleViewCV(app) {
     if (!app.resumeUrl) return

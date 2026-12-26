@@ -1,5 +1,5 @@
 import { RefreshCw, Search, UserCheck, UserX, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import EmptyState from '../../components/EmptyState'
 import PageHeader from '../../components/PageHeader'
 import Pagination from '../../components/Pagination'
@@ -7,6 +7,7 @@ import StatusBadge from '../../components/StatusBadge'
 import { useAuth } from '../../context/AuthContext'
 import adminApi from '../../services/adminApi'
 import { roleLabel } from '../../utils/status'
+import { collectPages, paginate, readPage } from '../../utils/dataIntegrity'
 import './admin-pages.css'
 
 export default function AdminUsers() {
@@ -22,28 +23,47 @@ export default function AdminUsers() {
   const pageSize = 10
   const [message, setMessage] = useState({ type: '', text: '' })
 
+  const hasUserFilters = Boolean(keyword.trim() || roleFilter !== 'ALL')
+
   useEffect(() => {
     fetchUsers()
-  }, [page])
+  }, [page, hasUserFilters, keyword, roleFilter])
 
   async function fetchUsers() {
     try {
       setLoading(true)
-      const data = await adminApi.getUsers({ page, size: pageSize })
-      const pageData = data?.content ? data : data?.data?.data || data?.data || data
-      const content = pageData?.content || (Array.isArray(data) ? data : [])
-      const total = Number(
-        pageData?.totalElements ?? pageData?.page?.totalElements ?? content.length
-      )
-      setUsers(content)
-      setTotalPages(
-        Number(
-          pageData?.totalPages ??
-            pageData?.page?.totalPages ??
-            (total > 0 ? Math.ceil(total / pageSize) : 0)
+      const unwrapUsers = (data) =>
+        data?.content ? data : data?.data?.data || data?.data || data
+
+      if (hasUserFilters) {
+        const allUsers = await collectPages(
+          async (p, s) => unwrapUsers(await adminApi.getUsers({ page: p, size: s })),
+          { pageSize: 100 }
         )
-      )
-      setTotalElements(total)
+        const q = keyword.trim().toLowerCase()
+        const filtered = allUsers.filter((u) => {
+          const matchesRole = roleFilter === 'ALL' || u.role === roleFilter
+          const matchesQuery =
+            !q ||
+            (u.fullName || '').toLowerCase().includes(q) ||
+            (u.email || '').toLowerCase().includes(q)
+          return matchesRole && matchesQuery
+        })
+        const paged = paginate(filtered, page, pageSize)
+        setUsers(paged.content)
+        setTotalPages(paged.totalPages)
+        setTotalElements(paged.totalElements)
+        if (paged.page !== page) setPage(paged.page)
+      } else {
+        const data = await adminApi.getUsers({ page, size: pageSize })
+        const parsed = readPage(unwrapUsers(data))
+        setUsers(parsed.content)
+        setTotalPages(parsed.totalPages)
+        setTotalElements(parsed.totalElements)
+        if (parsed.totalPages > 0 && page >= parsed.totalPages) {
+          setPage(parsed.totalPages - 1)
+        }
+      }
     } catch (err) {
       setMessage({
         type: 'error',
@@ -71,17 +91,7 @@ export default function AdminUsers() {
     }
   }
 
-  const visibleUsers = useMemo(() => {
-    const q = keyword.trim().toLowerCase()
-    return users.filter((u) => {
-      const matchesRole = roleFilter === 'ALL' || u.role === roleFilter
-      const matchesQuery =
-        !q ||
-        (u.fullName || '').toLowerCase().includes(q) ||
-        (u.email || '').toLowerCase().includes(q)
-      return matchesRole && matchesQuery
-    })
-  }, [users, keyword, roleFilter])
+  const visibleUsers = users
 
   return (
     <div className="admin-page admin-workspace workspace-page">
@@ -107,21 +117,21 @@ export default function AdminUsers() {
       <div className="admin-ui-toolbar admin-ui-enter admin-ui-enter-1">
         <search className="admin-ui-search-box">
           <label htmlFor="admin-user-search" className="sr-only">
-            Lọc người dùng trong trang
+            Tìm kiếm người dùng
           </label>
           <Search size={15} className="admin-ui-search-icon" aria-hidden="true" />
           <input
             id="admin-user-search"
             type="search"
             className="input admin-ui-search-input"
-            placeholder="Lọc theo tên hoặc email..."
+            placeholder="Tìm theo tên hoặc email..."
             value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
+            onChange={(e) => { setKeyword(e.target.value); setPage(0) }}
           />
           {keyword && (
             <button
               type="button"
-              onClick={() => setKeyword('')}
+              onClick={() => { setKeyword(''); setPage(0) }}
               aria-label="Xóa từ khóa"
               className="admin-ui-search-clear"
             >
@@ -140,7 +150,7 @@ export default function AdminUsers() {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setRoleFilter(tab.id)}
+              onClick={() => { setRoleFilter(tab.id); setPage(0) }}
               aria-pressed={roleFilter === tab.id}
               className="admin-ui-tab"
             >

@@ -8,6 +8,7 @@ import jobService from '../../services/jobService'
 import { useCompany } from '../../context/CompanyContext'
 import CompanyApprovalGuard from '../../components/CompanyApprovalGuard'
 import { buildRecruiterJobApplicationsUrl, sanitizeJobActionError } from '../../utils/jobManagementHelpers'
+import { readPage } from '../../utils/dataIntegrity'
 
 export default function RecruiterJobs() {
   const { company: selectedCompany, isApproved, reload } = useCompany()
@@ -22,6 +23,10 @@ export default function RecruiterJobs() {
   const [totalPages, setTotalPages] = useState(1)
   const [totalElements, setTotalElements] = useState(0)
   const pageSize = 10
+
+  useEffect(() => {
+    setPage(0)
+  }, [selectedCompany?.companyId])
 
   useEffect(() => {
     initCompanyAndJobs()
@@ -50,10 +55,13 @@ export default function RecruiterJobs() {
       const targetCompanyId = selectedCompany.companyId
       setCompanyId(targetCompanyId)
       const jobsData = await jobService.getCompanyJobs(targetCompanyId, page, pageSize)
-      const content = jobsData?.content || (Array.isArray(jobsData) ? jobsData : [])
-      setJobs(content)
-      setTotalPages(jobsData?.totalPages || 1)
-      setTotalElements(jobsData?.totalElements || content.length)
+      const parsed = readPage(jobsData)
+      setJobs(parsed.content)
+      setTotalPages(parsed.totalPages)
+      setTotalElements(parsed.totalElements)
+      if (parsed.totalPages > 0 && page >= parsed.totalPages) {
+        setPage(parsed.totalPages - 1)
+      }
     } catch (err) {
       setLoadError(sanitizeJobActionError(err, 'Không thể tải danh sách công việc. Vui lòng thử lại sau!'))
     } finally {

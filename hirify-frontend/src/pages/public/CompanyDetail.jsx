@@ -13,6 +13,7 @@ import { Link, useParams } from 'react-router'
 import JobCard from '../../components/JobCard'
 import Pagination from '../../components/Pagination'
 import publicService from '../../services/publicService'
+import { readPage } from '../../utils/dataIntegrity'
 
 const PAGE_SIZE = 6
 
@@ -55,9 +56,10 @@ export default function CompanyDetail() {
       ])
 
       setCompany(companyData)
-      setJobs(Array.isArray(jobsData?.content) ? jobsData.content : Array.isArray(jobsData) ? jobsData : [])
-      setTotalPages(jobsData?.totalPages ?? 1)
-      setTotalJobs(jobsData?.totalElements ?? (Array.isArray(jobsData?.content) ? jobsData.content.length : 0))
+      const parsed = readPage(jobsData)
+      setJobs(parsed.content)
+      setTotalPages(parsed.totalPages)
+      setTotalJobs(parsed.totalElements)
     } catch (err) {
       setCompany(null)
       setJobs([])
@@ -74,9 +76,10 @@ export default function CompanyDetail() {
       setLoadingJobs(true)
       const companyId = Number(id)
       const jobsData = await publicService.getCompanyJobs(companyId, targetPage, PAGE_SIZE)
-      setJobs(Array.isArray(jobsData?.content) ? jobsData.content : Array.isArray(jobsData) ? jobsData : [])
-      setTotalPages(jobsData?.totalPages ?? 1)
-      setTotalJobs(jobsData?.totalElements ?? 0)
+      const parsed = readPage(jobsData)
+      setJobs(parsed.content)
+      setTotalPages(parsed.totalPages)
+      setTotalJobs(parsed.totalElements)
     } catch (err) {
       console.error('Lỗi khi tải việc làm của công ty:', err)
     } finally {

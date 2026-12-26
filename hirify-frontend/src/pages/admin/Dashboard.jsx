@@ -14,6 +14,7 @@ import { Link } from 'react-router'
 import PageHeader from '../../components/PageHeader'
 import StatusBadge from '../../components/StatusBadge'
 import adminApi from '../../services/adminApi'
+import { readPage } from '../../utils/dataIntegrity'
 import { roleLabel } from '../../utils/status'
 import './admin-pages.css'
 
@@ -92,25 +93,24 @@ export default function AdminDashboard() {
         (Array.isArray(jobsData) ? jobsData : [])
       setJobs(jobList)
 
-      const pJobsList =
-        pendingJobsData?.content ||
-        pendingJobsData?.data?.data?.content ||
-        pendingJobsData?.data?.content ||
-        (Array.isArray(pendingJobsData) ? pendingJobsData : [])
-      setPendingJobs(pJobsList)
-
-      const pJobsTotal =
-        pendingJobsData?.totalElements ??
-        pendingJobsData?.data?.data?.totalElements ??
-        pendingJobsData?.data?.totalElements
-      setPendingJobsCount(pJobsTotal != null ? Number(pJobsTotal) : null)
+      const pJobsPayload =
+        pendingJobsData?.content
+          ? pendingJobsData
+          : pendingJobsData?.data?.data?.content
+            ? pendingJobsData.data.data
+            : pendingJobsData?.data?.content
+              ? pendingJobsData.data
+              : pendingJobsData
+      const pJobsParsed = readPage(pJobsPayload)
+      setPendingJobs(pJobsParsed.content)
+      setPendingJobsCount(pJobsParsed.totalElements)
 
       const compPayload =
         pendingCompaniesRes?.data?.data?.content
           ? pendingCompaniesRes.data.data
           : pendingCompaniesRes?.data?.data || pendingCompaniesRes?.data
-      const pCompTotal = compPayload?.totalElements ?? compPayload?.page?.totalElements
-      setPendingCompaniesCount(pCompTotal != null ? Number(pCompTotal) : null)
+      const pCompParsed = readPage(compPayload)
+      setPendingCompaniesCount(pCompParsed.totalElements)
     } catch (err) {
       setError(err?.response?.data?.message || err.message || 'Không thể tải số liệu quản trị.')
     } finally {

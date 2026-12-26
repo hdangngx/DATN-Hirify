@@ -26,29 +26,12 @@ import jobService from '../../services/jobService';
 import { fetchResumePdfBlobUrl } from '../../services/resumeFileService';
 import { useCompany } from '../../context/CompanyContext';
 import CompanyApprovalGuard from '../../components/CompanyApprovalGuard';
-import { collectPages } from '../../utils/dataIntegrity';
+import { collectPages, readPage } from '../../utils/dataIntegrity';
 import { formatExpectedSalaryVnd, getSalaryMatchDisplay } from '../../utils/salaryFormat';
 
 const PAGE_SIZE = 10;
 
-const parsePageResponse = (responseData, pageSize = PAGE_SIZE) => {
-  if (Array.isArray(responseData)) {
-    const total = responseData.length;
-    return {
-      content: responseData,
-      totalElements: total,
-      totalPages: total > 0 ? Math.ceil(total / pageSize) : 0,
-    };
-  }
-  const content = Array.isArray(responseData?.content) ? responseData.content : [];
-  const rawTotal = responseData?.totalElements ?? responseData?.page?.totalElements;
-  const rawPages = responseData?.totalPages ?? responseData?.page?.totalPages;
-  const total = Number.isFinite(Number(rawTotal)) ? Number(rawTotal) : content.length;
-  const pages = Number.isFinite(Number(rawPages))
-    ? Number(rawPages)
-    : total > 0 ? Math.ceil(total / pageSize) : 0;
-  return { content, totalElements: total, totalPages: pages };
-};
+const parsePageResponse = (responseData) => readPage(responseData);
 
 /**
  * CandidateRecommendations Component
