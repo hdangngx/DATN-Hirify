@@ -14,19 +14,6 @@ export function shouldPollHybridView(hybridView, jobStatus) {
   return isAutomationActive(hybridView?.automation)
 }
 
-export function formatMlScore100(mlScore) {
-  if (mlScore == null) return null
-  const num = Number(mlScore)
-  if (!Number.isFinite(num)) return null
-  return Math.max(0, Math.min(100, num * 100))
-}
-
-export function formatMlScoreLabel(mlScore) {
-  const scaled = formatMlScore100(mlScore)
-  if (scaled == null) return '—'
-  return `${scaled.toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 100`
-}
-
 export function getPriorityMeta(reviewPriority, analysisStatus) {
   if (analysisStatus !== 'COMPLETED') {
     return {
@@ -447,45 +434,6 @@ export function isContentHashChanged(listItem, latestView) {
   return Boolean(listHash && viewHash && listHash !== viewHash)
 }
 
-export function getThresholdComparisonMeta(mlScore, threshold) {
-  const score100 = formatMlScore100(mlScore)
-  if (score100 == null) return null
-
-  const threshold100 = formatMlScore100(threshold)
-  const scoreText = score100.toLocaleString('vi-VN', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  })
-
-  if (threshold100 == null) {
-    return {
-      score100,
-      threshold100: null,
-      scoreText,
-      thresholdText: null,
-      aboveThreshold: null,
-      label: null,
-    }
-  }
-
-  const aboveThreshold = Number(mlScore) >= Number(threshold)
-  const thresholdText = threshold100.toLocaleString('vi-VN', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  })
-
-  return {
-    score100,
-    threshold100,
-    scoreText,
-    thresholdText,
-    aboveThreshold,
-    label: aboveThreshold
-      ? `Vượt ngưỡng cảnh báo (${thresholdText})`
-      : `Dưới ngưỡng cảnh báo (${thresholdText})`,
-  }
-}
-
 export function getAiContentSummary({ analysisStatus, priorityCode, automationState } = {}) {
   if (automationState === 'PENDING') {
     return 'Tin đang chờ trong hàng đợi phân tích AI.'
@@ -507,11 +455,70 @@ export function getAiContentSummary({ analysisStatus, priorityCode, automationSt
   }
   if (analysisStatus === 'COMPLETED') {
     if (priorityCode === 'SAFE') {
-      return 'Chưa phát hiện dấu hiệu rủi ro trong nội dung tin; đây không phải kết luận chắc chắn — Admin vẫn cần kiểm tra xác minh doanh nghiệp trước khi phê duyệt.'
+      return 'Chưa phát hiện tín hiệu rủi ro đáng chú ý trong nội dung tin tuyển dụng.'
     }
     if (priorityCode === 'NEEDS_REVIEW') {
-      return 'Nội dung tin có dấu hiệu bất thường hoặc rủi ro — cần rà soát kỹ các dấu hiệu bên dưới trước khi quyết định.'
+      return 'Hệ thống phát hiện tín hiệu rủi ro hoặc dấu hiệu bất thường trong nội dung tin tuyển dụng.'
     }
   }
   return 'Tin chưa có kết quả phân tích AI cho nội dung hiện tại. Admin có thể bấm Phân tích bằng AI hoặc kiểm duyệt thủ công.'
+}
+
+export function getRuleCheckDisplay({ analysisStatus, assessment, priorityCode } = {}) {
+  if (analysisStatus !== 'COMPLETED' || !assessment) {
+    return {
+      ready: false,
+      ruleHits: [],
+      emptyMessage: 'Chưa có kết quả kiểm tra theo quy tắc.',
+      mlOnlyNote: '',
+    }
+  }
+
+  const rawHits = Array.isArray(assessment.ruleHits) ? assessment.ruleHits : []
+  const ruleHits = rawHits.map((hit) => {
+    const sev = getRuleSeverityMeta(hit.severity)
+    return {
+      key: `rule-${hit.ruleId}`,
+      ruleId: hit.ruleId,
+      label: hit.label,
+      guidance: hit.reviewGuidance || '',
+      tone: sev.tone,
+      severityLabel: sev.label,
+      countText: hit.matchCount > 1 ? `${hit.matchCount} lần` : '',
+    }
+  })
+
+  if (ruleHits.length === 0) {
+    return {
+      ready: true,
+      ruleHits: [],
+      emptyMessage: 'Không có quy tắc R01–R06 nào được kích hoạt.',
+      mlOnlyNote:
+        priorityCode === 'NEEDS_REVIEW'
+          ? 'Mô hình học máy vẫn phát hiện tín hiệu rủi ro trong nội dung tin tuyển dụng. Vui lòng rà soát thủ công trước khi quyết định.'
+          : '',
+    }
+  }
+
+  return {
+    ready: true,
+    ruleHits,
+    emptyMessage: '',
+    mlOnlyNote: '',
+  }
+}
+
+export function getSecurityScannerAlert(job) {
+  if (
+    !['MALICIOUS', 'SUSPICIOUS'].includes(job?.scannerRiskLevel) ||
+    !job?.scannerWarning
+  ) {
+    return null
+  }
+  const meta = getScannerMeta(job.scannerRiskLevel)
+  return {
+    tone: meta.tone,
+    severityLabel: meta.label,
+    warning: job.scannerWarning,
+  }
 }

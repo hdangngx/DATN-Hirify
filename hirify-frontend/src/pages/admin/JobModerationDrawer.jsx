@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock,
   Globe,
+  ListChecks,
   Loader2,
   Mail,
   MapPin,
@@ -11,6 +12,7 @@ import {
   Phone,
   RefreshCw,
   RotateCw,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   UserRound,
@@ -32,15 +34,14 @@ import {
   formatCategory,
   formatDateTime,
   formatJobType,
-  formatMlScoreLabel,
   formatSalaryRange,
   getAiContentSummary,
   getAiResultMeta,
   getAnalysisStateMeta,
   getPriorityMeta,
-  getRuleSeverityMeta,
+  getRuleCheckDisplay,
   getScannerMeta,
-  getThresholdComparisonMeta,
+  getSecurityScannerAlert,
   isAutomationActive,
   isContentHashChanged,
   sanitizeErrorMessage,
@@ -64,40 +65,6 @@ function ResultIcon({ code }) {
   return <MinusCircle size={13} aria-hidden="true" />
 }
 
-function buildContentSignals(assessment, currentJob) {
-  const items = []
-  const ruleHits = Array.isArray(assessment?.ruleHits) ? assessment.ruleHits : []
-
-  for (const hit of ruleHits) {
-    const sev = getRuleSeverityMeta(hit.severity)
-    items.push({
-      key: `rule-${hit.ruleId}`,
-      label: hit.label,
-      guidance: hit.reviewGuidance || '',
-      tone: sev.tone,
-      severityLabel: sev.label,
-      countText: hit.matchCount > 1 ? `${hit.matchCount} lần` : '',
-    })
-  }
-
-  if (
-    ['MALICIOUS', 'SUSPICIOUS'].includes(currentJob?.scannerRiskLevel) &&
-    currentJob?.scannerWarning
-  ) {
-    const scannerMeta = getScannerMeta(currentJob.scannerRiskLevel)
-    items.push({
-      key: 'scanner-warning',
-      label: 'Cảnh báo bảo mật nội dung',
-      guidance: currentJob.scannerWarning,
-      tone: scannerMeta.tone,
-      severityLabel: scannerMeta.label,
-      countText: '',
-    })
-  }
-
-  return items
-}
-
 export default function JobModerationDrawer({
   job,
   onClose,
@@ -107,7 +74,6 @@ export default function JobModerationDrawer({
   actionLoading = false,
 }) {
   const titleId = useId()
-  const gaugeLabelId = useId()
   const [currentJob, setCurrentJob] = useState(job)
   const [hybridView, setHybridView] = useState(null)
   const [loadingHybrid, setLoadingHybrid] = useState(true)
@@ -370,10 +336,6 @@ export default function JobModerationDrawer({
 
   const modelThreshold =
     assessment?.modelInfo?.threshold ?? assessment?.modelInfo?.englishThreshold
-  const thresholdMeta =
-    effectiveHybrid.analysisStatus === 'COMPLETED' && assessment
-      ? getThresholdComparisonMeta(assessment.mlScore, modelThreshold)
-      : null
 
   const aiSummaryText = getAiContentSummary({
     analysisStatus: effectiveHybrid.analysisStatus,
@@ -381,10 +343,13 @@ export default function JobModerationDrawer({
     automationState: automation?.state,
   })
 
-  const contentSignals =
-    effectiveHybrid.analysisStatus === 'COMPLETED' && assessment
-      ? buildContentSignals(assessment, currentJob)
-      : []
+  const ruleCheck = getRuleCheckDisplay({
+    analysisStatus: effectiveHybrid.analysisStatus,
+    assessment,
+    priorityCode: priorityMeta.code,
+  })
+
+  const scannerAlert = getSecurityScannerAlert(currentJob)
 
   const canAnalyze =
     hybridEnabled &&
@@ -467,7 +432,7 @@ export default function JobModerationDrawer({
             {/* 2A. Phân tích bằng AI */}
             <div className="mod-block">
               <div className="mod-block-head">
-                <h4 className="mod-block-title" id={gaugeLabelId}>
+                <h4 className="mod-block-title">
                   <Sparkles size={14} className="text-jade-700" aria-hidden="true" />
                   <span>Phân tích bằng AI</span>
                 </h4>
@@ -478,71 +443,15 @@ export default function JobModerationDrawer({
               </div>
 
               {loadingHybrid && !hybridView ? (
-                <div className="mt-2.5 space-y-2" role="status" aria-label="Đang tải kết quả phân tích AI">
-                  <div className="p26c-skel h-6 w-36" />
-                  <div className="p26c-skel h-3 w-full" />
-                </div>
+                <div
+                  className="mt-2 p26c-skel h-4 w-3/4"
+                  role="status"
+                  aria-label="Đang tải kết quả phân tích AI"
+                />
               ) : effectiveHybrid.analysisStatus === 'COMPLETED' && assessment ? (
-                <div className="mt-2.5 space-y-2.5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-2xl font-bold tracking-tight text-ink tabular-nums">
-                        {formatMlScoreLabel(assessment.mlScore)}
-                      </span>
-                      <span className="text-xs text-muted">Điểm rủi ro nội dung</span>
-                    </div>
-                    {thresholdMeta?.label && (
-                      <span
-                        className={`text-xs font-semibold tabular-nums ${
-                          thresholdMeta.aboveThreshold ? 'text-[#9a4b06]' : 'text-[#245130]'
-                        }`}
-                      >
-                        {thresholdMeta.label}
-                      </span>
-                    )}
-                  </div>
-
-                  {thresholdMeta && (
-                    <div className="mod-risk-gauge">
-                      <div
-                        className="mod-risk-track"
-                        role="meter"
-                        aria-labelledby={gaugeLabelId}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={Number(thresholdMeta.score100.toFixed(1))}
-                        aria-valuetext={`${thresholdMeta.scoreText} trên 100${
-                          thresholdMeta.label ? `, ${thresholdMeta.label}` : ''
-                        }`}
-                      >
-                        <div
-                          className={`mod-risk-fill ${
-                            priorityMeta.code === 'NEEDS_REVIEW' ? 'is-review' : 'is-safe'
-                          }`}
-                          style={{ width: `${thresholdMeta.score100}%` }}
-                        />
-                        {thresholdMeta.threshold100 != null && (
-                          <span
-                            className="mod-risk-threshold-pin"
-                            style={{ left: `${thresholdMeta.threshold100}%` }}
-                            aria-hidden="true"
-                          />
-                        )}
-                      </div>
-                      <div className="mod-risk-scale" aria-hidden="true">
-                        <span>0</span>
-                        {thresholdMeta.thresholdText != null && (
-                          <span>Ngưỡng cảnh báo: {thresholdMeta.thresholdText}</span>
-                        )}
-                        <span>100</span>
-                      </div>
-                    </div>
-                  )}
-
-                  <p className="m-0 text-xs leading-relaxed text-muted">{aiSummaryText}</p>
-                </div>
+                <p className="mt-2 mb-0 text-xs leading-relaxed text-muted">{aiSummaryText}</p>
               ) : (
-                <div className="mt-2.5 space-y-2">
+                <div className="mt-2 space-y-2">
                   <p className="m-0 text-xs leading-relaxed text-muted">{aiSummaryText}</p>
                   {(automation?.lastError || effectiveHybrid.message) &&
                     ['FAILED', 'RETRY_PENDING', 'UNAVAILABLE'].includes(analysisMeta.key) && (
@@ -554,16 +463,16 @@ export default function JobModerationDrawer({
               )}
             </div>
 
-            {/* 2B. Dấu hiệu rủi ro */}
+            {/* 2B. Kiểm tra theo quy tắc (R01–R06) & cảnh báo bảo mật nội dung tách biệt */}
             <div className="mod-block">
               <div className="mod-block-head">
                 <h4 className="mod-block-title">
-                  <AlertTriangle size={14} className="text-jade-700" aria-hidden="true" />
-                  <span>Dấu hiệu rủi ro</span>
+                  <ListChecks size={14} className="text-jade-700" aria-hidden="true" />
+                  <span>Kiểm tra theo quy tắc</span>
                 </h4>
-                {contentSignals.length > 0 && (
+                {ruleCheck.ready && ruleCheck.ruleHits.length > 0 && (
                   <span className="hybrid-badge" data-tone="warning">
-                    {contentSignals.length} dấu hiệu
+                    {ruleCheck.ruleHits.length} quy tắc
                   </span>
                 )}
               </div>
@@ -571,36 +480,67 @@ export default function JobModerationDrawer({
               <div className="mt-2 text-xs">
                 {loadingHybrid && !hybridView ? (
                   <div className="p26c-skel h-4 w-64" />
-                ) : effectiveHybrid.analysisStatus !== 'COMPLETED' || !assessment ? (
-                  <p className="m-0 text-muted">Chưa có kết quả kiểm tra dấu hiệu rủi ro.</p>
-                ) : contentSignals.length === 0 ? (
-                  <p className="m-0 flex items-center gap-2 font-medium text-[#1e5c33]">
-                    <CheckCircle2 size={14} className="shrink-0" aria-hidden="true" />
-                    <span>Không phát hiện dấu hiệu rủi ro nào trong nội dung tin tuyển dụng.</span>
-                  </p>
+                ) : !ruleCheck.ready ? (
+                  <p className="m-0 text-muted">{ruleCheck.emptyMessage}</p>
+                ) : ruleCheck.ruleHits.length === 0 ? (
+                  <div className="space-y-2">
+                    <p className="m-0 flex items-center gap-2 text-muted">
+                      <MinusCircle size={14} className="shrink-0" aria-hidden="true" />
+                      <span>{ruleCheck.emptyMessage}</span>
+                    </p>
+                    {ruleCheck.mlOnlyNote && (
+                      <div className="mod-ml-only-note" role="note">
+                        <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+                        <span>{ruleCheck.mlOnlyNote}</span>
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <ul className="mod-signal-list">
-                    {contentSignals.map((sig) => (
-                      <li key={sig.key} className="mod-signal-item">
+                    {ruleCheck.ruleHits.map((hit) => (
+                      <li key={hit.key} className="mod-signal-item">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-semibold text-ink">{sig.label}</span>
+                          <span className="inline-flex flex-wrap items-center gap-1.5 font-semibold text-ink">
+                            <code className="mod-rule-code">{hit.ruleId}</code>
+                            <span>{hit.label}</span>
+                          </span>
                           <div className="flex items-center gap-1.5">
-                            {sig.countText && (
+                            {hit.countText && (
                               <span className="text-[11px] font-medium text-muted tabular-nums">
-                                {sig.countText}
+                                {hit.countText}
                               </span>
                             )}
-                            <span className="hybrid-badge" data-tone={sig.tone}>
-                              {sig.severityLabel}
+                            <span className="hybrid-badge" data-tone={hit.tone}>
+                              {hit.severityLabel}
                             </span>
                           </div>
                         </div>
-                        {sig.guidance && (
-                          <p className="mt-1 mb-0 leading-relaxed text-muted">{sig.guidance}</p>
+                        {hit.guidance && (
+                          <p className="mt-1 mb-0 leading-relaxed text-muted">{hit.guidance}</p>
                         )}
                       </li>
                     ))}
                   </ul>
+                )}
+
+                {scannerAlert && (
+                  <div
+                    className="mod-scanner-alert"
+                    data-tone={scannerAlert.tone}
+                    role="note"
+                    data-testid="security-scanner-alert"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                        <ShieldAlert size={14} aria-hidden="true" />
+                        <span>Bộ quét bảo mật nội dung</span>
+                      </span>
+                      <span className="hybrid-badge" data-tone={scannerAlert.tone}>
+                        {scannerAlert.severityLabel}
+                      </span>
+                    </div>
+                    <p className="mt-1 mb-0 leading-relaxed">{scannerAlert.warning}</p>
+                  </div>
                 )}
               </div>
             </div>

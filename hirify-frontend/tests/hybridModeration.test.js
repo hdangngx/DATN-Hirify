@@ -4,15 +4,14 @@ import {
   compareModerationJobs,
   fetchModerationJobsPage,
   formatDateTime,
-  formatMlScore100,
-  formatMlScoreLabel,
   getAiContentSummary,
   getAiResultMeta,
   getAnalysisStateMeta,
   getPriorityMeta,
+  getRuleCheckDisplay,
   getScannerMeta,
+  getSecurityScannerAlert,
   getSummaryResultCounts,
-  getThresholdComparisonMeta,
   isAutomationActive,
   isContentHashChanged,
   sanitizeErrorMessage,
@@ -20,8 +19,6 @@ import {
 } from '../src/utils/hybridModeration.js'
 
 test('maps 2-level AI results accurately and never defaults incomplete states to SAFE', () => {
-  assert.equal(formatMlScore100(null), null)
-  assert.equal(formatMlScoreLabel(undefined), '—')
 
   const notAnalyzedPriority = getPriorityMeta('HIGH', 'NOT_ANALYZED')
   assert.equal(notAnalyzedPriority.code, 'UNSET')
@@ -293,36 +290,125 @@ test('user-facing moderation labels do not expose internal version names', () =>
   }
 })
 
-test('getThresholdComparisonMeta compares score dynamically against real API threshold', () => {
-  assert.equal(getThresholdComparisonMeta(null, 0.23), null)
-
-  const safeMeta = getThresholdComparisonMeta(0.01, 0.23)
-  assert.equal(safeMeta.aboveThreshold, false)
-  assert.equal(safeMeta.score100, 1)
-  assert.equal(safeMeta.threshold100, 23)
-  assert.match(safeMeta.label, /Dưới ngưỡng cảnh báo/i)
-
-  const reviewMeta = getThresholdComparisonMeta(0.84, 0.23)
-  assert.equal(reviewMeta.aboveThreshold, true)
-  assert.equal(reviewMeta.score100, 84)
-  assert.match(reviewMeta.label, /Vượt ngưỡng cảnh báo/i)
-})
-
-test('getAiContentSummary distinguishes content screening from company verification and keeps incomplete states non-safe', () => {
-  const safeMsg = getAiContentSummary({ analysisStatus: 'COMPLETED', priorityCode: 'SAFE' })
-  assert.match(safeMsg, /xác minh doanh nghiệp/i)
-  assert.match(safeMsg, /không phải kết luận chắc chắn/i)
-
-  const reviewMsg = getAiContentSummary({ analysisStatus: 'COMPLETED', priorityCode: 'NEEDS_REVIEW' })
-  assert.match(reviewMsg, /rà soát kỹ/i)
+test('getAiContentSummary returns concise copy and keeps incomplete states non-safe', () => {
+  assert.equal(
+    getAiContentSummary({ analysisStatus: 'COMPLETED', priorityCode: 'SAFE' }),
+    'Chưa phát hiện tín hiệu rủi ro đáng chú ý trong nội dung tin tuyển dụng.'
+  )
+  assert.equal(
+    getAiContentSummary({ analysisStatus: 'COMPLETED', priorityCode: 'NEEDS_REVIEW' }),
+    'Hệ thống phát hiện tín hiệu rủi ro hoặc dấu hiệu bất thường trong nội dung tin tuyển dụng.'
+  )
 
   for (const incomplete of [
     { automationState: 'PENDING' },
     { automationState: 'PROCESSING' },
+    { automationState: 'RETRY_PENDING' },
     { automationState: 'FAILED', analysisStatus: 'UNAVAILABLE' },
+    { automationState: 'STALE' },
+    { analysisStatus: 'DISABLED' },
     { analysisStatus: 'NOT_ANALYZED' },
   ]) {
     const msg = getAiContentSummary(incomplete)
-    assert.doesNotMatch(msg, /chưa phát hiện dấu hiệu rủi ro/i)
+    assert.doesNotMatch(msg, /chưa phát hiện tín hiệu rủi ro đáng chú ý/i)
   }
+})
+
+test('getRuleCheckDisplay handles all ML/rule combinations and incomplete states accurately', () => {
+  // 1. ML below threshold, no rules (SAFE)
+  const safeNoRules = getRuleCheckDisplay({
+    analysisStatus: 'COMPLETED',
+    assessment: { mlScore: 0.04, ruleHits: [] },
+    priorityCode: 'SAFE',
+  })
+  assert.equal(safeNoRules.ready, true)
+  assert.equal(safeNoRules.ruleHits.length, 0)
+  assert.equal(safeNoRules.emptyMessage, 'Không có quy tắc R01–R06 nào được kích hoạt.')
+  assert.equal(safeNoRules.mlOnlyNote, '')
+
+  // 2. ML above threshold, no rules (NEEDS_REVIEW)
+  const mlOnlyReview = getRuleCheckDisplay({
+    analysisStatus: 'COMPLETED',
+    assessment: { mlScore: 0.84, ruleHits: [] },
+    priorityCode: 'NEEDS_REVIEW',
+  })
+  assert.equal(mlOnlyReview.ready, true)
+  assert.equal(mlOnlyReview.ruleHits.length, 0)
+  assert.equal(mlOnlyReview.emptyMessage, 'Không có quy tắc R01–R06 nào được kích hoạt.')
+  assert.match(mlOnlyReview.mlOnlyNote, /mô hình học máy vẫn phát hiện tín hiệu rủi ro/i)
+
+  // 3. ML below threshold, rule hit triggers review
+  const ruleOnlyReview = getRuleCheckDisplay({
+    analysisStatus: 'COMPLETED',
+    assessment: {
+      mlScore: 0.08,
+      ruleHits: [
+        {
+          ruleId: 'R05',
+          severity: 'MEDIUM',
+          label: 'Lời hứa việc nhẹ lương cao',
+          reviewGuidance: 'Kiểm tra mô tả công việc và mức lương.',
+          matchCount: 1,
+        },
+      ],
+    },
+    priorityCode: 'NEEDS_REVIEW',
+  })
+  assert.equal(ruleOnlyReview.ready, true)
+  assert.equal(ruleOnlyReview.ruleHits.length, 1)
+  assert.equal(ruleOnlyReview.ruleHits[0].ruleId, 'R05')
+  assert.equal(ruleOnlyReview.ruleHits[0].countText, '')
+  assert.equal(ruleOnlyReview.mlOnlyNote, '')
+
+  // 4. ML above threshold and multiple rule hits
+  const bothReview = getRuleCheckDisplay({
+    analysisStatus: 'COMPLETED',
+    assessment: {
+      mlScore: 0.96,
+      ruleHits: [
+        { ruleId: 'R01', severity: 'HIGH', label: 'Yêu cầu đóng phí', reviewGuidance: 'Xác minh lý do thu phí.', matchCount: 2 },
+        { ruleId: 'R02', severity: 'HIGH', label: 'Yêu cầu đặt cọc', reviewGuidance: 'Cảnh báo rủi ro cọc.', matchCount: 1 },
+      ],
+    },
+    priorityCode: 'NEEDS_REVIEW',
+  })
+  assert.equal(bothReview.ready, true)
+  assert.equal(bothReview.ruleHits.length, 2)
+  assert.equal(bothReview.ruleHits[0].countText, '2 lần')
+  assert.equal(bothReview.ruleHits[0].severityLabel, 'Mức cao')
+
+  // 5. Incomplete states
+  for (const state of [
+    { analysisStatus: 'NOT_ANALYZED', assessment: null, priorityCode: 'UNSET' },
+    { analysisStatus: 'NOT_ANALYZED', assessment: { ruleHits: [] }, priorityCode: 'UNSET' },
+    { analysisStatus: 'UNAVAILABLE', assessment: null, priorityCode: 'UNSET' },
+  ]) {
+    const res = getRuleCheckDisplay(state)
+    assert.equal(res.ready, false)
+    assert.equal(res.ruleHits.length, 0)
+    assert.equal(res.emptyMessage, 'Chưa có kết quả kiểm tra theo quy tắc.')
+  }
+})
+
+test('getSecurityScannerAlert separates scanner warnings cleanly from R01-R06', () => {
+  const malicious = getSecurityScannerAlert({
+    scannerRiskLevel: 'MALICIOUS',
+    scannerWarning: 'Phát hiện dấu hiệu prompt injection trong mô tả.',
+  })
+  assert.deepEqual(malicious, {
+    tone: 'danger',
+    severityLabel: 'Rủi ro kỹ thuật cao',
+    warning: 'Phát hiện dấu hiệu prompt injection trong mô tả.',
+  })
+
+  const suspicious = getSecurityScannerAlert({
+    scannerRiskLevel: 'SUSPICIOUS',
+    scannerWarning: 'Chứa liên kết ngoài cần kiểm tra.',
+  })
+  assert.equal(suspicious.tone, 'warning')
+  assert.equal(suspicious.severityLabel, 'Cảnh báo nội dung')
+
+  assert.equal(getSecurityScannerAlert({ scannerRiskLevel: 'SAFE', scannerWarning: 'OK' }), null)
+  assert.equal(getSecurityScannerAlert({ scannerRiskLevel: 'MALICIOUS', scannerWarning: '' }), null)
+  assert.equal(getSecurityScannerAlert(null), null)
 })
