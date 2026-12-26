@@ -4,16 +4,9 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import BrandLogo from '../components/BrandLogo'
 import { useAuth } from '../context/AuthContext'
 import NotificationDropdown from '../components/NotificationDropdown'
+import { getPublicNavItems } from '../utils/publicNav'
 import './public-market.css'
 import './public-theme.css'
-
-const navItems = [
-  { to: '/', label: 'Trang chủ', end: true },
-  { to: '/jobs', label: 'Việc làm' },
-  { to: '/companies', label: 'Công ty' },
-  { to: '/candidate/cv', label: 'CV của tôi' },
-  { to: '/candidate/ai', label: 'Trợ lý nghề nghiệp' },
-]
 
 const roleLabels = {
   candidate: 'Không gian ứng viên',
@@ -27,6 +20,7 @@ export default function PublicLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const navItems = getPublicNavItems(user?.role)
   const dashboardPath = user?.role === 'admin' ? '/admin' : user?.role === 'recruiter' ? '/recruiter' : '/candidate'
 
   const handleLogout = () => {
