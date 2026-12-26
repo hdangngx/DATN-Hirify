@@ -1,6 +1,0 @@
-NAME                  IMAGE                     COMMAND                  SERVICE        CREATED          STATUS                    PORTS
-hirify-reg-backend    hirify-reg-backend        "java -jar /app/app.…"   backend        18 seconds ago   Up 11 seconds (healthy)   0.0.0.0:28081->8080/tcp
-hirify-reg-frontend   hirify-reg-frontend       "/docker-entrypoint.…"   frontend       9 minutes ago    Up 9 minutes (healthy)    0.0.0.0:25174->80/tcp
-hirify-reg-ml-v6      hirify-reg-ml-hybrid-v6   "uvicorn app:app --h…"   ml-hybrid-v6   9 minutes ago    Up 9 minutes (healthy)    127.0.0.1:28007->8006/tcp
-hirify-reg-postgres   postgres:16-alpine        "docker-entrypoint.s…"   postgres       9 minutes ago    Up 9 minutes (healthy)    0.0.0.0:25433->5432/tcp
-hirify-reg-redis      redis:7-alpine            "docker-entrypoint.s…"   redis          9 minutes ago    Up 9 minutes (healthy)    0.0.0.0:26380->6379/tcp

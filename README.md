@@ -129,22 +129,26 @@ flowchart TD
 ```text
 DATN-Hirify/
 ├── .env.example                     # Mẫu cấu hình biến môi trường cho Docker Compose
-├── .gitignore                       # Loại trừ .env, uploads, trọng số mô hình (*.pt, *.bin, ...)
+├── .gitignore                       # Loại trừ .env, uploads, trọng số mô hình, log và file tạm
 ├── docker-compose.yml               # Điều phối 5 dịch vụ full-stack (CPU mặc định)
 ├── docker-compose.gpu.yml           # Cấu hình mở rộng NVIDIA CUDA GPU cho dịch vụ ML
 ├── README.md                        # Tài liệu kỹ thuật & hướng dẫn triển khai dự án
+├── start-all.sh / start-all.bat     # Script khởi chạy nhanh đa nền tảng (Docker / Dev)
+├── run-local.sh                     # Chạy native toàn stack cho môi trường phát triển
 ├── update-dataset.sh / .ps1         # Script nạp dữ liệu mẫu PostgreSQL an toàn (UPSERT)
 ├── .github/workflows/               # CI tự động chạy test frontend & backend
 ├── hirify-frontend/                 # Ứng dụng web React 19 + Vite + Nginx
 │   ├── Dockerfile                   # Multi-stage build Node 22 -> Nginx 1.27 Alpine
 │   ├── nginx.conf                   # Cấu hình SPA fallback, reverse proxy & SSE streaming
+│   ├── public/                      # Logo thương hiệu, H-mark & favicons
 │   ├── src/                         # Mã nguồn giao diện theo từng vai trò
-│   ├── tests/                       # Unit test bằng Node.js test runner
+│   ├── tests/                       # 10 file unit test bằng Node.js test runner (39 test)
 │   └── e2e/                         # Kiểm thử đầu-cuối Playwright
 ├── hirify-backend/                  # Dịch vụ REST API Spring Boot 3.5.6 (Java 17)
 │   ├── Dockerfile                   # Multi-stage build Maven 3.9 -> Eclipse Temurin JRE 17
 │   ├── pom.xml                      # Khai báo dependencies và plugins Maven
-│   ├── db/migrations/               # Các script SQL nâng cấp schema & index an toàn
+│   ├── db/migrations/               # 8 script SQL nâng cấp schema & index an toàn
+│   ├── run-local.sh / run-local.ps1 # Chạy riêng backend với .env.local hoặc profile dev
 │   └── src/
 │       ├── main/java/com/example/jobportal/
 │       │   ├── config/              # SecurityConfig, DatabaseSchemaInitializer, DataInitializer, ...
@@ -155,21 +159,25 @@ DATN-Hirify/
 │       │   ├── security/            # JWT Filter, TokenProvider, UserPrincipal
 │       │   └── service/             # Nghiệp vụ, AI integrations & Moderation worker
 │       ├── main/resources/          # application.yml, application-dev.yml, schema.sql, data.sql
-│       └── test/                    # Bộ kiểm thử JUnit 5, Mockito & MockMvc
-├── hirify-ml-v6/                    # Dịch vụ suy luận phát hiện tin rủi ro (FastAPI + PyTorch)
+│       └── test/                    # 63 file kiểm thử JUnit 5, Mockito & MockMvc
+├── hirify-ml-v6/                    # Dịch vụ kiểm duyệt tin rủi ro Hybrid V6 (FastAPI + PyTorch)
 │   ├── Dockerfile                   # Build image Python 3.11 (PyTorch 2.8 CPU / CUDA)
-│   ├── app.py                       # FastAPI service (/health, /v6/analyze)
+│   ├── app.py                       # FastAPI service (/health, /v6/analyze, threshold = 0.23)
 │   ├── model_core.py                # Kiến trúc FullTextClassifier & sliding-window tokenization
 │   ├── risk_rules.py                # Bộ quy tắc nhận diện dấu hiệu rủi ro tiếng Việt (R01–R06)
 │   ├── models/README.md             # Hướng dẫn chuẩn bị thư mục trọng số mô hình
 │   └── tests/                       # Unit test kiểm tra logic cửa sổ trượt và bộ quy tắc
-├── hirify-ml/                       # Scaffold thử nghiệm PhoBERT riêng biệt (tắt mặc định)
-├── dataset/                         # Dữ liệu mẫu JSON/CSV/XLSX, CV PDF mẫu và SQL UPSERT
-├── scripts/e2e/                     # Tiện ích hỗ trợ môi trường kiểm thử E2E
-└── docs/                            # Tài liệu thiết kế, audit kỹ thuật và báo cáo kiểm thử
+├── dataset/                         # Bộ dữ liệu demo thiết yếu
+│   ├── HUONG_DAN_SU_DUNG.md         # Hướng dẫn nạp dữ liệu mẫu & danh sách tài khoản demo
+│   ├── cvs/pdf/                     # 20 CV PDF mẫu khớp 1-1 với 20 hồ sơ ứng viên
+│   └── sql/                         # seed_hirify_dataset_postgres.sql (UPSERT) & clean_orphaned_records.sql
+├── scripts/e2e/                     # Runner kiểm thử E2E cô lập (Docker mặc định / Native)
+└── docs/                            # Tài liệu nộp đồ án tinh gọn
+    ├── Bao_cao_DATN_Hirify_hoan_thien.pdf
+    └── TEST_SUMMARY_REPORT.md
 ```
 
-> **Lưu ý về hai thư mục ML:** `hirify-ml-v6/` là dịch vụ suy luận XLM-RoBERTa kết hợp bộ quy tắc được kích hoạt mặc định trong `docker-compose.yml`. Thư mục `hirify-ml/` là mô-đun thử nghiệm dùng `vinai/phobert-base-v2` với hợp đồng API riêng và bị tắt mặc định (`ML_MODERATION_ENABLED=false`).
+> **Lưu ý lưu trữ:** Các tài liệu nghiên cứu, mô-đun thử nghiệm PhoBERT cũ, bản xuất dữ liệu trung gian (CSV/JSON/XLSX/DOCX) và biên bản/bằng chứng kiểm thử chi tiết các đợt trước đã được sao lưu riêng ngoài repository (`DATN-Hirify-Archive`) để giữ mã nguồn gọn gàng.
 
 ---
 
@@ -316,6 +324,17 @@ docker compose ps
 ./update-dataset.sh      # macOS / Linux
 # hoặc .\update-dataset.ps1 trên Windows PowerShell
 ```
+Xem danh sách tài khoản mẫu và 20 CV PDF tương ứng tại [`dataset/HUONG_DAN_SU_DUNG.md`](dataset/HUONG_DAN_SU_DUNG.md).
+
+**Tra cứu nhanh mã OTP khi demo không cấu hình Gmail SMTP:**
+```bash
+# Liệt kê các khóa OTP đang hoạt động trong Redis (TTL 3 phút)
+docker exec -it hirify-redis redis-cli KEYS "*otp*"
+# Xem giá trị OTP theo khóa cụ thể
+docker exec -it hirify-redis redis-cli GET "<ten-key-otp>"
+# Hoặc xem nhanh trong log backend
+docker compose logs -n 50 backend | grep -i otp
+```
 
 > **Lưu ý bảo toàn dữ liệu:** Dùng `docker compose down` để dừng các container mà vẫn giữ nguyên 100% database PostgreSQL, Redis và tệp CV upload. Tuyệt đối **không** chạy `docker compose down -v` trừ khi bạn chủ động muốn xóa sạch dữ liệu volume. Nếu cổng `5173`, `8080`, `8006`, `5432` hoặc `6379` đang bận, bạn có thể đổi cổng host trực tiếp trong `.env`.
 
@@ -395,21 +414,24 @@ cd hirify-frontend && npm test && npm run build
 # 3. Kiểm thử Dịch vụ ML
 pytest -v hirify-ml-v6/tests/test_hybrid_v6.py
 
-# 4. Kiểm thử End-to-End Frontend với Playwright (khi hệ thống đã chạy)
-cd hirify-frontend && npm run test:e2e
+# 4. Kiểm thử End-to-End cô lập với Playwright (Docker Compose mặc định)
+bash scripts/e2e/run.sh
+# Hoặc chế độ native host: E2E_MODE=native bash scripts/e2e/run.sh
 ```
 
-### Kết quả kiểm thử thực tế đã xác minh (trên nhánh `feature/docker-deployment`)
+### Kết quả kiểm thử thực tế đã xác minh
+
+Chi tiết tổng hợp kiểm thử toàn hệ thống, hồi quy và trạng thái lỗi xem tại [`docs/TEST_SUMMARY_REPORT.md`](docs/TEST_SUMMARY_REPORT.md).
 
 | Hạng mục kiểm thử | Phạm vi & Môi trường | Kết quả quan sát |
 | --- | --- | --- |
-| **Backend (`mvn test`)** | 301 test unit/MockMvc/Spring Context (bao gồm `DataInitializerTest`, `HybridModerationClientTest`) | **301 chạy, 0 lỗi, 0 thất bại** *(28 test tích hợp Postgres/Live được skip có điều kiện)* |
-| **Frontend (`npm test`)** | Logic kiểm duyệt AI 2 mức, bảo vệ route theo vai trò, tính toàn vẹn dữ liệu, hoàn thiện hồ sơ, `ErrorBoundary` | **25/25 test đạt** |
-| **Dịch vụ ML (`pytest`)** | Hằng số cấu hình, cửa sổ trượt chồng lấp, quy tắc `R01–R06` và phủ định cục bộ | **3/3 test đạt** |
+| **Backend (`mvn -B test`)** | Profile `dev` (H2 cô lập), unit/MockMvc/Spring Context tests | **314 test tổng cộng: 286 PASS, 28 skipped, 0 failures, 0 errors** *(28 test tích hợp Postgres/Live skip có điều kiện)* |
+| **Frontend (`npm run test:unit`)** | Logic kiểm duyệt AI 2 mức, tách `R01–R06` & scanner, `BrandLogo`, bảo vệ route, `jobFormHelpers`, `profileCompletion`, `dataIntegrity`, `ErrorBoundary` | **39/39 test đạt** (`0 fail`, `0 skipped`) |
+| **Frontend (`npm run build`)** | Gói production Vite (`dist/`) | **PASS** (`573ms`, CSS `257.75 kB`, JS `983.89 kB`) |
+| **Dịch vụ ML (`pytest`)** | Ngưỡng `0.23`, cửa sổ trượt chồng lấp (`512/128`), quy tắc `R01–R06`, phủ định cục bộ và HTTP `503` khi thiếu trọng số | **5/5 test đạt** (`9.38s`) |
 | **Xác thực cấu hình Docker** | `docker compose config --quiet` cho cả cấu hình CPU và `docker-compose.gpu.yml` | **Hợp lệ (exit 0)** |
-| **Tích hợp toàn stack Docker** | Cả 5 container (`postgres`, `redis`, `ml-hybrid-v6`, `backend`, `frontend`) chạy thật qua Nginx reverse proxy | **5/5 container `healthy`**; bảo toàn nguyên vẹn database hiện hữu (78 tin, 44 tài khoản) |
-| **Luồng nghiệp vụ E2E qua Docker** | Đăng nhập Admin & Recruiter → Tạo tin tuyển dụng test → Worker tự động phân tích qua dịch vụ XLM-RoBERTa + Rules (`threshold = 0.03`) → Admin từ chối tin → Dọn bản ghi test | **Đạt toàn trình** (`analysisStatus: COMPLETED`, bắt chính xác `R02`, `reviewPriority: HIGH`) |
-| **Khởi tạo DB trống & Admin Bootstrap** | Stack Docker cô lập với PostgreSQL trống và bật `ADMIN_BOOTSTRAP_ENABLED=true` | Tự động tạo đủ **19 bảng**, **12 index** và tài khoản `ROLE_ADMIN` mới; đăng nhập `/api/v1/auth/me` thành công |
+| **Playwright E2E (`bash scripts/e2e/run.sh`)** | 5 container Docker cô lập + Chrome headless (không ảnh hưởng DB/volume demo) | **11 PASS, 1 skipped, 0 failed** *(25.7s; skip `live-ai.spec.js` khi không bật `E2E_LIVE_AI=1`)* |
+| **Tích hợp toàn stack & Hồi quy** | 5 container (`postgres`, `redis`, `ml-hybrid-v6`, `backend`, `frontend`) chạy thật; đã đóng `7/7` lỗi mục tiêu `DEF-FST-001`..`DEF-FST-007` (xem `docs/TEST_SUMMARY_REPORT.md`) | **Đạt tiêu chuẩn nghiệm thu** *(giữ nguyên `DEF-FST-008` về kích thước bundle JS)* |
 
 ---
 

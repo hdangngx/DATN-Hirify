@@ -1,6 +1,0 @@
-NAME                  CPU %     MEM USAGE / LIMIT     MEM %
-hirify-reg-frontend   0.00%     13.79MiB / 7.653GiB   0.18%
-hirify-reg-backend    1.73%     1.478GiB / 7.653GiB   19.31%
-hirify-reg-postgres   0.15%     78.55MiB / 7.653GiB   1.00%
-hirify-reg-redis      0.93%     19.08MiB / 7.653GiB   0.24%
-hirify-reg-ml-v6      0.30%     2.03GiB / 7.653GiB    26.52%
