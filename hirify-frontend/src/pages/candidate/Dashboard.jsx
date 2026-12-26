@@ -13,7 +13,6 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import StatusBadge from '../../components/StatusBadge'
-import candidateApi from '../../services/candidateApi'
 import applicationApi from '../../services/applicationApi'
 import { candidateService } from '../../services/candidateService'
 import { getProfileChecklist, getProfileCompletion } from '../../utils/candidateData'
@@ -142,8 +141,8 @@ export default function CandidateDashboard() {
     setRecommendations([])
     try {
       const [profileData, appPage, savedIds, resumeList] = await Promise.all([
-        candidateApi.getProfile(), applicationApi.getMyApplications(0, 5), savedJobsApi.getIds(),
-        candidateApi.getMyResumes(),
+        candidateService.getProfile(), applicationApi.getMyApplications(0, 5), savedJobsApi.getIds(),
+        candidateService.getMyResumes(),
       ])
       if (id !== requestId.current) return
       const result = readPage(appPage)

@@ -211,29 +211,6 @@ const chatApi = {
   },
 
   /**
-   * Ghi nhận đánh giá chất lượng phản hồi AI (GOOD / BAD / lý do báo sai)
-   */
-  async sendFeedback(messageId, feedback, note = '') {
-    const response = await api.post(`/chat/messages/${messageId}/feedback`, {
-      feedback,
-      note: note.trim(),
-    })
-    return response.data?.data || response.data
-  },
-
-  /**
-   * Gửi tin nhắn đồng bộ dự phòng
-   */
-  async sendMessage(message, sessionId = null, signal) {
-    const response = await api.post(
-      '/chat/message',
-      { message, sessionId },
-      { signal }
-    )
-    return response.data?.data || response.data
-  },
-
-  /**
    * Lấy danh sách các phiên trò chuyện của người dùng hiện tại
    */
   async getSessions(page = 0, size = 50) {

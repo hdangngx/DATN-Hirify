@@ -16,7 +16,7 @@ import {
 import PageHeader from '../../components/PageHeader'
 import { DashboardFormDialog } from '../../components/DashboardDialog'
 import EmptyState from '../../components/EmptyState'
-import candidateApi from '../../services/candidateApi'
+import candidateService from '../../services/candidateService'
 import { openResumePdf } from '../../services/resumeFileService'
 
 export default function CandidateCV() {
@@ -58,7 +58,7 @@ export default function CandidateCV() {
   const fetchResumes = async () => {
     try {
       setLoading(true)
-      const data = await candidateApi.getMyResumes()
+      const data = await candidateService.getMyResumes()
       setResumes(Array.isArray(data) ? data : [])
     } catch (error) {
       showNotification(
@@ -110,7 +110,7 @@ export default function CandidateCV() {
       formData.append('title', title.trim())
       formData.append('isDefault', isDefault)
 
-      await candidateApi.uploadResume(formData)
+      await candidateService.uploadResume(formData)
       showNotification('Tải CV lên thành công!', 'success')
       setShowUploadModal(false)
       resetForm()
@@ -146,7 +146,7 @@ export default function CandidateCV() {
     try {
       const target = resumes.find((r) => r.id === resumeId)
       if (!target) return
-      await candidateApi.updateResume(resumeId, {
+      await candidateService.updateResume(resumeId, {
         title: target.title,
         fileUrl: target.fileUrl,
         isDefault: true,
@@ -167,7 +167,7 @@ export default function CandidateCV() {
 
     try {
       setParsingId(resumeId)
-      const result = await candidateApi.parseResume(resumeId)
+      const result = await candidateService.parseResume(resumeId)
       setParsedData(result)
       setShowParsedModal(true)
       showNotification('Phân tích CV bằng AI thành công!', 'success')
@@ -189,7 +189,7 @@ export default function CandidateCV() {
 
     try {
       setAutofillingId(resumeId)
-      const updatedProfile = await candidateApi.autofillProfileFromCv(resumeId)
+      const updatedProfile = await candidateService.autoFillProfileFromCv(resumeId)
 
       // Cập nhật tên hiển thị trong phiên đăng nhập nếu AI trích xuất họ tên mới
       if (updatedProfile?.fullName) {
@@ -222,7 +222,7 @@ export default function CandidateCV() {
     if (isActionRunningRef.current || isAnyAiBusy) return
     if (!window.confirm('Bạn có chắc chắn muốn xóa CV này không?')) return
     try {
-      await candidateApi.deleteResume(resumeId)
+      await candidateService.deleteResume(resumeId)
       showNotification('Đã xóa CV thành công.', 'success')
       fetchResumes()
     } catch (error) {

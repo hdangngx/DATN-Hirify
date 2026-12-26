@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { collectPages, getRecruiterMetrics, countRisks, riskLevel, paginate } from '../src/utils/dataIntegrity.js'
+import { collectPages, getRecruiterMetrics, paginate } from '../src/utils/dataIntegrity.js'
 test('all pages rather than first 100', async () => {
   const rows = Array.from({length:201}, (_,i)=>({id:i+1}))
   const result = await collectPages(async (page,size)=>({content:rows.slice(page*size,(page+1)*size),totalPages:Math.ceil(rows.length/size),totalElements:rows.length}))
@@ -21,9 +21,11 @@ test('consistent recruiter metrics across all statuses', () => {
   const m=getRecruiterMetrics([{status:'PUBLISHED'},{}],rows)
   assert.equal(m.publishedJobs,1);assert.equal(m.interviewRate,50);assert.equal(m.acceptedPercent,25);assert.equal(m.pendingReviews,5)
 })
-test('unknown is not safe; filter before pagination', () => {
-  const rows=[{riskLevel:'SAFE'},{},{riskLevel:'MALICIOUS'},{riskLevel:'MALICIOUS'}]
-  assert.deepEqual(countRisks(rows),{SAFE:1,SUSPICIOUS:0,MALICIOUS:2,UNKNOWN:1})
-  const result=paginate(rows.filter(j=>riskLevel(j)==='MALICIOUS'),5,1)
-  assert.equal(result.totalElements,2);assert.equal(result.page,1);assert.equal(result.content[0].riskLevel,'MALICIOUS')
+test('paginate clamps out-of-range pages after filtering', () => {
+  const rows = [{ id: 1, tag: 'a' }, { id: 2, tag: 'b' }, { id: 3, tag: 'b' }]
+  const result = paginate(rows.filter((j) => j.tag === 'b'), 5, 1)
+  assert.equal(result.totalElements, 2)
+  assert.equal(result.totalPages, 2)
+  assert.equal(result.page, 1)
+  assert.equal(result.content[0].id, 3)
 })

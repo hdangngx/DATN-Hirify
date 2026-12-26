@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageHeader from '../../components/PageHeader'
 import Pagination from '../../components/Pagination'
-import recruiterApi from '../../services/recruiterApi'
+import jobService from '../../services/jobService'
 import { useCompany } from '../../context/CompanyContext'
 import CompanyApprovalGuard from '../../components/CompanyApprovalGuard'
 
@@ -47,7 +47,7 @@ export default function RecruiterJobs() {
       }
       const targetCompanyId = selectedCompany.companyId
       setCompanyId(targetCompanyId)
-      const jobsData = await recruiterApi.getCompanyJobs(targetCompanyId, page, pageSize)
+      const jobsData = await jobService.getCompanyJobs(targetCompanyId, page, pageSize)
       const content = jobsData?.content || (Array.isArray(jobsData) ? jobsData : [])
       setJobs(content)
       setTotalPages(jobsData?.totalPages || 1)
@@ -66,7 +66,7 @@ export default function RecruiterJobs() {
       setActionId(jobId)
       setError('')
       setSuccess('')
-      const updated = await recruiterApi.closeJob(companyId, jobId)
+      const updated = await jobService.closeJob(companyId, jobId)
       setSuccess('Đã đóng tin tuyển dụng thành công.')
       setJobs((prev) =>
         prev.map((j) => (j.id === jobId ? { ...j, status: updated.status } : j))
@@ -85,7 +85,7 @@ export default function RecruiterJobs() {
       setActionId(jobId)
       setError('')
       setSuccess('')
-      const updated = await recruiterApi.publishJob(companyId, jobId)
+      const updated = await jobService.publishJob(companyId, jobId)
       setSuccess('Đã gửi lại bài đăng tuyển dụng để kiểm duyệt.')
       setJobs((prev) =>
         prev.map((j) => (j.id === jobId ? { ...j, status: updated.status } : j))
@@ -105,7 +105,7 @@ export default function RecruiterJobs() {
       setActionId(jobId)
       setError('')
       setSuccess('')
-      await recruiterApi.deleteJob(companyId, jobId)
+      await jobService.deleteJob(companyId, jobId)
       setSuccess('Đã xóa tin tuyển dụng thành công.')
       await initCompanyAndJobs()
     } catch (err) {

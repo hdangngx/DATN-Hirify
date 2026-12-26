@@ -20,77 +20,6 @@
   color: #eff5ed;
 }
 
-.hirify-workspace .workspace-brand {
-  height: 66px;
-  flex-shrink: 0;
-  border-color: #394b3e;
-}
-
-.hirify-workspace .workspace-brand a { color: #f0f5ee; }
-.hirify-workspace .workspace-brand a > span:first-child {
-  width: 36px;
-  height: 36px;
-  background: #d1dec9;
-  border-radius: 9px;
-}
-
-.hirify-workspace .workspace-nav-body { padding: 20px 14px; }
-
-.hirify-workspace .workspace-identity {
-  padding: 10px;
-  margin-bottom: 24px;
-  background: #2d3d31;
-  border-color: #3b4e40;
-}
-
-.hirify-workspace .workspace-identity > div:first-child {
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  background: #d5e2cf;
-}
-
-.hirify-workspace .workspace-identity p:first-child { color: #f3f6f1; font-size: .875rem !important; }
-.hirify-workspace .workspace-identity p:last-child {
-  color: #c2cfc0;
-  text-transform: none;
-  letter-spacing: 0;
-}
-
-.hirify-workspace .workspace-nav-label {
-  color: #b1c1b2;
-  padding-inline: 12px;
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: .8125rem;
-}
-
-.hirify-workspace :is(.workspace-nav-body nav a, .workspace-nav-footer > *) {
-  min-block-size: 44px;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: var(--work-control);
-  color: #dfebdd;
-  font-size: .875rem !important;
-  line-height: 1.35 !important;
-  font-weight: 500;
-}
-
-.hirify-workspace :is(.workspace-nav-body nav a, .workspace-nav-footer > *):hover {
-  color: white;
-  background: #304437;
-}
-
-.hirify-workspace .workspace-nav-body nav a[aria-current="page"] {
-  background: #dce8d7;
-  color: #26382a;
-  font-weight: 600;
-  box-shadow: inset 3px 0 #6a866e;
-}
-
-.hirify-workspace .workspace-nav-footer { border-color: #394b3e; padding: 12px 14px; }
-.hirify-workspace .workspace-nav-footer > :last-child { color: #f2c7be; }
-.hirify-workspace .workspace-drawer-close { color: #e6f0e3; background: #34483a; }
 .hirify-workspace :is(.workspace-rail, .dashboard-drawer) :focus-visible {
   outline-color: #d8efd0;
   outline-offset: 2px;
@@ -107,18 +36,6 @@
   min-block-size: 66px;
   max-inline-size: 1600px;
   margin-inline: auto;
-}
-
-.hirify-workspace .workspace-toolbar .workspace-current {
-  color: var(--work-ink);
-  font-size: clamp(1rem, 2vw, 1.125rem);
-}
-
-.hirify-workspace .workspace-company-select {
-  border-color: var(--work-line);
-  background: var(--work-ground);
-  border-radius: var(--work-control);
-  box-shadow: none;
 }
 
 .hirify-workspace .workspace-main {
@@ -167,7 +84,7 @@
   line-height: 1.55 !important;
 }
 
-.hirify-workspace .workspace-page :is(.card, .soft-surface) {
+.hirify-workspace .workspace-page .card {
   min-inline-size: 0;
   border-color: var(--work-line);
   border-radius: var(--work-panel);
@@ -210,14 +127,12 @@
 
 .hirify-workspace .workspace-page .label { margin-bottom: 6px; font-size: .875rem !important; }
 
-.workspace-metrics,
-.workspace-split {
+.workspace-metrics {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
-.workspace-split { gap: 20px; align-items: start; }
 .hirify-workspace .workspace-stat { padding: 16px; }
 .hirify-workspace .workspace-stat > div > span {
   width: 36px;
@@ -262,7 +177,6 @@
 .hirify-workspace .workspace-scroll { border-radius: 9px; }
 
 .hirify-workspace .workspace-insight { background: #e7eee3; }
-.hirify-workspace .workspace-progress { border: 1px solid var(--work-line); }
 .hirify-workspace .workspace-filters { background: #fbfcfa; }
 
 .workspace-record-row {
@@ -278,10 +192,7 @@
 .workspace-cv-summary .flex { gap: 8px; }
 .workspace-cv-summary .flex > div:first-child { min-inline-size: 0; }
 .workspace-cv-row :is(h3, .btn-secondary),
-.workspace-profile-card,
 .workspace-match { overflow-wrap: anywhere; }
-.hirify-workspace .workspace-profile-card { border-block-start: 4px solid #98ad91; }
-.workspace-profile-grid > * { min-inline-size: 0; }
 .workspace-match-head { flex-wrap: wrap; }
 .workspace-match-head > div:first-child { min-inline-size: 0; }
 .workspace-match-score { margin-inline-start: auto; }
@@ -308,7 +219,6 @@
 
 @media (min-width: 1280px) {
   .workspace-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .workspace-split { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
 }
 
 @media (prefers-reduced-motion: no-preference) {

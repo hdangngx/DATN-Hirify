@@ -1,5 +1,5 @@
 import DashboardDialog from '../../components/DashboardDialog'
-import React, { useState, useEffect, useId, useRef } from 'react';
+import { useState, useEffect, useId, useRef } from 'react';
 import {
   Sparkles,
   Briefcase,
@@ -24,9 +24,6 @@ export default function CandidateRecommendations() {
   const [loading, setLoading] = useState(true);
   const latestRequest = useRef(0);
   const [error, setError] = useState(null);
-  const [page, setPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalElements, setTotalElements] = useState(0);
 
   // Filter & Search states
   const [searchTerm, setSearchTerm] = useState('');
@@ -42,7 +39,7 @@ export default function CandidateRecommendations() {
     setLoading(true);
     setError(null);
     try {
-      const response = await candidateService.getRecommendedJobs(page, 10);
+      const response = await candidateService.getRecommendedJobs(0, 10);
       if (id !== latestRequest.current) return;
       const pageData = response?.content ? response : response?.data;
       const rawContent = pageData?.content || (Array.isArray(pageData) ? pageData : []);
@@ -79,8 +76,6 @@ export default function CandidateRecommendations() {
       });
 
       setRecommendations(mappedData);
-      setTotalPages(pageData?.totalPages || 1);
-      setTotalElements(pageData?.totalElements || mappedData.length);
     } catch (err) {
       if (id !== latestRequest.current) return;
       console.error('Lỗi khi gọi API Recommendations:', err);
@@ -93,7 +88,7 @@ export default function CandidateRecommendations() {
   useEffect(() => {
     fetchRecommendations();
     return () => { latestRequest.current++; };
-  }, [page]);
+  }, []);
 
   const filteredJobs = recommendations.filter((item) => {
     const matchesSearch =

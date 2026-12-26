@@ -1,6 +1,6 @@
 import DashboardDialog from '../../components/DashboardDialog'
 import Pagination from '../../components/Pagination'
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Sparkles,
   Search,
@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import companyService from '../../services/companyService';
 import jobService from '../../services/jobService';
-import candidateService from '../../services/candidateService';
+import { fetchResumePdfBlobUrl } from '../../services/resumeFileService';
 import { useCompany } from '../../context/CompanyContext';
 import CompanyApprovalGuard from '../../components/CompanyApprovalGuard';
 import { collectPages } from '../../utils/dataIntegrity';
@@ -289,7 +289,7 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
     }
 
     try {
-      const blobUrl = await candidateService.viewResumePdf(resumeUrl);
+      const blobUrl = await fetchResumePdfBlobUrl(resumeUrl);
       clearCvBlobUrl();
       cvBlobUrlRef.current = blobUrl;
       setSelectedCvUrl(blobUrl);

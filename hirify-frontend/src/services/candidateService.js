@@ -24,11 +24,6 @@ export const candidateService = {
   // ==========================================
   // 2. QUẢN LÝ CV (RESUMES)
   // ==========================================
-  createResume: async (resumeData) => {
-    const response = await api.post('/candidate/resumes', resumeData);
-    return unwrap(response);
-  },
-
   getMyResumes: async () => {
     const response = await api.get('/candidate/resumes');
     const resumes = unwrap(response);
@@ -63,36 +58,6 @@ export const candidateService = {
   deleteResume: async (id) => {
     const response = await api.delete(`/candidate/resumes/${id}`);
     return unwrap(response);
-  },
-
-  // Xem / Tải file PDF CV qua Base64 (tránh IDM hoặc lỗi binary stream trên Windows)
-  viewResumePdf: async (storedFileName) => {
-    if (!storedFileName) throw new Error('CV chưa có tên tệp định danh.');
-    let cleanFileName = '';
-    try {
-      const url = new URL(storedFileName, window.location.origin);
-      cleanFileName = url.pathname.split('/').filter(Boolean).pop() || '';
-    } catch {
-      cleanFileName = String(storedFileName).split('/').filter(Boolean).pop() || '';
-    }
-    if (!cleanFileName.toLowerCase().endsWith('.pdf') && !cleanFileName.includes('.')) {
-      cleanFileName = `${cleanFileName}.pdf`;
-    }
-    const response = await api.get(`/resumes/files/${cleanFileName}`, {
-      params: { base64: true },
-    });
-    const data = unwrap(response);
-
-    if (data?.base64) {
-      const binaryString = atob(data.base64);
-      const bytes = new Uint8Array(binaryString.length);
-      for (let i = 0; i < binaryString.length; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
-      }
-      const blob = new Blob([bytes], { type: data.contentType || 'application/pdf' });
-      return URL.createObjectURL(blob);
-    }
-    throw new Error('Không thể tạo luồng xem trước tệp CV.');
   },
 
   // AI CV Parsing & Tự động điền Profile

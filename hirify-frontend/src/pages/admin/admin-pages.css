@@ -412,13 +412,6 @@
 /* ══════════════════════════════════════════
    AI RISK TRUST SCORE METER
    ══════════════════════════════════════════ */
-.admin-ui-risk-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 120px;
-}
-
 .admin-ui-trust-track {
   height: 5px;
   width: 100%;
@@ -816,27 +809,6 @@
   }
 }
 
-.hybrid-score-track {
-  height: 5px;
-  width: 100%;
-  max-width: 120px;
-  border-radius: 99px;
-  background: #e7ece4;
-  overflow: hidden;
-}
-
-.hybrid-score-fill {
-  height: 100%;
-  border-radius: 99px;
-  transition: width 260ms var(--admin-ui-ease);
-}
-
-.hybrid-score-fill.is-review,
-.hybrid-score-fill.is-high,
-.hybrid-score-fill.is-elevated { background: #d97706; }
-.hybrid-score-fill.is-safe,
-.hybrid-score-fill.is-standard { background: #2f6f44; }
-
 /* Right Inspection Drawer */
 .hybrid-drawer-shell {
   display: flex;
@@ -853,18 +825,6 @@
   border-bottom: 1px solid var(--admin-ui-line);
   background: #fafaf6;
   padding: 16px 20px;
-}
-
-.hybrid-drawer-actions {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding: 12px 20px;
-  border-bottom: 1px solid var(--admin-ui-line);
-  background: #ffffff;
 }
 
 .hybrid-drawer-body {
@@ -987,8 +947,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hybrid-stat-card,
-  .hybrid-score-fill {
+  .hybrid-stat-card {
     transition: none;
   }
 }

@@ -44,14 +44,6 @@ export function getRecruiterMetrics(jobs, applications) {
     processedPercent: percent(interview + accepted + rejected) }
 }
 
-export function riskLevel(job) {
-  return ['SAFE', 'SUSPICIOUS', 'MALICIOUS'].includes(job?.riskLevel) ? job.riskLevel : 'UNKNOWN'
-}
-export function countRisks(jobs) {
-  const counts = { SAFE: 0, SUSPICIOUS: 0, MALICIOUS: 0, UNKNOWN: 0 }
-  for (const job of jobs) counts[riskLevel(job)]++
-  return counts
-}
 export function paginate(items, page, size) {
   const totalElements = items.length
   const totalPages = Math.ceil(totalElements / size)

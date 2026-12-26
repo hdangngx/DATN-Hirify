@@ -281,8 +281,6 @@ function DashboardShell({ companyState = null }) {
   const currentLabel = currentItem?.label || 'Không gian làm việc'
   const hasCompany = Boolean(companyState?.company && companyState?.company?.companyId)
   const currentCompanyStatus = companyState?.companyStatus || (!hasCompany ? 'NO_COMPANY' : 'PENDING')
-  const isCompanyApproved = currentCompanyStatus === 'APPROVED'
-  const isCompanyRejected = currentCompanyStatus === 'REJECTED'
   const isAdmin = user?.role === 'admin'
 
   const quickTabPaths = mobileTabRoutes[user?.role] || []

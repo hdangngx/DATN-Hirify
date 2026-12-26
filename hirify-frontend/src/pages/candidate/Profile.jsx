@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import candidateApi from '../../services/candidateApi'
+import candidateService from '../../services/candidateService'
 import { getProfileChecklist, getProfileCompletion } from '../../utils/candidateData'
 import {
   formatExpectedSalaryVnd,
@@ -135,9 +135,9 @@ export default function CandidateProfile() {
     setLoadError('')
     try {
       const [profileData, skillsData, resumeList] = await Promise.all([
-        candidateApi.getProfile(),
-        candidateApi.getSkills(),
-        candidateApi.getMyResumes(),
+        candidateService.getProfile(),
+        candidateService.getAllSkills(),
+        candidateService.getMyResumes(),
       ])
       if (id !== loadRequest.current) return
       if (!profileData) throw new Error('Không nhận được hồ sơ ứng viên.')
@@ -261,7 +261,7 @@ export default function CandidateProfile() {
         portfolioUrl: portfolioUrl.trim(),
         skillIds: selectedSkillIds,
       }
-      const updatedProfile = await candidateApi.updateProfile(requestData)
+      const updatedProfile = await candidateService.updateProfile(requestData)
       if (updatedProfile) {
         setProfile(updatedProfile)
         syncFormFromProfile(updatedProfile)
