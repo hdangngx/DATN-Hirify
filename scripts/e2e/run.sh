@@ -1,30 +1,125 @@
 #!/usr/bin/env bash
 # Never source .env.local or connect to an existing database/stack. Preserve run artifacts.
 set -euo pipefail
+CALLER_PWD="$(pwd)"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export E2E_RUN_DIR="$(mktemp -d "${TMPDIR:-/tmp}/hirify-e2e.XXXXXX")"
 export PLAYWRIGHT_JSON_OUTPUT_NAME="$E2E_RUN_DIR/results.json"
 E2E_MODE="${E2E_MODE:-docker}"
 echo "Isolated E2E artifacts ($E2E_MODE mode): $E2E_RUN_DIR"
 
+normalize_abs_path() {
+  local raw="$1"
+  local base="$2"
+  python3 - "$raw" "$base" <<'PY'
+import os, sys
+raw, base = sys.argv[1], sys.argv[2]
+raw = os.path.expanduser(raw)
+if os.path.isabs(raw):
+    print(os.path.abspath(raw), end="")
+else:
+    print(os.path.abspath(os.path.join(base, raw)), end="")
+PY
+}
+
+has_valid_ml_weights() {
+  local dir="$1"
+  [[ -n "$dir" \
+    && -f "$dir/best_model.pt" \
+    && -f "$dir/encoder_config/config.json" \
+    && -f "$dir/tokenizer/tokenizer_config.json" ]]
+}
+
 resolve_ml_model_dir() {
-  local dir="${HIRIFY_ML_V6_MODEL_HOST_PATH:-}"
-  if [[ -z "$dir" ]]; then
-    if [[ -f "$ROOT/hirify-ml-v6/models/hirify_emscad_virecax_fulltext/full/best_model.pt" ]]; then
-      dir="$ROOT/hirify-ml-v6/models/hirify_emscad_virecax_fulltext/full"
-    elif [[ -f "$ROOT/.env" ]]; then
-      local raw_path
-      raw_path="$(grep -E '^HIRIFY_ML_V6_MODEL_HOST_PATH=' "$ROOT/.env" | head -n1 | cut -d= -f2- | tr -d '"' | tr -d "'" || true)"
-      if [[ -n "$raw_path" ]]; then
-        if [[ "$raw_path" = /* ]]; then
-          dir="$raw_path"
-        else
-          dir="$(cd "$ROOT" && cd "$raw_path" && pwd)"
-        fi
+  local env_dir="${HIRIFY_ML_V6_MODEL_HOST_PATH:-${HIRIFY_MODEL_DIR:-}}"
+  if [[ -n "$env_dir" ]]; then
+    if [[ "$env_dir" = /* ]]; then
+      normalize_abs_path "$env_dir" "$ROOT"
+    else
+      local from_caller from_root
+      from_caller="$(normalize_abs_path "$env_dir" "$CALLER_PWD")"
+      from_root="$(normalize_abs_path "$env_dir" "$ROOT")"
+      if [[ -e "$from_caller" ]]; then
+        printf '%s' "$from_caller"
+      else
+        printf '%s' "$from_root"
       fi
     fi
+    return 0
   fi
-  printf '%s' "$dir"
+
+  local default_dir="$ROOT/hirify-ml-v6/models/hirify_emscad_virecax_fulltext/full"
+  if has_valid_ml_weights "$default_dir"; then
+    printf '%s' "$default_dir"
+    return 0
+  fi
+
+  if [[ -f "$ROOT/.env" ]]; then
+    local raw_path
+    raw_path="$(grep -E '^HIRIFY_ML_V6_MODEL_HOST_PATH=' "$ROOT/.env" | head -n1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//" || true)"
+    if [[ -n "$raw_path" ]]; then
+      normalize_abs_path "$raw_path" "$ROOT"
+      return 0
+    fi
+  fi
+
+  printf '%s' ""
+}
+
+wait_for_services() {
+  python3 - <<'PY'
+import json, os, time, urllib.error, urllib.request
+
+api_url = os.environ['E2E_API_URL'] + '/api/v1/jobs'
+web_url = os.environ['E2E_WEB_URL']
+ml_url = os.environ['E2E_ML_URL'] + '/health'
+expect_ready = os.environ.get('E2E_ML_EXPECT_READY', '1') != '0'
+
+for url in (api_url, web_url):
+    for _ in range(180):
+        try:
+            with urllib.request.urlopen(url, timeout=2) as resp:
+                if resp.status == 200:
+                    break
+        except Exception:
+            time.sleep(1)
+    else:
+        raise SystemExit('Service did not become ready: ' + url)
+
+for _ in range(180):
+    status = None
+    body = {}
+    try:
+        with urllib.request.urlopen(ml_url, timeout=2) as resp:
+            status = resp.status
+            body = json.loads(resp.read().decode('utf-8'))
+    except urllib.error.HTTPError as err:
+        status = err.code
+        try:
+            body = json.loads(err.read().decode('utf-8'))
+        except Exception:
+            body = {}
+    except Exception:
+        time.sleep(1)
+        continue
+
+    ml_state = body.get('status')
+    if status == 200 and ml_state == 'ready':
+        break
+    if status == 503 and ml_state == 'loading':
+        time.sleep(1)
+        continue
+    if status == 503 and ml_state == 'unavailable':
+        if not expect_ready:
+            break
+        raise SystemExit(
+            'Hybrid V6 reported unavailable while weights were expected: '
+            + str(body.get('detail', ''))
+        )
+    time.sleep(1)
+else:
+    raise SystemExit('Hybrid V6 did not reach expected state: ' + ml_url)
+PY
 }
 
 if [[ "$E2E_MODE" == "docker" ]]; then
@@ -52,14 +147,15 @@ PY
 
   # Resolve model weights directory without sourcing .env.local or secrets
   E2E_ML_MODEL_HOST_PATH="$(resolve_ml_model_dir)"
-  if [[ -z "$E2E_ML_MODEL_HOST_PATH" || ! -f "$E2E_ML_MODEL_HOST_PATH/best_model.pt" ]]; then
-    echo "Missing ML model weights (best_model.pt). Set HIRIFY_ML_V6_MODEL_HOST_PATH before running." >&2
+  if ! has_valid_ml_weights "$E2E_ML_MODEL_HOST_PATH"; then
+    echo "Missing ML model weights (best_model.pt, encoder_config/config.json, tokenizer/tokenizer_config.json) at: ${E2E_ML_MODEL_HOST_PATH:-<unset>}. Set HIRIFY_ML_V6_MODEL_HOST_PATH before running." >&2
     exit 1
   fi
+  export E2E_ML_EXPECT_READY=1
 
   cat > "$E2E_RUN_DIR/e2e.env" <<EOF
 HIRIFY_CONTAINER_PREFIX=$E2E_PROJECT
-HIRIFY_ML_V6_MODEL_HOST_PATH=$E2E_ML_MODEL_HOST_PATH
+HIRIFY_ML_V6_MODEL_HOST_PATH="$E2E_ML_MODEL_HOST_PATH"
 POSTGRES_DB=hirify_e2e_db
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=e2e-isolated-pg-pass
@@ -92,18 +188,7 @@ EOF
 
   docker compose --project-name "$E2E_PROJECT" --env-file "$E2E_RUN_DIR/e2e.env" -f "$ROOT/docker-compose.yml" up -d "${BUILD_FLAG[@]}" > "$E2E_RUN_DIR/compose-up.log" 2>&1
 
-  python3 - <<'PY'
-import time, urllib.request, os
-for url in (os.environ['E2E_API_URL'] + '/api/v1/jobs', os.environ['E2E_WEB_URL'], os.environ['E2E_ML_URL'] + '/health'):
-    for _ in range(180):
-        try:
-            urllib.request.urlopen(url, timeout=2)
-            break
-        except Exception:
-            time.sleep(1)
-    else:
-        raise SystemExit('Service did not become ready: ' + url)
-PY
+  wait_for_services
 
   cd "$ROOT/hirify-frontend"
   node node_modules/@playwright/test/cli.js test "$@"
@@ -129,6 +214,17 @@ for port in (55437, 56387, 18087, 18088, 5178, 18091, 18025):
     with socket.socket() as s:
         s.bind(('127.0.0.1', port))
 PY
+
+# Resolve model path BEFORE changing directory so relative paths match CALLER_PWD / ROOT.
+E2E_ML_MODEL_HOST_PATH="$(resolve_ml_model_dir)"
+if has_valid_ml_weights "$E2E_ML_MODEL_HOST_PATH"; then
+  export E2E_ML_EXPECT_READY=1
+  E2E_NATIVE_MODEL_DIR="$E2E_ML_MODEL_HOST_PATH"
+else
+  export E2E_ML_EXPECT_READY=0
+  E2E_NATIVE_MODEL_DIR="$E2E_RUN_DIR/missing-ml-weights"
+fi
+
 pids=()
 pg_started=false
 cleanup_native() {
@@ -147,10 +243,7 @@ python3 "$ROOT/scripts/e2e/smtp_sink.py" > "$E2E_RUN_DIR/smtp.log" 2>&1 &
 pids+=("$!")
 (
   cd "$ROOT/hirify-ml-v6"
-  E2E_ML_MODEL_HOST_PATH="$(resolve_ml_model_dir)"
-  if [[ -n "$E2E_ML_MODEL_HOST_PATH" ]]; then
-    export HIRIFY_MODEL_DIR="$E2E_ML_MODEL_HOST_PATH"
-  fi
+  export HIRIFY_MODEL_DIR="$E2E_NATIVE_MODEL_DIR"
   export HIRIFY_DEVICE=cpu HF_HUB_OFFLINE=1
   exec python3 -m uvicorn app:app --host 127.0.0.1 --port 18091
 ) > "$E2E_RUN_DIR/ml.log" 2>&1 &
@@ -172,17 +265,8 @@ pids+=("$!")
   exec node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5178 --strictPort
 ) > "$E2E_RUN_DIR/frontend.log" 2>&1 &
 pids+=("$!")
-python3 - <<'PY'
-import time, urllib.request, os
-for url in (os.environ['E2E_API_URL']+'/api/v1/jobs', os.environ['E2E_WEB_URL'], os.environ['E2E_ML_URL']+'/health'):
-    for attempt in range(180):
-        try:
-            urllib.request.urlopen(url, timeout=2)
-            break
-        except Exception:
-            time.sleep(1)
-    else:
-        raise SystemExit('Service did not become ready: '+url)
-PY
+
+wait_for_services
+
 cd "$ROOT/hirify-frontend"
 node node_modules/@playwright/test/cli.js test "$@"

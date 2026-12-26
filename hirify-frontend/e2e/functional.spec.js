@@ -229,9 +229,12 @@ test('AI-01 missing provider configuration, deterministic matching, real ML 503 
   const matches = unwrap(await call(request, 'GET', '/candidate/recommendations', candidate))
   expect(matches.content.some(match => match.job.id === job.id && match.matchScore >= 0 && match.matchScore <= 100)).toBe(true)
   await call(request, 'GET', `/recruiter/companies/${companyId}/jobs/${job.id}/recommended-candidates`, recruiter)
+  const expectReady = process.env.E2E_ML_EXPECT_READY !== '0'
   const health = await request.get(`${process.env.E2E_ML_URL}/health`)
   const healthBody = await health.json()
-  if (health.status() === 200 && healthBody.status === 'ready') {
+  if (expectReady) {
+    expect(health.status()).toBe(200)
+    expect(healthBody.status).toBe('ready')
     expect(healthBody.model_info?.threshold).toBe(0.23)
     expect(healthBody.model_info?.automated_action_allowed).toBe(false)
     const analyzeRes = await request.post(`${process.env.E2E_ML_URL}/v6/analyze`, {
@@ -243,7 +246,7 @@ test('AI-01 missing provider configuration, deterministic matching, real ML 503 
     expect(analyzeBody.automated_action_allowed).toBe(false)
   } else {
     expect(health.status()).toBe(503)
-    expect(['unavailable', 'loading']).toContain(healthBody.status)
+    expect(healthBody.status).toBe('unavailable')
     const unavailable = await request.post(`${process.env.E2E_ML_URL}/v6/analyze`, { data: { text: 'Java developer' } })
     expect(unavailable.status()).toBe(503)
   }
