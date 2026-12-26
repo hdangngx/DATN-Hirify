@@ -205,7 +205,8 @@
 }
 
 .candidate-profile-name,
-.workspace-shell .workspace-page .candidate-profile-name {
+.workspace-shell .workspace-page .candidate-profile-name,
+.workspace-shell .workspace-page h1.candidate-profile-name {
   margin: 0;
   font-size: clamp(1.45rem, 3.2vw, 2.15rem);
   font-weight: 700;

@@ -32,7 +32,7 @@
   line-height: 1.55;
 }
 
-.workspace-shell .workspace-page :is(h1, h2, h3, h4):not(.candidate-dash-welcome-title) {
+.workspace-shell .workspace-page :is(h1, h2, h3, h4):not(.candidate-dash-welcome-title, .candidate-profile-name) {
   color: var(--work-ink);
   letter-spacing: -0.025em;
   text-wrap: balance;

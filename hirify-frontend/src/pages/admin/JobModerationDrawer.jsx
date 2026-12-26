@@ -40,7 +40,6 @@ import {
   getAnalysisStateMeta,
   getPriorityMeta,
   getRuleCheckDisplay,
-  getScannerMeta,
   getSecurityScannerAlert,
   isAutomationActive,
   isContentHashChanged,
@@ -332,7 +331,6 @@ export default function JobModerationDrawer({
   )
   const assessment = hybridView?.assessment || null
   const automation = effectiveHybrid.automation || null
-  const scannerMeta = getScannerMeta(currentJob.scannerRiskLevel)
 
   const modelThreshold =
     assessment?.modelInfo?.threshold ?? assessment?.modelInfo?.englishThreshold
@@ -891,13 +889,6 @@ export default function JobModerationDrawer({
                     <dt className="hybrid-kv-label">nextAttemptAt / lastErrorCode</dt>
                     <dd className="hybrid-kv-val font-mono text-xs font-normal">
                       {formatDateTime(automation?.nextAttemptAt)} · {automation?.lastErrorCode || '—'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="hybrid-kv-label">Heuristic scanner</dt>
-                    <dd className="hybrid-kv-val text-xs">
-                      {scannerMeta.label}
-                      {currentJob.scannerTrustScore != null ? ` (${currentJob.scannerTrustScore}%)` : ''}
                     </dd>
                   </div>
                 </dl>
