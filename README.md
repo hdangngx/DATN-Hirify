@@ -425,11 +425,12 @@ Chi tiết tổng hợp kiểm thử toàn hệ thống, hồi quy và trạng t
 
 | Hạng mục kiểm thử | Phạm vi & Môi trường | Kết quả quan sát |
 | --- | --- | --- |
-| **Backend (`mvn -B test`)** | Profile `dev` (H2 cô lập), unit/MockMvc/Spring Context tests | **314 chạy, 0 lỗi, 0 thất bại** *(28 test tích hợp Postgres/Live được skip có điều kiện)* |
+| **Backend (`mvn -B test`)** | Profile `dev` (H2 cô lập), unit/MockMvc/Spring Context tests | **314 test tổng cộng: 286 PASS, 28 skipped, 0 failures, 0 errors** *(28 test tích hợp Postgres/Live skip có điều kiện)* |
 | **Frontend (`npm run test:unit`)** | Logic kiểm duyệt AI 2 mức, tách `R01–R06` & scanner, `BrandLogo`, bảo vệ route, `jobFormHelpers`, `profileCompletion`, `dataIntegrity`, `ErrorBoundary` | **39/39 test đạt** (`0 fail`, `0 skipped`) |
 | **Frontend (`npm run build`)** | Gói production Vite (`dist/`) | **PASS** (`573ms`, CSS `257.75 kB`, JS `983.89 kB`) |
 | **Dịch vụ ML (`pytest`)** | Ngưỡng `0.23`, cửa sổ trượt chồng lấp (`512/128`), quy tắc `R01–R06`, phủ định cục bộ và HTTP `503` khi thiếu trọng số | **5/5 test đạt** (`9.38s`) |
 | **Xác thực cấu hình Docker** | `docker compose config --quiet` cho cả cấu hình CPU và `docker-compose.gpu.yml` | **Hợp lệ (exit 0)** |
+| **Playwright E2E (`bash scripts/e2e/run.sh`)** | 5 container Docker cô lập + Chrome headless (không ảnh hưởng DB/volume demo) | **11 PASS, 1 skipped, 0 failed** *(25.7s; skip `live-ai.spec.js` khi không bật `E2E_LIVE_AI=1`)* |
 | **Tích hợp toàn stack & Hồi quy** | 5 container (`postgres`, `redis`, `ml-hybrid-v6`, `backend`, `frontend`) chạy thật; đã đóng `7/7` lỗi mục tiêu `DEF-FST-001`..`DEF-FST-007` (xem `docs/TEST_SUMMARY_REPORT.md`) | **Đạt tiêu chuẩn nghiệm thu** *(giữ nguyên `DEF-FST-008` về kích thước bundle JS)* |
 
 ---

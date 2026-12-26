@@ -10,12 +10,13 @@
 
 | Thành phần | Lệnh kiểm thử | Kết quả | Ghi chú |
 | --- | --- | --- | --- |
-| **Backend (Spring Boot)** | `cd hirify-backend && mvn -B test -Dspring.profiles.active=dev` | **314 chạy, 0 lỗi, 0 thất bại** *(28 bỏ qua có điều kiện)* | Unit, Mockito, MockMvc và Spring Context trên H2 cô lập; 28 test bỏ qua là các test tích hợp PostgreSQL/Live ML yêu cầu cấu hình môi trường riêng. |
+| **Backend (Spring Boot)** | `cd hirify-backend && mvn -B test -Dspring.profiles.active=dev` | **314 test tổng cộng: 286 PASS, 28 skipped, 0 failures, 0 errors** | Unit, Mockito, MockMvc và Spring Context trên H2 cô lập; 28 test bỏ qua là các test tích hợp PostgreSQL/Live ML yêu cầu cấu hình môi trường riêng. |
 | **Frontend (Unit tests)** | `cd hirify-frontend && npm run test:unit` | **39/39 PASS** (`0 fail`, `0 skipped`) | Kiểm tra điều hướng theo vai trò, `BrandLogo`, kiểm duyệt AI 2 mức, tách `R01–R06` và bộ quét bảo mật, `jobFormHelpers`, `profileCompletion`, `dataIntegrity`, `ErrorBoundary`. |
 | **Frontend (Production Build)** | `cd hirify-frontend && npm run build` | **PASS** (`573ms`) | `vite build` tạo gói production hoàn chỉnh (`dist/index.html` 0.79 kB, CSS `257.75 kB`, JS `983.89 kB`). |
 | **Hybrid V6 ML (`pytest`)** | `python3 -m pytest -v hirify-ml-v6/tests/test_hybrid_v6.py` | **5/5 PASS** (`9.38s`) | Hằng số cấu hình & ngưỡng `0.23`, quy tắc `R01–R06`, phủ định cục bộ & phí do doanh nghiệp chi trả, Sliding Window (`512/128`), phản hồi `503` khi thiếu trọng số. |
 | **Docker Compose Config** | `docker compose config --quiet` (CPU & `docker-compose.gpu.yml`) | **Hợp lệ (exit 0)** | Cả hai cấu hình CPU mặc định và GPU override hợp lệ. |
-| **Cú pháp script & E2E spec** | `bash -n` các script khởi động/E2E & `node --check hirify-frontend/e2e/functional.spec.js` | **PASS** | Đã sửa tương thích E2E với Hybrid V6 (`threshold = 0.23`, `uvicorn app:app`, trạng thái `unavailable`/`loading` + HTTP `503`). |
+| **Playwright E2E (Docker cô lập)** | `bash scripts/e2e/run.sh` (5 container cô lập, Chrome headless) | **11 PASS, 1 skipped** *(live Gemini AI khi không bật `E2E_LIVE_AI=1`)* | Toàn bộ 11 luồng Auth/OTP, RBAC, Redis timeout 503, công ty, duyệt tin, CV PDF, ứng tuyển, phỏng vấn, thông báo, Hybrid V6 (`threshold = 0.23`), giao diện 3 vai trò đạt (`25.7s`); bảo toàn nguyên vẹn DB & volume demo. |
+| **Cú pháp script & E2E spec** | `bash -n` các script khởi động/E2E & `node --check hirify-frontend/e2e/functional.spec.js` | **PASS** | Đã chuẩn hóa xử lý đường dẫn tương đối (`CALLER_PWD` / `$ROOT/.env` / Unicode) và đồng bộ cơ chế chờ Hybrid V6 với kịch bản HTTP `503`. |
 
 ---
 
@@ -43,4 +44,4 @@ Ngoài ra, trong đợt hồi quy đã xử lý dứt điểm `TransientObjectEx
 - Giữ nguyên toàn bộ **unit test**, **integration test**, **E2E spec**, `JobModerationGateway` và **8 migration SQL**.
 - Giữ nguyên **Hybrid V6** (XLM-RoBERTa Full-text, Sliding Window `512/128`, ngưỡng `0.23`, quy tắc `R01–R06`, kiểm tra doanh nghiệp `R07–R08`).
 - Giữ nguyên toàn bộ **20 tệp CV PDF** tương ứng 1-1 với 20 hồ sơ ứng viên mẫu trong `dataset/sql/seed_hirify_dataset_postgres.sql`.
-- Chưa chạy lại `bash scripts/e2e/run.sh` trong bước tinh gọn này do tránh tốn thời gian build lại toàn bộ 5 Docker image và sử dụng tài nguyên máy; cấu hình và spec E2E đã được kiểm tra cú pháp và cập nhật khớp hợp đồng Hybrid V6.
+- Đã chạy thực tế `bash scripts/e2e/run.sh` trên môi trường Docker cô lập hoàn toàn: **11 PASS, 1 skipped (`live-ai.spec.js`), 0 failed** (`25.7s`), đối chiếu DB demo giữ nguyên (`users=57`, `jobs=97`, `applications=139`) và không để lại container/volume tạm.
