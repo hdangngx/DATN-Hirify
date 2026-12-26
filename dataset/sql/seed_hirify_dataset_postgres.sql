@@ -1361,6 +1361,12 @@ INSERT INTO interviews (id, application_id, interview_time, location_or_link, in
    'https://teams.microsoft.com/l/meetup-join/fptsoftware-techlead-interview', 
    'Ban Giám đốc Công nghệ FPT Software & Project Director', 
    'Phỏng vấn vòng cuối vị trí Tech Lead: Đánh giá năng lực thiết kế High-Level Architecture, kiến trúc phân tán chịu tải cao (High Concurrency), Apache Kafka, Microservices và kỹ năng quản lý đội ngũ kỹ sư.', 
+   'SCHEDULED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+
+  (4, (SELECT id FROM applications WHERE job_id = 1 AND candidate_id = 16 LIMIT 1), TIMESTAMP '2026-12-28 14:00:00', 
+   'https://meet.google.com/hif-fpt-java-backend', 
+   'Hội đồng Tuyển dụng Backend FPT Software (Tech Lead & HR)', 
+   'Phỏng vấn kỹ thuật vị trí Java Backend Developer: Trao đổi về Java 17, Spring Boot, Microservices, PostgreSQL/MySQL và kinh nghiệm triển khai hệ thống thực tế.', 
    'SCHEDULED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT (id) DO UPDATE SET
   application_id = EXCLUDED.application_id,
