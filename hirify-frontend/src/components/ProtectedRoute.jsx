@@ -1,4 +1,5 @@
 import { Navigate, useLocation } from 'react-router'
+import BrandLogo from './BrandLogo'
 import { useAuth } from '../context/AuthContext'
 import { getDashboardPath } from '../utils/authRoutes'
 
@@ -8,8 +9,9 @@ export default function ProtectedRoute({ role, children }) {
 
   if (isAuthLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f6f7f4]">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#d8ddd3] border-t-[#AEB8A0]" />
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#f6f7f4]" role="status" aria-label="Đang tải dữ liệu">
+        <BrandLogo variant="icon" tone="default" size="lg" to={null} alt="" />
+        <div className="h-7 w-7 animate-spin rounded-full border-4 border-[#d8ddd3] border-t-[#475142]" aria-hidden="true" />
       </div>
     )
   }
