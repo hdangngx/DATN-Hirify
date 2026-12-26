@@ -24,6 +24,7 @@ import PageHeader from '../../components/PageHeader'
 import Pagination from '../../components/Pagination'
 import StatusBadge from '../../components/StatusBadge'
 import adminApi from '../../services/adminApi'
+import { sanitizeJobActionError } from '../../utils/jobManagementHelpers'
 import {
   fetchModerationJobsPage,
   formatCategory,
@@ -115,7 +116,7 @@ export default function AdminJobs() {
   const showToast = useCallback((message, type = 'success') => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
     setToast({ message, type })
-    toastTimerRef.current = setTimeout(() => setToast(null), 3500)
+    toastTimerRef.current = setTimeout(() => setToast(null), type === 'error' ? 6000 : 3500)
   }, [])
 
   useEffect(() => () => {
@@ -312,7 +313,7 @@ export default function AdminJobs() {
       }
       await refreshAll({ silent: true })
     } catch (err) {
-      showToast(err.response?.data?.message || 'Không thể xóa bài đăng', 'error')
+      showToast(sanitizeJobActionError(err, 'Không thể xóa bài đăng.'), 'error')
     } finally {
       setActionLoading(false)
     }

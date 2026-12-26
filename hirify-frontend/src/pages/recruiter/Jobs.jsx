@@ -7,12 +7,14 @@ import Pagination from '../../components/Pagination'
 import jobService from '../../services/jobService'
 import { useCompany } from '../../context/CompanyContext'
 import CompanyApprovalGuard from '../../components/CompanyApprovalGuard'
+import { sanitizeJobActionError } from '../../utils/jobManagementHelpers'
 
 export default function RecruiterJobs() {
   const { company: selectedCompany, isApproved, reload } = useCompany()
   const [jobs, setJobs] = useState([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const [actionError, setActionError] = useState('')
   const [success, setSuccess] = useState('')
   const [actionId, setActionId] = useState(null)
   const [companyId, setCompanyId] = useState(null)
@@ -28,7 +30,7 @@ export default function RecruiterJobs() {
   async function initCompanyAndJobs() {
     try {
       setLoading(true)
-      setError('')
+      setLoadError('')
       if (!isApproved) {
         setJobs([])
         setCompanyId(selectedCompany?.companyId || null)
@@ -42,7 +44,7 @@ export default function RecruiterJobs() {
         setCompanyId(null)
         setTotalPages(0)
         setTotalElements(0)
-        setError('Hãy tạo hoặc chọn công ty trước.')
+        setLoadError('Hãy tạo hoặc chọn công ty trước.')
         return
       }
       const targetCompanyId = selectedCompany.companyId
@@ -53,7 +55,7 @@ export default function RecruiterJobs() {
       setTotalPages(jobsData?.totalPages || 1)
       setTotalElements(jobsData?.totalElements || content.length)
     } catch (err) {
-      setError(err?.response?.data?.message || err.message || 'Không thể tải danh sách công việc. Vui lòng thử lại sau!')
+      setLoadError(sanitizeJobActionError(err, 'Không thể tải danh sách công việc. Vui lòng thử lại sau!'))
     } finally {
       setLoading(false)
     }
@@ -64,7 +66,7 @@ export default function RecruiterJobs() {
     if (!companyId) return
     try {
       setActionId(jobId)
-      setError('')
+      setActionError('')
       setSuccess('')
       const updated = await jobService.closeJob(companyId, jobId)
       setSuccess('Đã đóng tin tuyển dụng thành công.')
@@ -72,7 +74,7 @@ export default function RecruiterJobs() {
         prev.map((j) => (j.id === jobId ? { ...j, status: updated.status } : j))
       )
     } catch (err) {
-      setError(err?.response?.data?.message || 'Không thể đóng tin tuyển dụng.')
+      setActionError(sanitizeJobActionError(err, 'Không thể đóng tin tuyển dụng.'))
     } finally {
       setActionId(null)
     }
@@ -83,7 +85,7 @@ export default function RecruiterJobs() {
     if (!companyId) return
     try {
       setActionId(jobId)
-      setError('')
+      setActionError('')
       setSuccess('')
       const updated = await jobService.publishJob(companyId, jobId)
       setSuccess('Đã gửi lại bài đăng tuyển dụng để kiểm duyệt.')
@@ -91,7 +93,7 @@ export default function RecruiterJobs() {
         prev.map((j) => (j.id === jobId ? { ...j, status: updated.status } : j))
       )
     } catch (err) {
-      setError(err?.response?.data?.message || 'Không thể mở lại tin tuyển dụng.')
+      setActionError(sanitizeJobActionError(err, 'Không thể mở lại tin tuyển dụng.'))
     } finally {
       setActionId(null)
     }
@@ -103,13 +105,13 @@ export default function RecruiterJobs() {
     if (!window.confirm('Bạn có chắc chắn muốn xóa tin tuyển dụng này không? Thao tác này sẽ xóa vĩnh viễn và không thể hoàn tác.')) return
     try {
       setActionId(jobId)
-      setError('')
+      setActionError('')
       setSuccess('')
       await jobService.deleteJob(companyId, jobId)
       setSuccess('Đã xóa tin tuyển dụng thành công.')
       await initCompanyAndJobs()
     } catch (err) {
-      setError(err?.response?.data?.message || err.message || 'Không thể xóa tin tuyển dụng.')
+      setActionError(sanitizeJobActionError(err, 'Không thể xóa tin tuyển dụng.'))
     } finally {
       setActionId(null)
     }
@@ -139,19 +141,19 @@ export default function RecruiterJobs() {
       ) : (
         <>
 
-      {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-base font-medium text-rose-800">
-          {error}
+      {(actionError || loadError) && (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-base font-medium text-rose-800">
+          {actionError || loadError}
         </div>
       )}
 
       {success && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-base font-medium text-emerald-800">
+        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-base font-medium text-emerald-800">
           {success}
         </div>
       )}
 
-      {!error && (
+      {(!loadError || jobs.length > 0) && (
         <div className="card overflow-hidden">
           {loading ? (
             <div className="p-8 text-center text-slate-500">Đang tải danh sách công việc...</div>

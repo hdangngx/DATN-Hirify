@@ -72,6 +72,13 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error(ex.getMessage()));
     }
 
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ApiResponse<Object>> handleConflictException(ConflictException ex) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(ApiResponse.error(ex.getMessage()));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Map<String, String>>> handleValidationExceptions(MethodArgumentNotValidException ex) {
         Map<String, String> errors = new HashMap<>();
@@ -100,10 +107,16 @@ public class GlobalExceptionHandler {
                         .status(HttpStatus.BAD_REQUEST)
                         .body(ApiResponse.error("Bạn đã nộp CV cho vị trí tuyển dụng này rồi!"));
             }
+            if (lower.contains("interviews")
+                    && (lower.contains("application_id") || lower.contains("foreign key") || lower.contains("fkey"))) {
+                return ResponseEntity
+                        .status(HttpStatus.CONFLICT)
+                        .body(ApiResponse.error(ConflictException.JOB_HAS_RELATED_INTERVIEWS));
+            }
         }
         return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(ApiResponse.error("Lỗi vi phạm ràng buộc dữ liệu trong hệ thống: " + detailMessage));
+                .status(HttpStatus.CONFLICT)
+                .body(ApiResponse.error("Không thể thực hiện thao tác do dữ liệu đang có liên kết với bản ghi khác trong hệ thống."));
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

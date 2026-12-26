@@ -5,12 +5,17 @@ import com.example.jobportal.dto.request.JobFilterParams;
 import com.example.jobportal.dto.response.JobResponse;
 import com.example.jobportal.entity.*;
 import com.example.jobportal.exception.BadRequestException;
+import com.example.jobportal.exception.ConflictException;
 import com.example.jobportal.exception.ResourceNotFoundException;
 import com.example.jobportal.exception.UnauthorizedException;
+import com.example.jobportal.repository.ApplicationRepository;
 import com.example.jobportal.repository.CompanyRecruiterRepository;
+import com.example.jobportal.repository.InterviewRepository;
 import com.example.jobportal.repository.JobRepository;
+import com.example.jobportal.repository.SavedJobRepository;
 import com.example.jobportal.repository.SkillRepository;
 import com.example.jobportal.repository.UserRepository;
+import org.springframework.test.util.ReflectionTestUtils;
 import com.example.jobportal.service.SecurityTransformerScannerService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -46,6 +51,9 @@ class JobServiceImplTest {
     @Mock private JobRepository jobRepository;
     @Mock private SkillRepository skillRepository;
     @Mock private SecurityTransformerScannerService securityScannerService;
+    @Mock private ApplicationRepository applicationRepository;
+    @Mock private InterviewRepository interviewRepository;
+    @Mock private SavedJobRepository savedJobRepository;
 
     @InjectMocks
     private JobServiceImpl jobService;
@@ -295,5 +303,46 @@ class JobServiceImplTest {
         assertThat(pageResponse).isNotNull();
         assertThat(pageResponse.getContent()).hasSize(1);
         assertThat(pageResponse.getContent().get(0).getTitle()).isEqualTo("Java Backend Developer");
+    }
+
+    @Test
+    @DisplayName("Xóa tin tuyển dụng có lịch phỏng vấn liên quan ném ConflictException (HTTP 409) và không xóa dữ liệu")
+    void deleteJob_WithRelatedInterviews_ThrowsConflictException() {
+        ReflectionTestUtils.setField(jobService, "applicationRepository", applicationRepository);
+        ReflectionTestUtils.setField(jobService, "interviewRepository", interviewRepository);
+        ReflectionTestUtils.setField(jobService, "savedJobRepository", savedJobRepository);
+
+        when(userRepository.findByEmail("recruiter@hirify.vn")).thenReturn(Optional.of(recruiterUser));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 100L)).thenReturn(Optional.of(membership));
+        when(jobRepository.findById(50L)).thenReturn(Optional.of(sampleJob));
+        when(interviewRepository.existsByApplication_Job_Id(50L)).thenReturn(true);
+
+        assertThatThrownBy(() -> jobService.deleteJob("recruiter@hirify.vn", 100L, 50L))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage(ConflictException.JOB_HAS_RELATED_INTERVIEWS);
+
+        verify(savedJobRepository, never()).deleteByJobId(anyLong());
+        verify(applicationRepository, never()).deleteByJobId(anyLong());
+        verify(jobRepository, never()).delete(any(Job.class));
+    }
+
+    @Test
+    @DisplayName("Xóa tin tuyển dụng không có lịch phỏng vấn thực hiện xóa bình thường")
+    void deleteJob_WithoutRelatedInterviews_DeletesSuccessfully() {
+        ReflectionTestUtils.setField(jobService, "applicationRepository", applicationRepository);
+        ReflectionTestUtils.setField(jobService, "interviewRepository", interviewRepository);
+        ReflectionTestUtils.setField(jobService, "savedJobRepository", savedJobRepository);
+
+        sampleJob.setSkills(new java.util.HashSet<>(Set.of(skillJava)));
+        when(userRepository.findByEmail("recruiter@hirify.vn")).thenReturn(Optional.of(recruiterUser));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(1L, 100L)).thenReturn(Optional.of(membership));
+        when(jobRepository.findById(50L)).thenReturn(Optional.of(sampleJob));
+        when(interviewRepository.existsByApplication_Job_Id(50L)).thenReturn(false);
+
+        jobService.deleteJob("recruiter@hirify.vn", 100L, 50L);
+
+        verify(savedJobRepository).deleteByJobId(50L);
+        verify(applicationRepository).deleteByJobId(50L);
+        verify(jobRepository).delete(sampleJob);
     }
 }

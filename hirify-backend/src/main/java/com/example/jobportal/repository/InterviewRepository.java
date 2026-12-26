@@ -14,6 +14,8 @@ public interface InterviewRepository extends JpaRepository<Interview, Long> {
 
     Optional<Interview> findFirstByApplicationIdOrderByCreatedAtDesc(Long applicationId);
 
+    boolean existsByApplication_Job_Id(Long jobId);
+
     @Query("""
         SELECT i FROM Interview i
         JOIN i.application a
