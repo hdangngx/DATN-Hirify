@@ -19,6 +19,8 @@ public class JobRecommendationResponse {
     private Double skillMatchScore; // Điểm khớp kỹ năng (50%)
     private Double locationMatchScore; // Điểm khớp địa điểm (20%)
     private Double titleCategoryMatchScore; // Điểm khớp vị trí / ngành nghề (15%)
-    private Double salaryMatchScore; // BỔ SUNG: Điểm khớp mức lương (10%)
+    private Double salaryMatchScore; // Điểm khớp mức lương (10%), null khi chưa đủ dữ liệu
+    private Boolean salaryEvaluated; // true khi đủ dữ liệu lương ứng viên và tin tuyển dụng
+    private String salaryReason; // Lý do đánh giá chi tiết tiêu chí mức lương
     private Double experienceMatchScore; // Điểm khớp kinh nghiệm (5%)
 }

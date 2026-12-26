@@ -30,6 +30,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.core.io.Resource;
 
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -139,6 +140,11 @@ public class CandidateServiceImpl implements CandidateService {
         }
         profile.setSummary(request.getSummary());
         profile.setExperienceYears(request.getExperienceYears());
+        if (request.getExpectedSalary() != null
+                && request.getExpectedSalary().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BadRequestException("Mức lương mong muốn phải lớn hơn 0 VNĐ/tháng");
+        }
+        profile.setExpectedSalary(request.getExpectedSalary());
         profile.setResumeUrl(request.getResumeUrl());
         profile.setPortfolioUrl(request.getPortfolioUrl());
         profile.setLocation(request.getLocation());
@@ -717,6 +723,7 @@ public class CandidateServiceImpl implements CandidateService {
                 .desiredPosition(profile.getDesiredPosition())
                 .summary(profile.getSummary())
                 .experienceYears(profile.getExperienceYears())
+                .expectedSalary(profile.getExpectedSalary())
                 .resumeUrl(profile.getResumeUrl())
                 .portfolioUrl(profile.getPortfolioUrl())
                 .skills(skillResponses)

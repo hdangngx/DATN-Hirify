@@ -2,6 +2,7 @@ package com.example.jobportal.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -31,6 +32,9 @@ public class CandidateInfo extends BaseEntity {
 
     @Column(name = "experience_years")
     private Integer experienceYears; // Số năm kinh nghiệm
+
+    @Column(name = "expected_salary", precision = 15, scale = 2)
+    private BigDecimal expectedSalary; // Mức lương mong muốn tối thiểu (VNĐ/tháng)
 
     @Column(name = "location", length = 150)
     private String location;

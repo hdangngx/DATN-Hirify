@@ -40,7 +40,7 @@ public class CandidateController {
     @PutMapping("/candidate/profile")
     public ResponseEntity<ApiResponse<CandidateProfileResponse>> updateProfile(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
-            @RequestBody CandidateProfileRequest request) {
+            @Valid @RequestBody CandidateProfileRequest request) {
         CandidateProfileResponse profile = candidateService.updateMyProfile(userPrincipal.getUsername(), request);
         return ResponseEntity.ok(ApiResponse.success("Cập nhật hồ sơ thành công", profile));
     }

@@ -93,6 +93,7 @@ CREATE TABLE candidate_profiles (
     desired_position VARCHAR(150), -- Bổ sung trường vị trí mong muốn cho AI tự động điền
     summary TEXT,
     experience_years INT,          -- Đã có: Số năm kinh nghiệm
+    expected_salary NUMERIC(15, 2), -- Mức lương mong muốn tối thiểu (VNĐ/tháng)
     location VARCHAR(150),
     resume_url VARCHAR(255),
     portfolio_url VARCHAR(255),

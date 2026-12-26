@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -25,6 +26,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -32,6 +34,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -157,5 +160,52 @@ class CandidateControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.desiredPosition").value("Software Engineer"));
+    }
+
+    @Test
+    @DisplayName("PUT /api/v1/candidate/profile - Chấp nhận expectedSalary hợp lệ và null")
+    void updateProfile_ExpectedSalary_ValidAndNull() throws Exception {
+        CandidateProfileResponse validRes = CandidateProfileResponse.builder()
+                .id(1L)
+                .fullName("Trần Văn Ứng")
+                .expectedSalary(new BigDecimal("20000000"))
+                .build();
+        when(candidateService.updateMyProfile(any(), any())).thenReturn(validRes);
+
+        mockMvc.perform(put("/api/v1/candidate/profile")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fullName\":\"Trần Văn Ứng\",\"expectedSalary\":20000000}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.expectedSalary").value(20000000));
+
+        CandidateProfileResponse nullRes = CandidateProfileResponse.builder()
+                .id(1L)
+                .fullName("Trần Văn Ứng")
+                .expectedSalary(null)
+                .build();
+        when(candidateService.updateMyProfile(any(), any())).thenReturn(nullRes);
+
+        mockMvc.perform(put("/api/v1/candidate/profile")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fullName\":\"Trần Văn Ứng\",\"expectedSalary\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+    }
+
+    @Test
+    @DisplayName("PUT /api/v1/candidate/profile - Từ chối expectedSalary âm hoặc bằng 0 (HTTP 400)")
+    void updateProfile_InvalidExpectedSalary_Returns400() throws Exception {
+        mockMvc.perform(put("/api/v1/candidate/profile")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fullName\":\"Trần Văn Ứng\",\"expectedSalary\":0}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+
+        mockMvc.perform(put("/api/v1/candidate/profile")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fullName\":\"Trần Văn Ứng\",\"expectedSalary\":-5000000}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
     }
 }

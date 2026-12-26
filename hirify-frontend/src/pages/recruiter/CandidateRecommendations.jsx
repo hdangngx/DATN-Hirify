@@ -11,6 +11,7 @@ import {
   Phone,
   FileText,
   Award,
+  Banknote,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -26,6 +27,7 @@ import candidateService from '../../services/candidateService';
 import { useCompany } from '../../context/CompanyContext';
 import CompanyApprovalGuard from '../../components/CompanyApprovalGuard';
 import { collectPages } from '../../utils/dataIntegrity';
+import { formatExpectedSalaryVnd, getSalaryMatchDisplay } from '../../utils/salaryFormat';
 
 const PAGE_SIZE = 10;
 
@@ -512,6 +514,8 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
             const matchScore = item.matchScore || 0;
             const matchReasons = item.matchReasons || [];
             const skills = candidate.skills || [];
+            const salaryDisplay = getSalaryMatchDisplay(item);
+            const expectedSalaryText = formatExpectedSalaryVnd(candidate.expectedSalary);
 
             return (
               <div
@@ -556,6 +560,10 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
                       <div className="flex items-center gap-1.5">
                         <MapPin className="w-4 h-4 text-slate-400" />
                         <span>{candidate.location || 'Hà Nội'}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Banknote className="w-4 h-4 text-slate-400" />
+                        <span>Lương mong muốn: <strong>{expectedSalaryText || 'Chưa cập nhật'}</strong></span>
                       </div>
                       {candidate.email && (
                         <div className="flex items-center gap-1.5">
@@ -640,11 +648,25 @@ const CandidateRecommendations = ({ companyId: propCompanyId, jobId: propJobId }
                       <div>
                         <div className="flex justify-between font-medium mb-1 text-slate-600 dark:text-slate-400">
                           <span>Mức lương (10%)</span>
-                          <span className="font-bold text-slate-900 dark:text-white">{item.salaryMatchScore == null ? 'Chưa có dữ liệu' : `${Math.round(item.salaryMatchScore)}%`}</span>
+                          <span className={`font-bold ${salaryDisplay.evaluated ? 'text-slate-900 dark:text-white' : 'text-amber-700 dark:text-amber-400'}`}>
+                            {salaryDisplay.label}
+                          </span>
                         </div>
-                        <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                          <div className="h-full bg-jade-600 rounded-full" style={{ width: `${item.salaryMatchScore ?? 0}%` }}></div>
-                        </div>
+                        {salaryDisplay.evaluated ? (
+                          <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                            <div className="h-full bg-jade-600 rounded-full" style={{ width: `${salaryDisplay.barWidth}%` }}></div>
+                          </div>
+                        ) : (
+                          <>
+                            <div
+                              className="w-full h-1.5 rounded-full border border-dashed border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800"
+                              title="Chưa được đánh giá"
+                            ></div>
+                            <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-1">
+                              Chưa được đánh giá (chuẩn hóa 90% trọng số còn lại).
+                            </p>
+                          </>
+                        )}
                       </div>
 
                       {/* 5. Kinh nghiệm (5%) */}

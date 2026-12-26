@@ -38,6 +38,11 @@ public class DatabaseSchemaInitializer {
         log.info("Checking non-destructive PostgreSQL additive schema and indexes...");
 
         jdbcTemplate.execute("""
+            ALTER TABLE candidate_profiles
+            ADD COLUMN IF NOT EXISTS expected_salary NUMERIC(15, 2) NULL
+            """);
+
+        jdbcTemplate.execute("""
             ALTER TABLE job_moderation_assessments
             ADD COLUMN IF NOT EXISTS policy_version VARCHAR(160) NOT NULL DEFAULT 'legacy'
             """);

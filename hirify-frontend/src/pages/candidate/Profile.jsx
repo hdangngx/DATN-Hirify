@@ -2,6 +2,7 @@ import {
   AlertCircle,
   ArrowUpRight,
   Award,
+  Banknote,
   BriefcaseBusiness,
   Check,
   CheckCircle2,
@@ -21,6 +22,12 @@ import {
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import candidateApi from '../../services/candidateApi'
 import { getProfileChecklist, getProfileCompletion } from '../../utils/candidateData'
+import {
+  formatExpectedSalaryVnd,
+  formatSalaryDigits,
+  formatSalaryInput,
+  parseExpectedSalaryInput,
+} from '../../utils/salaryFormat'
 import './candidate-profile.css'
 
 const SKILL_CATEGORIES = [
@@ -79,6 +86,8 @@ export default function CandidateProfile() {
   const [desiredPosition, setDesiredPosition] = useState('')
   const [summary, setSummary] = useState('')
   const [experienceYears, setExperienceYears] = useState('')
+  const [expectedSalaryInput, setExpectedSalaryInput] = useState('')
+  const [expectedSalaryError, setExpectedSalaryError] = useState('')
   const [location, setLocation] = useState('')
   const [phoneNumber, setPhoneNumber] = useState('')
   const [portfolioUrl, setPortfolioUrl] = useState('')
@@ -94,6 +103,8 @@ export default function CandidateProfile() {
   const locationId = useId()
   const portfolioId = useId()
   const expId = useId()
+  const expectedSalaryId = useId()
+  const expectedSalaryRef = useRef(null)
   const desiredPosId = useId()
   const summaryId = useId()
   const skillSearchId = useId()
@@ -110,6 +121,8 @@ export default function CandidateProfile() {
     setDesiredPosition(data.desiredPosition || '')
     setSummary(data.summary || '')
     setExperienceYears(data.experienceYears ?? '')
+    setExpectedSalaryInput(formatSalaryDigits(data.expectedSalary))
+    setExpectedSalaryError('')
     setLocation(data.location || '')
     setPhoneNumber(data.phoneNumber || '')
     setPortfolioUrl(data.portfolioUrl || '')
@@ -224,6 +237,15 @@ export default function CandidateProfile() {
       return
     }
 
+    const parsedSalary = parseExpectedSalaryInput(expectedSalaryInput)
+    if (!parsedSalary.valid) {
+      setExpectedSalaryError(parsedSalary.error)
+      setMessage({ type: 'error', text: parsedSalary.error })
+      expectedSalaryRef.current?.focus()
+      return
+    }
+    setExpectedSalaryError('')
+
     try {
       setSaving(true)
       setMessage({ type: '', text: '' })
@@ -233,6 +255,7 @@ export default function CandidateProfile() {
         desiredPosition: desiredPosition.trim() || profile?.desiredPosition,
         summary: summary.trim(),
         experienceYears: experienceYears !== '' ? Number(experienceYears) : null,
+        expectedSalary: parsedSalary.value,
         location: location.trim(),
         phoneNumber: phoneNumber.trim(),
         portfolioUrl: portfolioUrl.trim(),
@@ -311,6 +334,12 @@ export default function CandidateProfile() {
                   <span className="candidate-profile-meta-pill">
                     <BriefcaseBusiness size={12} aria-hidden="true" />
                     {experienceYears} năm kinh nghiệm
+                  </span>
+                )}
+                {profile?.expectedSalary != null && Number(profile.expectedSalary) > 0 && (
+                  <span className="candidate-profile-meta-pill">
+                    <Banknote size={12} aria-hidden="true" />
+                    {formatExpectedSalaryVnd(profile.expectedSalary)}
                   </span>
                 )}
                 <span className="candidate-profile-meta-pill">
@@ -695,6 +724,12 @@ export default function CandidateProfile() {
                         {desiredPosition || 'Chưa cập nhật'}
                       </div>
                     </div>
+                    <div className="candidate-profile-kpi-box candidate-profile-field-full">
+                      <div className="candidate-profile-kpi-label">Mức lương mong muốn tối thiểu</div>
+                      <div className="candidate-profile-kpi-val">
+                        {formatExpectedSalaryVnd(profile?.expectedSalary) || 'Chưa cập nhật'}
+                      </div>
+                    </div>
                   </div>
 
                   <div>
@@ -746,6 +781,49 @@ export default function CandidateProfile() {
                         onChange={(e) => setDesiredPosition(e.target.value)}
                         placeholder="Ví dụ: Backend Developer, Tech Lead..."
                       />
+                    </div>
+
+                    <div className="candidate-profile-field candidate-profile-field-full">
+                      <label className="candidate-profile-label" htmlFor={expectedSalaryId}>
+                        <span>Mức lương mong muốn tối thiểu (VNĐ/tháng)</span>
+                        <span className="candidate-profile-hint">
+                          {parseExpectedSalaryInput(expectedSalaryInput).valid &&
+                          parseExpectedSalaryInput(expectedSalaryInput).value
+                            ? formatExpectedSalaryVnd(parseExpectedSalaryInput(expectedSalaryInput).value)
+                            : 'Có thể bỏ trống'}
+                        </span>
+                      </label>
+                      <input
+                        ref={expectedSalaryRef}
+                        id={expectedSalaryId}
+                        name="expectedSalary"
+                        type="text"
+                        inputMode="numeric"
+                        aria-invalid={Boolean(expectedSalaryError)}
+                        className="candidate-profile-input"
+                        value={expectedSalaryInput}
+                        onChange={(e) => {
+                          const formatted = formatSalaryInput(e.target.value)
+                          setExpectedSalaryInput(formatted)
+                          const check = parseExpectedSalaryInput(formatted)
+                          setExpectedSalaryError(check.valid ? '' : check.error)
+                        }}
+                        placeholder="Ví dụ: 20.000.000"
+                      />
+                      {expectedSalaryError ? (
+                        <span
+                          className="candidate-profile-field-error"
+                          style={{ display: 'flex' }}
+                          role="alert"
+                        >
+                          <AlertCircle size={12} aria-hidden="true" />
+                          {expectedSalaryError}
+                        </span>
+                      ) : (
+                        <span className="candidate-profile-hint">
+                          Dùng để AI Matching đối chiếu với mức lương của tin tuyển dụng (10% trọng số).
+                        </span>
+                      )}
                     </div>
 
                     <div className="candidate-profile-field candidate-profile-field-full">

@@ -2,6 +2,7 @@ package com.example.jobportal.service.impl;
 
 import com.example.jobportal.dto.request.CandidateProfileRequest;
 import com.example.jobportal.dto.response.CandidateProfileResponse;
+import com.example.jobportal.dto.response.CvParsedDataResponse;
 import com.example.jobportal.dto.response.ResumeFileResponse;
 import com.example.jobportal.entity.*;
 import com.example.jobportal.exception.BadRequestException;
@@ -21,6 +22,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mock.web.MockMultipartFile;
 
+import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.List;
@@ -237,6 +239,72 @@ class CandidateServiceImplTest {
         assertThat(response).isNotNull();
         assertThat(response.getFileName()).isEqualTo("CV_Original.pdf");
         assertThat(response.getResource()).isEqualTo(mockResource);
+    }
+
+    @Test
+    @DisplayName("updateMyProfile lưu expectedSalary hợp lệ và cho phép xóa về null")
+    void updateMyProfile_ExpectedSalary_SaveAndClear() {
+        CandidateProfileRequest request = new CandidateProfileRequest();
+        request.setFullName("Trần Văn Ứng");
+        request.setExpectedSalary(new BigDecimal("20000000"));
+
+        when(userRepository.findByEmail("candidate@hirify.vn")).thenReturn(Optional.of(sampleUser));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(sampleProfile));
+        when(candidateProfileRepository.save(any(CandidateInfo.class))).thenAnswer(i -> i.getArgument(0));
+
+        CandidateProfileResponse saved = candidateService.updateMyProfile("candidate@hirify.vn", request);
+        assertThat(saved.getExpectedSalary()).isEqualByComparingTo("20000000");
+
+        request.setExpectedSalary(null);
+        CandidateProfileResponse cleared = candidateService.updateMyProfile("candidate@hirify.vn", request);
+        assertThat(cleared.getExpectedSalary()).isNull();
+        assertThat(sampleProfile.getExpectedSalary()).isNull();
+    }
+
+    @Test
+    @DisplayName("updateMyProfile từ chối expectedSalary bằng 0 hoặc âm")
+    void updateMyProfile_InvalidExpectedSalary_ThrowsBadRequest() {
+        when(userRepository.findByEmail("candidate@hirify.vn")).thenReturn(Optional.of(sampleUser));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(sampleProfile));
+
+        CandidateProfileRequest zeroReq = new CandidateProfileRequest();
+        zeroReq.setExpectedSalary(BigDecimal.ZERO);
+        assertThatThrownBy(() -> candidateService.updateMyProfile("candidate@hirify.vn", zeroReq))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("lớn hơn 0");
+
+        CandidateProfileRequest negReq = new CandidateProfileRequest();
+        negReq.setExpectedSalary(new BigDecimal("-5000000"));
+        assertThatThrownBy(() -> candidateService.updateMyProfile("candidate@hirify.vn", negReq))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("lớn hơn 0");
+    }
+
+    @Test
+    @DisplayName("autoFillProfileFromCv KHÔNG tự suy đoán hay ghi đè expectedSalary của ứng viên")
+    void autoFillProfileFromCv_DoesNotOverwriteExpectedSalary() {
+        sampleProfile.setExpectedSalary(new BigDecimal("25000000"));
+        Resume resume = Resume.builder()
+                .id(10L)
+                .candidateInfo(sampleProfile)
+                .extractedText("Java Developer 3 years experience")
+                .build();
+        CvParsedDataResponse parsed = CvParsedDataResponse.builder()
+                .fullName("Trần Văn Ứng")
+                .headline("Java Developer")
+                .experienceYears(3)
+                .build();
+
+        when(userRepository.findByEmail("candidate@hirify.vn")).thenReturn(Optional.of(sampleUser));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(sampleProfile));
+        when(resumeRepository.findById(10L)).thenReturn(Optional.of(resume));
+        when(cvParsingService.parseCvText(anyString())).thenReturn(parsed);
+        when(userRepository.save(any(User.class))).thenAnswer(i -> i.getArgument(0));
+        when(candidateProfileRepository.save(any(CandidateInfo.class))).thenAnswer(i -> i.getArgument(0));
+
+        CandidateProfileResponse response = candidateService.autoFillProfileFromCv("candidate@hirify.vn", 10L);
+        assertThat(response.getExpectedSalary()).isEqualByComparingTo("25000000");
+        assertThat(sampleProfile.getExpectedSalary()).isEqualByComparingTo("25000000");
     }
 
 }
