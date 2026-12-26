@@ -130,8 +130,8 @@ export default function CompanyVerificationSection({
 
       {loading && !data && (
         <div className="mt-2.5 space-y-2" role="status" aria-label="Đang tải thông tin xác minh doanh nghiệp">
-          <div className="p26c-skel h-4 w-56" />
-          <div className="p26c-skel h-10 w-full" />
+          <div className="admin-ui-skel h-4 w-56" />
+          <div className="admin-ui-skel h-10 w-full" />
         </div>
       )}
 

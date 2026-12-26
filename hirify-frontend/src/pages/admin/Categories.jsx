@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import EmptyState from '../../components/EmptyState'
 import PageHeader from '../../components/PageHeader'
 import adminApi from '../../services/adminApi'
-import './admin-p26c.css'
+import './admin-pages.css'
 
 export default function AdminCategories() {
   const [categories, setCategories] = useState([])
@@ -47,7 +47,7 @@ export default function AdminCategories() {
   )
 
   return (
-    <div className="admin-page p26c-admin workspace-page">
+    <div className="admin-page admin-workspace workspace-page">
       <PageHeader
         eyebrow="Danh mục hệ thống"
         title="Danh mục ngành nghề"
@@ -75,16 +75,16 @@ export default function AdminCategories() {
         </div>
       )}
 
-      <div className="p26c-toolbar p26c-enter p26c-enter-1">
-        <search className="p26c-search-box max-w-md">
+      <div className="admin-ui-toolbar admin-ui-enter admin-ui-enter-1">
+        <search className="admin-ui-search-box max-w-md">
           <label htmlFor="admin-category-search" className="sr-only">
             Tìm ngành nghề
           </label>
-          <Search size={15} className="p26c-search-icon" aria-hidden="true" />
+          <Search size={15} className="admin-ui-search-icon" aria-hidden="true" />
           <input
             id="admin-category-search"
             type="search"
-            className="input p26c-search-input"
+            className="input admin-ui-search-input"
             placeholder="Tìm theo mã hoặc tên ngành..."
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
@@ -94,7 +94,7 @@ export default function AdminCategories() {
               type="button"
               onClick={() => setKeyword('')}
               aria-label="Xóa từ khóa"
-              className="p26c-search-clear"
+              className="admin-ui-search-clear"
             >
               <X size={15} aria-hidden="true" />
             </button>
@@ -108,11 +108,11 @@ export default function AdminCategories() {
         )}
       </div>
 
-      <div className="p26c-panel admin-table-frame p26c-enter p26c-enter-2">
+      <div className="admin-ui-panel admin-table-frame admin-ui-enter admin-ui-enter-2">
         {loading ? (
           <div className="space-y-3 p-5" role="status">
             {[...Array(5)].map((_, i) => (
-              <div key={i} className="p26c-skel h-11 w-full" />
+              <div key={i} className="admin-ui-skel h-11 w-full" />
             ))}
           </div>
         ) : filtered.length === 0 ? (
@@ -162,9 +162,9 @@ export default function AdminCategories() {
                         <td role="cell">
                           <span className="admin-cell-label" aria-hidden="true">Mật độ</span>
                           <div className="flex items-center gap-3">
-                            <div className="p26c-trust-track flex-1 max-w-[200px]" aria-hidden="true">
+                            <div className="admin-ui-trust-track flex-1 max-w-[200px]" aria-hidden="true">
                               <div
-                                className="p26c-trust-fill is-safe"
+                                className="admin-ui-trust-fill is-safe"
                                 style={{ width: `${Math.max(count > 0 ? 5 : 0, Math.round(pct))}%` }}
                               />
                             </div>

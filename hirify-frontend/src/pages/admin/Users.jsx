@@ -7,7 +7,7 @@ import StatusBadge from '../../components/StatusBadge'
 import { useAuth } from '../../context/AuthContext'
 import adminApi from '../../services/adminApi'
 import { roleLabel } from '../../utils/status'
-import './admin-p26c.css'
+import './admin-pages.css'
 
 export default function AdminUsers() {
   const { user: currentUser } = useAuth()
@@ -84,7 +84,7 @@ export default function AdminUsers() {
   }, [users, keyword, roleFilter])
 
   return (
-    <div className="admin-page p26c-admin workspace-page">
+    <div className="admin-page admin-workspace workspace-page">
       <PageHeader
         eyebrow="Quản trị hệ thống"
         title="Quản lý người dùng"
@@ -104,16 +104,16 @@ export default function AdminUsers() {
       )}
 
       {/* Command Filter Bar */}
-      <div className="p26c-toolbar p26c-enter p26c-enter-1">
-        <search className="p26c-search-box">
+      <div className="admin-ui-toolbar admin-ui-enter admin-ui-enter-1">
+        <search className="admin-ui-search-box">
           <label htmlFor="admin-user-search" className="sr-only">
             Lọc người dùng trong trang
           </label>
-          <Search size={15} className="p26c-search-icon" aria-hidden="true" />
+          <Search size={15} className="admin-ui-search-icon" aria-hidden="true" />
           <input
             id="admin-user-search"
             type="search"
-            className="input p26c-search-input"
+            className="input admin-ui-search-input"
             placeholder="Lọc theo tên hoặc email..."
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
@@ -123,14 +123,14 @@ export default function AdminUsers() {
               type="button"
               onClick={() => setKeyword('')}
               aria-label="Xóa từ khóa"
-              className="p26c-search-clear"
+              className="admin-ui-search-clear"
             >
               <X size={15} aria-hidden="true" />
             </button>
           )}
         </search>
 
-        <div className="p26c-tabs" role="group" aria-label="Lọc theo vai trò">
+        <div className="admin-ui-tabs" role="group" aria-label="Lọc theo vai trò">
           {[
             { id: 'ALL', label: 'Tất cả' },
             { id: 'ROLE_CANDIDATE', label: 'Ứng viên' },
@@ -142,7 +142,7 @@ export default function AdminUsers() {
               type="button"
               onClick={() => setRoleFilter(tab.id)}
               aria-pressed={roleFilter === tab.id}
-              className="p26c-tab"
+              className="admin-ui-tab"
             >
               {tab.label}
             </button>
@@ -150,11 +150,11 @@ export default function AdminUsers() {
         </div>
       </div>
 
-      <div className="p26c-panel admin-table-frame p26c-enter p26c-enter-2">
+      <div className="admin-ui-panel admin-table-frame admin-ui-enter admin-ui-enter-2">
         {loading ? (
           <div className="space-y-3 p-5" role="status">
             {[...Array(5)].map((_, i) => (
-              <div key={i} className="p26c-skel h-12 w-full" />
+              <div key={i} className="admin-ui-skel h-12 w-full" />
             ))}
           </div>
         ) : visibleUsers.length === 0 ? (

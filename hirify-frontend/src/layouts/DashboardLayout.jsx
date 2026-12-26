@@ -40,8 +40,8 @@ import authService from '../services/authService'
 import './dashboard.css'
 import './workspace.css'
 import './admin.css'
-import './workspace-shell-p26a.css'
-import './workspace-components-p26b.css'
+import './workspace-shell.css'
+import './workspace-components.css'
 
 const navGroupsByRole = {
   candidate: [
@@ -292,12 +292,12 @@ function DashboardShell({ companyState = null }) {
 
   const renderSidebar = (isDrawer = false) => (
     <>
-      <div className="p26a-rail-head">
+      <div className="workspace-shell-rail-head">
         <BrandLogo
           variant={railCollapsed && !isDrawer ? 'icon' : 'full'}
           tone="inverse"
           size="sm"
-          className="p26a-brand-link"
+          className="workspace-shell-brand-link"
           title={railCollapsed && !isDrawer ? 'Hirify - Trang chủ' : undefined}
         />
 
@@ -305,7 +305,7 @@ function DashboardShell({ companyState = null }) {
           <button
             type="button"
             onClick={toggleRail}
-            className="p26a-rail-toggle"
+            className="workspace-shell-rail-toggle"
             aria-label="Thu gọn thanh điều hướng"
             title="Thu gọn thanh điều hướng (⌘B)"
           >
@@ -317,18 +317,18 @@ function DashboardShell({ companyState = null }) {
             data-initial-focus
             onClick={() => setMobileOpen(false)}
             aria-label="Đóng menu điều hướng"
-            className="p26a-rail-toggle"
+            className="workspace-shell-rail-toggle"
           >
             <X size={17} aria-hidden="true" />
           </button>
         )}
       </div>
 
-      <nav aria-label="Điều hướng chính" className="p26a-nav-scroll thin-scrollbar">
+      <nav aria-label="Điều hướng chính" className="workspace-shell-nav-scroll thin-scrollbar">
         {groups.map((group) => (
           <div key={group.label}>
-            <div className="p26a-nav-group-label">{group.label}</div>
-            <div className="p26a-nav-list">
+            <div className="workspace-shell-nav-group-label">{group.label}</div>
+            <div className="workspace-shell-nav-list">
               {group.items.map(({ to, label, icon: Icon, end }) => {
                 const isRestricted = user?.role === 'recruiter' && currentCompanyStatus !== 'APPROVED' &&
                   ['/recruiter', '/recruiter/jobs', '/recruiter/applications', '/recruiter/statistics', '/recruiter/recommendations'].includes(to)
@@ -342,10 +342,10 @@ function DashboardShell({ companyState = null }) {
                     onClick={() => setMobileOpen(false)}
                     title={railCollapsed && !isDrawer ? label : undefined}
                     aria-label={railCollapsed && !isDrawer ? label : undefined}
-                    className={`p26a-nav-link ${isRestricted ? 'opacity-85' : ''}`}
+                    className={`workspace-shell-nav-link ${isRestricted ? 'opacity-85' : ''}`}
                   >
                     <Icon size={18} strokeWidth={1.85} aria-hidden="true" />
-                    <span className="p26a-nav-text flex items-center justify-between flex-1 gap-1.5">
+                    <span className="workspace-shell-nav-text flex items-center justify-between flex-1 gap-1.5">
                       <span>{label}</span>
                       {isRestricted && (
                         <Lock size={12} className="text-amber-600/90 shrink-0" title="Yêu cầu Admin phê duyệt công ty" />
@@ -359,22 +359,22 @@ function DashboardShell({ companyState = null }) {
         ))}
       </nav>
 
-      <div className="p26a-rail-foot">
-        <div className="p26a-rail-user">
-          <div className="p26a-rail-avatar" aria-hidden="true">
+      <div className="workspace-shell-rail-foot">
+        <div className="workspace-shell-rail-user">
+          <div className="workspace-shell-rail-avatar" aria-hidden="true">
             {user?.avatar || 'US'}
           </div>
-          <div className="p26a-rail-user-meta">
-            <p className="p26a-rail-user-name">{user?.name}</p>
-            <p className="p26a-rail-user-role">{roleLabels[user?.role]}</p>
+          <div className="workspace-shell-rail-user-meta">
+            <p className="workspace-shell-rail-user-name">{user?.name}</p>
+            <p className="workspace-shell-rail-user-role">{roleLabels[user?.role]}</p>
           </div>
         </div>
 
-        <div className="p26a-rail-utils">
+        <div className="workspace-shell-rail-utils">
           <Link
             viewTransition
             to="/"
-            className="p26a-rail-util-btn"
+            className="workspace-shell-rail-util-btn"
             title={railCollapsed && !isDrawer ? 'Trở về Hirify' : undefined}
           >
             <BriefcaseBusiness size={16} aria-hidden="true" />
@@ -386,7 +386,7 @@ function DashboardShell({ companyState = null }) {
               setMobileOpen(false)
               setAccountOpen(true)
             }}
-            className="p26a-rail-util-btn"
+            className="workspace-shell-rail-util-btn"
             title={railCollapsed && !isDrawer ? 'Tài khoản' : undefined}
           >
             <UserRound size={16} aria-hidden="true" />
@@ -395,7 +395,7 @@ function DashboardShell({ companyState = null }) {
           <button
             type="button"
             onClick={handleLogout}
-            className="p26a-rail-util-btn is-danger"
+            className="workspace-shell-rail-util-btn is-danger"
             title={railCollapsed && !isDrawer ? 'Đăng xuất' : undefined}
           >
             <LogOut size={16} aria-hidden="true" />
@@ -408,7 +408,7 @@ function DashboardShell({ companyState = null }) {
 
   return (
     <div
-      className={`dashboard-layout hirify-workspace p26a-shell min-h-screen ${
+      className={`dashboard-layout hirify-workspace workspace-shell min-h-screen ${
         isAdmin ? 'hirify-admin' : ''
       } ${railCollapsed ? 'is-rail-collapsed' : ''}`}
     >
@@ -442,7 +442,7 @@ function DashboardShell({ companyState = null }) {
       <div className="workspace-column">
         <header className="workspace-toolbar sticky top-0 z-20">
           <div className="workspace-toolbar-row">
-            <div className="p26a-toolbar-left">
+            <div className="workspace-shell-toolbar-left">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
@@ -450,7 +450,7 @@ function DashboardShell({ companyState = null }) {
                 aria-haspopup="dialog"
                 aria-expanded={mobileOpen}
                 aria-controls={mobileOpen ? 'dashboard-navigation' : undefined}
-                className="p26a-mobile-menu-btn"
+                className="workspace-shell-mobile-menu-btn"
               >
                 <Menu size={19} aria-hidden="true" />
               </button>
@@ -460,28 +460,28 @@ function DashboardShell({ companyState = null }) {
                 onClick={toggleRail}
                 aria-label="Mở rộng thanh điều hướng"
                 title="Mở rộng thanh điều hướng (⌘B)"
-                className="p26a-toolbar-icon-btn p26a-toolbar-expand"
+                className="workspace-shell-toolbar-icon-btn workspace-shell-toolbar-expand"
               >
                 <PanelLeftOpen size={17} aria-hidden="true" />
               </button>
 
-              <div className="p26a-breadcrumb">
-                <span className="p26a-crumb-role">{roleLabels[user?.role]}</span>
-                <ChevronRight size={14} className="p26a-crumb-sep" aria-hidden="true" />
-                <p className="p26a-crumb-page">{currentLabel}</p>
+              <div className="workspace-shell-breadcrumb">
+                <span className="workspace-shell-crumb-role">{roleLabels[user?.role]}</span>
+                <ChevronRight size={14} className="workspace-shell-crumb-sep" aria-hidden="true" />
+                <p className="workspace-shell-crumb-page">{currentLabel}</p>
               </div>
             </div>
 
-            <div className="p26a-toolbar-right">
+            <div className="workspace-shell-toolbar-right">
               {companyState && (
-                <div className="p26a-company-pill">
+                <div className="workspace-shell-company-pill">
                   <Building2 size={15} className="shrink-0 text-jade-700" aria-hidden="true" />
                   <select
                     aria-label="Công ty đang quản lý"
                     value={companyState.companyId ?? ''}
                     onChange={(event) => companyState.selectCompany(event.target.value)}
                     disabled={companyState.loading}
-                    className="p26a-company-select"
+                    className="workspace-shell-company-select"
                   >
                     {!companyState.companyId && <option value="">Chưa có công ty</option>}
                     {companyState.companies.map((comp) => {
@@ -518,12 +518,12 @@ function DashboardShell({ companyState = null }) {
                   aria-expanded={accountOpen}
                   aria-controls="hirify-account-menu"
                   onClick={() => setAccountOpen((open) => !open)}
-                  className="p26a-account-btn"
+                  className="workspace-shell-account-btn"
                 >
-                  <span className="p26a-account-avatar" aria-hidden="true">
+                  <span className="workspace-shell-account-avatar" aria-hidden="true">
                     {user?.avatar}
                   </span>
-                  <span className="p26a-account-name">{user?.name}</span>
+                  <span className="workspace-shell-account-name">{user?.name}</span>
                   <ChevronDown
                     size={14}
                     aria-hidden="true"
@@ -532,11 +532,11 @@ function DashboardShell({ companyState = null }) {
                 </button>
 
                 {accountOpen && (
-                  <div id="hirify-account-menu" className="p26a-account-popover">
-                    <div className="p26a-account-popover-head">
+                  <div id="hirify-account-menu" className="workspace-shell-account-popover">
+                    <div className="workspace-shell-account-popover-head">
                       <p className="truncate text-sm font-semibold text-ink">{user?.name}</p>
                       <p className="mt-0.5 truncate text-xs text-muted">{user?.email}</p>
-                      <span className="p26a-crumb-role mt-2">{roleLabels[user?.role]}</span>
+                      <span className="workspace-shell-crumb-role mt-2">{roleLabels[user?.role]}</span>
                     </div>
 
                     <nav aria-label="Điều hướng tài khoản" className="p-1.5">
@@ -544,7 +544,7 @@ function DashboardShell({ companyState = null }) {
                         to={'/' + user?.role}
                         viewTransition
                         onClick={() => setAccountOpen(false)}
-                        className="p26a-popover-item"
+                        className="workspace-shell-popover-item"
                       >
                         <LayoutDashboard size={16} aria-hidden="true" /> Tổng quan
                       </Link>
@@ -554,7 +554,7 @@ function DashboardShell({ companyState = null }) {
                           to="/recruiter/company"
                           viewTransition
                           onClick={() => setAccountOpen(false)}
-                          className="p26a-popover-item"
+                          className="workspace-shell-popover-item"
                         >
                           <Building2 size={16} aria-hidden="true" /> Công ty của tôi
                         </Link>
@@ -565,7 +565,7 @@ function DashboardShell({ companyState = null }) {
                           to="/candidate/profile"
                           viewTransition
                           onClick={() => setAccountOpen(false)}
-                          className="p26a-popover-item"
+                          className="workspace-shell-popover-item"
                         >
                           <UserRound size={16} aria-hidden="true" /> Hồ sơ cá nhân
                         </Link>
@@ -574,7 +574,7 @@ function DashboardShell({ companyState = null }) {
                       <button
                         type="button"
                         onClick={handleOpenChangePassword}
-                        className="p26a-popover-item"
+                        className="workspace-shell-popover-item"
                       >
                         <KeyRound size={16} aria-hidden="true" /> Đổi mật khẩu
                       </button>
@@ -583,7 +583,7 @@ function DashboardShell({ companyState = null }) {
                         to="/"
                         viewTransition
                         onClick={() => setAccountOpen(false)}
-                        className="p26a-popover-item"
+                        className="workspace-shell-popover-item"
                       >
                         <BriefcaseBusiness size={16} aria-hidden="true" /> Về trang chủ Hirify
                       </Link>
@@ -593,7 +593,7 @@ function DashboardShell({ companyState = null }) {
                       <button
                         type="button"
                         onClick={handleLogout}
-                        className="p26a-popover-item is-danger"
+                        className="workspace-shell-popover-item is-danger"
                       >
                         <LogOut size={16} aria-hidden="true" /> Đăng xuất
                       </button>
@@ -606,7 +606,7 @@ function DashboardShell({ companyState = null }) {
         </header>
 
         {user?.role === 'recruiter' && currentCompanyStatus !== 'APPROVED' && (
-          <div className={`p26a-status-banner ${
+          <div className={`workspace-shell-status-banner ${
             currentCompanyStatus === 'REJECTED'
               ? 'bg-rose-50 text-rose-800 border-b border-rose-200'
               : 'bg-amber-50 text-amber-900 border-b border-amber-200'
@@ -635,21 +635,21 @@ function DashboardShell({ companyState = null }) {
         </main>
 
         {/* Native App-like Bottom Navigation for Mobile (hidden on AI Chat) */}
-        <nav className="p26a-mobile-tabbar" aria-label="Điều hướng nhanh di động">
+        <nav className="workspace-shell-mobile-tabbar" aria-label="Điều hướng nhanh di động">
           {quickTabs.map(({ to, shortLabel, icon: Icon, end }) => (
-            <NavLink key={to} viewTransition to={to} end={end} className="p26a-tab-item">
+            <NavLink key={to} viewTransition to={to} end={end} className="workspace-shell-tab-item">
               <Icon size={18} strokeWidth={1.9} aria-hidden="true" />
-              <span className="p26a-tab-label">{shortLabel}</span>
+              <span className="workspace-shell-tab-label">{shortLabel}</span>
             </NavLink>
           ))}
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            className="p26a-tab-item"
+            className="workspace-shell-tab-item"
             aria-label="Mở tất cả menu"
           >
             <Menu size={18} strokeWidth={1.9} aria-hidden="true" />
-            <span className="p26a-tab-label">Thêm</span>
+            <span className="workspace-shell-tab-label">Thêm</span>
           </button>
         </nav>
       </div>

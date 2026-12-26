@@ -444,7 +444,7 @@ export default function JobModerationDrawer({
 
               {loadingHybrid && !hybridView ? (
                 <div
-                  className="mt-2 p26c-skel h-4 w-3/4"
+                  className="mt-2 admin-ui-skel h-4 w-3/4"
                   role="status"
                   aria-label="Đang tải kết quả phân tích AI"
                 />
@@ -479,7 +479,7 @@ export default function JobModerationDrawer({
 
               <div className="mt-2 text-xs">
                 {loadingHybrid && !hybridView ? (
-                  <div className="p26c-skel h-4 w-64" />
+                  <div className="admin-ui-skel h-4 w-64" />
                 ) : !ruleCheck.ready ? (
                   <p className="m-0 text-muted">{ruleCheck.emptyMessage}</p>
                 ) : ruleCheck.ruleHits.length === 0 ? (

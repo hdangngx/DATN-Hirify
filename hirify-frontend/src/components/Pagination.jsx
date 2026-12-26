@@ -30,9 +30,9 @@ export default function Pagination({
   if (safeTotalPages === 0) return null
 
   return (
-    <div className="p26b-pagination">
+    <div className="workspace-ui-pagination">
       {showInfo ? (
-        <p className="p26b-page-info">
+        <p className="workspace-ui-page-info">
           Hiển thị <strong>{firstItem} - {lastItem}</strong> / <strong>{totalElements}</strong> kết quả · Trang{' '}
           <strong>{safePage + 1}/{safeTotalPages}</strong>
         </p>
@@ -40,13 +40,13 @@ export default function Pagination({
         <span />
       )}
 
-      <nav aria-label="Phân trang" className="p26b-page-nav">
+      <nav aria-label="Phân trang" className="workspace-ui-page-nav">
         <button
           type="button"
           aria-label="Trang đầu"
           onClick={() => changePage(0)}
           disabled={safePage === 0}
-          className="p26b-page-btn"
+          className="workspace-ui-page-btn"
         >
           <ChevronsLeft size={16} aria-hidden="true" />
         </button>
@@ -55,7 +55,7 @@ export default function Pagination({
           aria-label="Trang trước"
           onClick={() => changePage(safePage - 1)}
           disabled={safePage === 0}
-          className="p26b-page-btn"
+          className="workspace-ui-page-btn"
         >
           <ChevronLeft size={16} aria-hidden="true" />
           <span className="hidden sm:inline">Trước</span>
@@ -67,7 +67,7 @@ export default function Pagination({
             type="button"
             aria-current={pageNumber === safePage ? 'page' : undefined}
             onClick={() => changePage(pageNumber)}
-            className="p26b-page-btn"
+            className="workspace-ui-page-btn"
           >
             {pageNumber + 1}
           </button>
@@ -78,7 +78,7 @@ export default function Pagination({
           aria-label="Trang sau"
           onClick={() => changePage(safePage + 1)}
           disabled={safePage >= safeTotalPages - 1}
-          className="p26b-page-btn"
+          className="workspace-ui-page-btn"
         >
           <span className="hidden sm:inline">Sau</span>
           <ChevronRight size={16} aria-hidden="true" />
@@ -88,7 +88,7 @@ export default function Pagination({
           aria-label="Trang cuối"
           onClick={() => changePage(safeTotalPages - 1)}
           disabled={safePage >= safeTotalPages - 1}
-          className="p26b-page-btn"
+          className="workspace-ui-page-btn"
         >
           <ChevronsRight size={16} aria-hidden="true" />
         </button>

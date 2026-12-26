@@ -37,7 +37,7 @@ import {
 } from '../../utils/hybridModeration'
 import DeleteDialog from './DeleteDialog'
 import JobModerationDrawer from './JobModerationDrawer'
-import './admin-p26c.css'
+import './admin-pages.css'
 
 const PAGE_SIZE = 10
 const LIST_POLL_MS = 4000
@@ -359,7 +359,7 @@ export default function AdminJobs() {
   const { needsReviewCount, safeCount } = getSummaryResultCounts(summary)
 
   return (
-    <div className="admin-page p26c-admin workspace-page">
+    <div className="admin-page admin-workspace workspace-page">
       {toast && (
         <div
           className="admin-feedback admin-toast"
@@ -399,7 +399,7 @@ export default function AdminJobs() {
       )}
 
       {/* System-wide Moderation Overview Stats (Section 5) */}
-      <section className="hybrid-summary-shell p26c-enter p26c-enter-1" aria-label="Tổng quan kiểm duyệt">
+      <section className="hybrid-summary-shell admin-ui-enter admin-ui-enter-1" aria-label="Tổng quan kiểm duyệt">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
           <span>
             Thống kê toàn bộ hàng đợi <strong>Chờ phê duyệt</strong> (cập nhật trực tiếp từ cơ sở dữ liệu).
@@ -528,17 +528,17 @@ export default function AdminJobs() {
       </section>
 
       {/* Command Bar & Filters (Section 6) */}
-      <div className="p26c-toolbar p26c-toolbar--col p26c-enter p26c-enter-1">
+      <div className="admin-ui-toolbar admin-ui-toolbar--col admin-ui-enter admin-ui-enter-1">
         <div className="flex w-full flex-wrap items-center justify-between gap-3">
-          <search className="p26c-search-box">
+          <search className="admin-ui-search-box">
             <label htmlFor="admin-job-search" className="sr-only">
               Tìm tin tuyển dụng
             </label>
-            <Search size={15} className="p26c-search-icon" aria-hidden="true" />
+            <Search size={15} className="admin-ui-search-icon" aria-hidden="true" />
             <input
               id="admin-job-search"
               type="search"
-              className="input p26c-search-input"
+              className="input admin-ui-search-input"
               placeholder="Tìm theo tiêu đề, công ty, địa điểm hoặc kỹ năng..."
               value={keywordInput}
               onChange={(e) => setKeywordInput(e.target.value)}
@@ -548,14 +548,14 @@ export default function AdminJobs() {
                 type="button"
                 onClick={() => setKeywordInput('')}
                 aria-label="Xóa từ khóa"
-                className="p26c-search-clear"
+                className="admin-ui-search-clear"
               >
                 <X size={15} aria-hidden="true" />
               </button>
             )}
           </search>
 
-          <div className="p26c-tabs" role="group" aria-label="Trạng thái tin tuyển dụng">
+          <div className="admin-ui-tabs" role="group" aria-label="Trạng thái tin tuyển dụng">
             {[
               { id: 'PENDING_APPROVAL', label: 'Chờ duyệt' },
               { id: 'PUBLISHED', label: 'Đang hiển thị' },
@@ -570,7 +570,7 @@ export default function AdminJobs() {
                   setStatusFilter(tab.id)
                   setPage(0)
                 }}
-                className="p26c-tab"
+                className="admin-ui-tab"
                 aria-pressed={statusFilter === tab.id}
               >
                 {tab.label}
@@ -670,11 +670,11 @@ export default function AdminJobs() {
       </p>
 
       {/* Jobs Moderation Table */}
-      <div className="p26c-panel admin-table-frame p26c-enter p26c-enter-2">
+      <div className="admin-ui-panel admin-table-frame admin-ui-enter admin-ui-enter-2">
         {loading ? (
           <div className="space-y-3 p-5" role="status">
             {[...Array(5)].map((_, i) => (
-              <div key={i} className="p26c-skel h-14 w-full" />
+              <div key={i} className="admin-ui-skel h-14 w-full" />
             ))}
           </div>
         ) : error ? (

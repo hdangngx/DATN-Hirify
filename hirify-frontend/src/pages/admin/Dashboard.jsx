@@ -15,7 +15,7 @@ import PageHeader from '../../components/PageHeader'
 import StatusBadge from '../../components/StatusBadge'
 import adminApi from '../../services/adminApi'
 import { roleLabel } from '../../utils/status'
-import './admin-p26c.css'
+import './admin-pages.css'
 
 function AnimatedCount({ value, loading }) {
   const [display, setDisplay] = useState(0)
@@ -142,7 +142,7 @@ export default function AdminDashboard() {
   if (error && !loading) return <div className="workspace-page space-y-4"><PageHeader title="Tổng quan hệ thống" /><div role="alert" className="card p-5">{error}</div><button className="btn-secondary" onClick={loadDashboardData}>Thử lại</button></div>
 
   return (
-    <div className="admin-page p26c-admin workspace-page">
+    <div className="admin-page admin-workspace workspace-page">
       <PageHeader
         eyebrow="Trung tâm điều hành"
         title="Tổng quan hệ thống"
@@ -168,21 +168,21 @@ export default function AdminDashboard() {
 
       {/* ══════════════ KPI TELEMETRY STRIP ══════════════ */}
       <dl
-        className="p26c-kpi-grid p26c-enter p26c-enter-1"
+        className="admin-ui-kpi-grid admin-ui-enter admin-ui-enter-1"
         aria-busy={loading}
         aria-label="Số liệu hệ thống"
       >
-        <div className="p26c-kpi p26c-kpi--lead">
-          <div className="p26c-kpi-head">
-            <dt className="p26c-kpi-label">Tổng người dùng</dt>
-            <span className="p26c-kpi-icon" aria-hidden="true">
+        <div className="admin-ui-kpi admin-ui-kpi--lead">
+          <div className="admin-ui-kpi-head">
+            <dt className="admin-ui-kpi-label">Tổng người dùng</dt>
+            <span className="admin-ui-kpi-icon" aria-hidden="true">
               <UsersRound size={16} />
             </span>
           </div>
-          <dd className="p26c-kpi-val">
+          <dd className="admin-ui-kpi-val">
             <AnimatedCount value={stats?.totalUsers} loading={loading} />
           </dd>
-          <dd className="p26c-kpi-foot">
+          <dd className="admin-ui-kpi-foot">
             <span>
               Ứng viên:{' '}
               <strong>
@@ -234,17 +234,17 @@ export default function AdminDashboard() {
             hint: 'Hội thoại đã lưu',
           },
         ].map(({ label, value, icon: Icon, hint }) => (
-          <div className="p26c-kpi" key={label}>
-            <div className="p26c-kpi-head">
-              <dt className="p26c-kpi-label">{label}</dt>
-              <span className="p26c-kpi-icon" aria-hidden="true">
+          <div className="admin-ui-kpi" key={label}>
+            <div className="admin-ui-kpi-head">
+              <dt className="admin-ui-kpi-label">{label}</dt>
+              <span className="admin-ui-kpi-icon" aria-hidden="true">
                 <Icon size={16} />
               </span>
             </div>
-            <dd className="p26c-kpi-val">
+            <dd className="admin-ui-kpi-val">
               <AnimatedCount value={value} loading={loading} />
             </dd>
-            <dd className="p26c-kpi-foot">{hint}</dd>
+            <dd className="admin-ui-kpi-foot">{hint}</dd>
           </div>
         ))}
       </dl>
@@ -256,38 +256,38 @@ export default function AdminDashboard() {
       )}
 
       {/* ══════════════ INTERACTIVE ANALYTICS & MODERATION QUEUE ══════════════ */}
-      <div className="p26c-analytics-grid p26c-enter p26c-enter-2">
+      <div className="admin-ui-analytics-grid admin-ui-enter admin-ui-enter-2">
         {/* Interactive Account Distribution Chart */}
-        <section className="p26c-panel" aria-label="Phân bổ tài khoản">
-          <div className="p26c-panel-head">
+        <section className="admin-ui-panel" aria-label="Phân bổ tài khoản">
+          <div className="admin-ui-panel-head">
             <div>
-              <h2 className="p26c-panel-title">
+              <h2 className="admin-ui-panel-title">
                 <Activity size={16} className="text-jade-700" aria-hidden="true" />
                 Phân bổ người dùng
               </h2>
-              <p className="p26c-panel-sub">Tỷ trọng các nhóm tài khoản theo dữ liệu thực tế</p>
+              <p className="admin-ui-panel-sub">Tỷ trọng các nhóm tài khoản theo dữ liệu thực tế</p>
             </div>
-            <Link to="/admin/users" viewTransition className="p26c-panel-link">
+            <Link to="/admin/users" viewTransition className="admin-ui-panel-link">
               Chi tiết <ArrowUpRight size={14} aria-hidden="true" />
             </Link>
           </div>
 
-          <div className="p26c-panel-body space-y-4">
+          <div className="admin-ui-panel-body space-y-4">
             {loading ? (
               <div className="space-y-3">
-                <div className="p26c-skel h-3 w-full" />
-                <div className="p26c-skel h-10 w-full" />
-                <div className="p26c-skel h-10 w-full" />
+                <div className="admin-ui-skel h-3 w-full" />
+                <div className="admin-ui-skel h-10 w-full" />
+                <div className="admin-ui-skel h-10 w-full" />
               </div>
             ) : !stats ? (
               <p className="admin-state">Chưa có dữ liệu phân bổ.</p>
             ) : (
               <>
-                <div className="p26c-seg-track" role="img" aria-label="Biểu đồ tỷ trọng người dùng">
+                <div className="admin-ui-seg-track" role="img" aria-label="Biểu đồ tỷ trọng người dùng">
                   {userSegments.map((seg) => (
                     <div
                       key={seg.id}
-                      className="p26c-seg-bar p26c-bar-anim"
+                      className="admin-ui-seg-bar admin-ui-bar-anim"
                       style={{
                         width: `${Math.max(seg.pct, seg.count > 0 ? 3 : 0)}%`,
                         background: seg.color,
@@ -309,13 +309,13 @@ export default function AdminDashboard() {
                       onClick={() =>
                         setActiveSegment((prev) => (prev === seg.id ? null : seg.id))
                       }
-                      className={`p26c-seg-row w-full text-left ${
+                      className={`admin-ui-seg-row w-full text-left ${
                         activeSegment === seg.id ? 'is-active' : ''
                       }`}
                     >
                       <span className="flex items-center gap-2.5 text-sm font-medium text-ink">
                         <span
-                          className="p26c-dot"
+                          className="admin-ui-dot"
                           style={{ background: seg.color }}
                           aria-hidden="true"
                         />
@@ -338,38 +338,38 @@ export default function AdminDashboard() {
         </section>
 
         {/* Moderation & Risk Telemetry Queue */}
-        <section className="p26c-panel" aria-label="Hàng đợi kiểm duyệt">
-          <div className="p26c-panel-head">
+        <section className="admin-ui-panel" aria-label="Hàng đợi kiểm duyệt">
+          <div className="admin-ui-panel-head">
             <div>
-              <h2 className="p26c-panel-title">
+              <h2 className="admin-ui-panel-title">
                 <ShieldAlert size={16} className="text-jade-700" aria-hidden="true" />
                 Hàng đợi kiểm duyệt
               </h2>
-              <p className="p26c-panel-sub">Tin tuyển dụng &amp; doanh nghiệp cần xử lý</p>
+              <p className="admin-ui-panel-sub">Tin tuyển dụng &amp; doanh nghiệp cần xử lý</p>
             </div>
-            <Link to="/admin/jobs" viewTransition className="p26c-panel-link">
+            <Link to="/admin/jobs" viewTransition className="admin-ui-panel-link">
               Mở hàng đợi <ArrowUpRight size={14} aria-hidden="true" />
             </Link>
           </div>
 
-          <div className="p26c-panel-body">
-            <div className="p26c-queue-pills">
-              <Link to="/admin/jobs" viewTransition className="p26c-queue-tile">
+          <div className="admin-ui-panel-body">
+            <div className="admin-ui-queue-pills">
+              <Link to="/admin/jobs" viewTransition className="admin-ui-queue-tile">
                 <div>
                   <div className="text-xs font-semibold text-muted">Tin chờ duyệt</div>
                   <div className="mt-0.5 text-xs text-jade-700">Kiểm duyệt &amp; AI scan</div>
                 </div>
-                <span className="p26c-queue-count">
+                <span className="admin-ui-queue-count">
                   {pendingJobsCount != null ? pendingJobsCount.toLocaleString('vi-VN') : '—'}
                 </span>
               </Link>
 
-              <Link to="/admin/companies" viewTransition className="p26c-queue-tile">
+              <Link to="/admin/companies" viewTransition className="admin-ui-queue-tile">
                 <div>
                   <div className="text-xs font-semibold text-muted">Công ty chờ duyệt</div>
                   <div className="mt-0.5 text-xs text-jade-700">Xác minh đối tác</div>
                 </div>
-                <span className="p26c-queue-count">
+                <span className="admin-ui-queue-count">
                   {pendingCompaniesCount != null
                     ? pendingCompaniesCount.toLocaleString('vi-VN')
                     : '—'}
@@ -379,8 +379,8 @@ export default function AdminDashboard() {
 
             {loading ? (
               <div className="space-y-2">
-                <div className="p26c-skel h-11 w-full" />
-                <div className="p26c-skel h-11 w-full" />
+                <div className="admin-ui-skel h-11 w-full" />
+                <div className="admin-ui-skel h-11 w-full" />
               </div>
             ) : pendingJobs.length === 0 ? (
               <p className="rounded-xl border border-dashed border-[#d7e0d2] bg-[#fafaf6] p-4 text-center text-sm text-muted">
@@ -425,7 +425,7 @@ export default function AdminDashboard() {
       </div>
 
       {/* ══════════════ RECENT ACTIVITY FEEDS ══════════════ */}
-      <div className="admin-activity p26c-enter p26c-enter-3">
+      <div className="admin-activity admin-ui-enter admin-ui-enter-3">
         <ActivityPanel
           title="Người dùng mới"
           to="/admin/users"
@@ -482,18 +482,18 @@ export default function AdminDashboard() {
 
 function ActivityPanel({ title, to, linkText, loading, empty, emptyText, children }) {
   return (
-    <section className="p26c-panel admin-activity-panel">
-      <div className="p26c-panel-head">
-        <h2 className="p26c-panel-title">{title}</h2>
-        <Link to={to} viewTransition className="p26c-panel-link">
+    <section className="admin-ui-panel admin-activity-panel">
+      <div className="admin-ui-panel-head">
+        <h2 className="admin-ui-panel-title">{title}</h2>
+        <Link to={to} viewTransition className="admin-ui-panel-link">
           {linkText} <ArrowUpRight size={14} aria-hidden="true" />
         </Link>
       </div>
       {loading ? (
         <div className="space-y-2 p-4" role="status">
-          <div className="p26c-skel h-10 w-full" />
-          <div className="p26c-skel h-10 w-full" />
-          <div className="p26c-skel h-10 w-full" />
+          <div className="admin-ui-skel h-10 w-full" />
+          <div className="admin-ui-skel h-10 w-full" />
+          <div className="admin-ui-skel h-10 w-full" />
         </div>
       ) : empty ? (
         <p className="admin-state">{emptyText}</p>

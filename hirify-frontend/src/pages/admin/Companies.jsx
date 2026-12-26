@@ -22,7 +22,7 @@ import Pagination from '../../components/Pagination'
 import StatusBadge from '../../components/StatusBadge'
 import adminApi from '../../services/adminApi'
 import DeleteDialog from './DeleteDialog'
-import './admin-p26c.css'
+import './admin-pages.css'
 
 export default function Companies() {
   const [companies, setCompanies] = useState([])
@@ -182,7 +182,7 @@ export default function Companies() {
   )
 
   return (
-    <div className="admin-page p26c-admin workspace-page">
+    <div className="admin-page admin-workspace workspace-page">
       {notification && (
         <div
           className="admin-feedback admin-toast"
@@ -210,16 +210,16 @@ export default function Companies() {
       />
 
       {/* Command Search & Tabs */}
-      <div className="p26c-toolbar p26c-enter p26c-enter-1">
-        <form onSubmit={handleSearchSubmit} role="search" className="p26c-search-box">
+      <div className="admin-ui-toolbar admin-ui-enter admin-ui-enter-1">
+        <form onSubmit={handleSearchSubmit} role="search" className="admin-ui-search-box">
           <label htmlFor="admin-company-search" className="sr-only">
             Tìm doanh nghiệp
           </label>
-          <Search size={15} className="p26c-search-icon" aria-hidden="true" />
+          <Search size={15} className="admin-ui-search-icon" aria-hidden="true" />
           <input
             id="admin-company-search"
             type="search"
-            className="input p26c-search-input"
+            className="input admin-ui-search-input"
             placeholder="Tên công ty hoặc địa chỉ..."
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
@@ -232,14 +232,14 @@ export default function Companies() {
                 setPage(0)
               }}
               aria-label="Xóa từ khóa"
-              className="p26c-search-clear"
+              className="admin-ui-search-clear"
             >
               <X size={15} aria-hidden="true" />
             </button>
           )}
         </form>
 
-        <div className="p26c-tabs" role="group" aria-label="Trạng thái doanh nghiệp">
+        <div className="admin-ui-tabs" role="group" aria-label="Trạng thái doanh nghiệp">
           {[
             { id: 'ALL', label: 'Tất cả' },
             { id: 'PENDING', label: 'Chờ duyệt' },
@@ -253,7 +253,7 @@ export default function Companies() {
                 setStatusFilter(tab.id)
                 setPage(0)
               }}
-              className="p26c-tab"
+              className="admin-ui-tab"
               aria-pressed={statusFilter === tab.id}
             >
               {tab.label}
@@ -263,11 +263,11 @@ export default function Companies() {
       </div>
 
       {/* Table */}
-      <div className="p26c-panel admin-table-frame p26c-enter p26c-enter-2">
+      <div className="admin-ui-panel admin-table-frame admin-ui-enter admin-ui-enter-2">
         {loading ? (
           <div className="space-y-3 p-5" role="status">
             {[...Array(5)].map((_, i) => (
-              <div key={i} className="p26c-skel h-14 w-full" />
+              <div key={i} className="admin-ui-skel h-14 w-full" />
             ))}
           </div>
         ) : error ? (
