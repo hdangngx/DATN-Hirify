@@ -230,10 +230,9 @@ test('AI-01 missing provider configuration, deterministic matching, real ML 503 
   expect(matches.content.some(match => match.job.id === job.id && match.matchScore >= 0 && match.matchScore <= 100)).toBe(true)
   await call(request, 'GET', `/recruiter/companies/${companyId}/jobs/${job.id}/recommended-candidates`, recruiter)
   const health = await request.get(`${process.env.E2E_ML_URL}/health`)
-  expect(health.status()).toBe(200)
   const healthBody = await health.json()
-  if (healthBody.status === 'ready') {
-    expect(healthBody.model_info?.threshold).toBe(0.03)
+  if (health.status() === 200 && healthBody.status === 'ready') {
+    expect(healthBody.model_info?.threshold).toBe(0.23)
     expect(healthBody.model_info?.automated_action_allowed).toBe(false)
     const analyzeRes = await request.post(`${process.env.E2E_ML_URL}/v6/analyze`, {
       data: { text: 'Tuyển lập trình viên Java. Đóng phí tuyển dụng 500k liên hệ Zalo ngay. Không cần kinh nghiệm.' },
@@ -243,10 +242,9 @@ test('AI-01 missing provider configuration, deterministic matching, real ML 503 
     expect(['HIGH', 'ELEVATED']).toContain(analyzeBody.review_priority)
     expect(analyzeBody.automated_action_allowed).toBe(false)
   } else {
-    expect(healthBody).toEqual({ status: 'model_not_configured' })
-    const unauthorized = await request.post(`${process.env.E2E_ML_URL}/v1/moderation/jobs`, { data: { text: 'Java developer' } })
-    expect(unauthorized.status()).toBe(401)
-    const unavailable = await request.post(`${process.env.E2E_ML_URL}/v1/moderation/jobs`, { data: { text: 'Java developer' }, headers: { 'x-api-key': process.env.E2E_ML_KEY } })
+    expect(health.status()).toBe(503)
+    expect(['unavailable', 'loading']).toContain(healthBody.status)
+    const unavailable = await request.post(`${process.env.E2E_ML_URL}/v6/analyze`, { data: { text: 'Java developer' } })
     expect(unavailable.status()).toBe(503)
   }
 })

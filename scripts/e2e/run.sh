@@ -7,6 +7,26 @@ export PLAYWRIGHT_JSON_OUTPUT_NAME="$E2E_RUN_DIR/results.json"
 E2E_MODE="${E2E_MODE:-docker}"
 echo "Isolated E2E artifacts ($E2E_MODE mode): $E2E_RUN_DIR"
 
+resolve_ml_model_dir() {
+  local dir="${HIRIFY_ML_V6_MODEL_HOST_PATH:-}"
+  if [[ -z "$dir" ]]; then
+    if [[ -f "$ROOT/hirify-ml-v6/models/hirify_emscad_virecax_fulltext/full/best_model.pt" ]]; then
+      dir="$ROOT/hirify-ml-v6/models/hirify_emscad_virecax_fulltext/full"
+    elif [[ -f "$ROOT/.env" ]]; then
+      local raw_path
+      raw_path="$(grep -E '^HIRIFY_ML_V6_MODEL_HOST_PATH=' "$ROOT/.env" | head -n1 | cut -d= -f2- | tr -d '"' | tr -d "'" || true)"
+      if [[ -n "$raw_path" ]]; then
+        if [[ "$raw_path" = /* ]]; then
+          dir="$raw_path"
+        else
+          dir="$(cd "$ROOT" && cd "$raw_path" && pwd)"
+        fi
+      fi
+    fi
+  fi
+  printf '%s' "$dir"
+}
+
 if [[ "$E2E_MODE" == "docker" ]]; then
   for command in docker node python3; do
     command -v "$command" >/dev/null || { echo "Missing prerequisite: $command"; exit 1; }
@@ -31,23 +51,7 @@ for port in (25437, 26387, 28087, 25178, 28091):
 PY
 
   # Resolve model weights directory without sourcing .env.local or secrets
-  E2E_ML_MODEL_HOST_PATH="${HIRIFY_ML_V6_MODEL_HOST_PATH:-}"
-  if [[ -z "$E2E_ML_MODEL_HOST_PATH" ]]; then
-    if [[ -f "$ROOT/hirify-ml-v6/models/hirify_emscad_virecax_fulltext/full/best_model.pt" ]]; then
-      E2E_ML_MODEL_HOST_PATH="$ROOT/hirify-ml-v6/models/hirify_emscad_virecax_fulltext/full"
-    elif [[ -f "$ROOT/../HỌC MÁY/results/hirify_emscad_virecax_fulltext/full/best_model.pt" ]]; then
-      E2E_ML_MODEL_HOST_PATH="$(cd "$ROOT/../HỌC MÁY/results/hirify_emscad_virecax_fulltext/full" && pwd)"
-    elif [[ -f "$ROOT/.env" ]]; then
-      RAW_MODEL_PATH="$(grep -E '^HIRIFY_ML_V6_MODEL_HOST_PATH=' "$ROOT/.env" | head -n1 | cut -d= -f2- | tr -d '"' | tr -d "'")"
-      if [[ -n "$RAW_MODEL_PATH" ]]; then
-        if [[ "$RAW_MODEL_PATH" = /* ]]; then
-          E2E_ML_MODEL_HOST_PATH="$RAW_MODEL_PATH"
-        else
-          E2E_ML_MODEL_HOST_PATH="$(cd "$ROOT" && cd "$RAW_MODEL_PATH" && pwd)"
-        fi
-      fi
-    fi
-  fi
+  E2E_ML_MODEL_HOST_PATH="$(resolve_ml_model_dir)"
   if [[ -z "$E2E_ML_MODEL_HOST_PATH" || ! -f "$E2E_ML_MODEL_HOST_PATH/best_model.pt" ]]; then
     echo "Missing ML model weights (best_model.pt). Set HIRIFY_ML_V6_MODEL_HOST_PATH before running." >&2
     exit 1
@@ -143,8 +147,12 @@ python3 "$ROOT/scripts/e2e/smtp_sink.py" > "$E2E_RUN_DIR/smtp.log" 2>&1 &
 pids+=("$!")
 (
   cd "$ROOT/hirify-ml-v6"
+  E2E_ML_MODEL_HOST_PATH="$(resolve_ml_model_dir)"
+  if [[ -n "$E2E_ML_MODEL_HOST_PATH" ]]; then
+    export HIRIFY_MODEL_DIR="$E2E_ML_MODEL_HOST_PATH"
+  fi
   export HIRIFY_DEVICE=cpu HF_HUB_OFFLINE=1
-  exec python3 -m uvicorn app.main:app --host 127.0.0.1 --port 18091
+  exec python3 -m uvicorn app:app --host 127.0.0.1 --port 18091
 ) > "$E2E_RUN_DIR/ml.log" 2>&1 &
 pids+=("$!")
 (
