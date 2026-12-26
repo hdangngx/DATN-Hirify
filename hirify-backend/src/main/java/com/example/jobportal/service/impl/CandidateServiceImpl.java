@@ -517,6 +517,10 @@ public class CandidateServiceImpl implements CandidateService {
             throw new UnauthorizedException("Bạn không có quyền phân tích CV này!");
         }
 
+        if ("SUSPICIOUS".equalsIgnoreCase(resume.getParsingStatus())) {
+            throw new BadRequestException("CV này đang bị gắn cờ nghi vấn an toàn nên chưa thể phân tích bằng AI. Vui lòng tải lên bản CV khác hợp lệ.");
+        }
+
         String textToParse = resume.getExtractedText();
         if (textToParse == null || textToParse.isBlank()) {
             // TỰ ĐỘNG ĐỌC VÀ TRÍCH XUẤT VĂN BẢN TRỰC TIẾP TỪ FILE TỆP NẾU CHƯA CÓ TRONG CSDL
@@ -603,7 +607,9 @@ public class CandidateServiceImpl implements CandidateService {
 
         // 1. ĐỒNG BỘ THÔNG TIN USER (chỉ các trường có dữ liệu)
         boolean userUpdated = false;
-        if (parsedData.getFullName() != null && !parsedData.getFullName().isBlank()) {
+        if (parsedData.getFullName() != null
+                && !parsedData.getFullName().isBlank()
+                && !"Ứng viên Hirify".equalsIgnoreCase(parsedData.getFullName().trim())) {
             user.setFullName(parsedData.getFullName().trim());
             userUpdated = true;
         }

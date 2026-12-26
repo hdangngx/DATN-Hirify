@@ -1,0 +1,20 @@
+# ==============================================================================
+# Optional override to run Hirify without Hybrid V6 ML service
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.no-ml.yml up -d --build
+#   start-all.bat --no-ml
+# ==============================================================================
+services:
+  ml-hybrid-v6:
+    profiles:
+      - ml
+
+  backend:
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      ML_HYBRID_ENABLED: "false"
+      ML_HYBRID_AUTOMATIC_ENABLED: "false"

@@ -144,7 +144,7 @@ public class CvParsingServiceImpl implements CvParsingService {
         log.info("[Hirify AI CV Parser] Kích hoạt phân tích quy tắc cục bộ (Fallback Parser)...");
         CvParsedDataResponse fallbackParsed = parseWithRuleBasedFallback(extractedText);
         if (fallbackParsed != null && fallbackParsed.getFullName() != null) {
-            CV_CACHE.put(textHash, fallbackParsed);
+            // Không lưu kết quả fallback vào CV_CACHE để lần sau tự thử lại Gemini khi dịch vụ ổn định
             return fallbackParsed;
         }
 

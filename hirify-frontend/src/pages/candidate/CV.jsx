@@ -620,11 +620,16 @@ export default function CandidateCV() {
 
                     <button
                       type="button"
-                      disabled={isAnyAiBusy || isParsing}
+                      disabled={isAnyAiBusy || isParsing || resume.parsingStatus === 'SUSPICIOUS'}
                       onClick={(event) => {
                         parseTrigger.current = event.currentTarget
                         handleParseCv(resume)
                       }}
+                      title={
+                        resume.parsingStatus === 'SUSPICIOUS'
+                          ? 'CV bị gắn cờ nghi vấn an toàn, không thể phân tích AI'
+                          : 'Phân tích nội dung CV bằng AI'
+                      }
                       className="btn-secondary py-2 px-3 text-sm text-purple-700 hover:bg-purple-50 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                     >
                       {isParsing ? (

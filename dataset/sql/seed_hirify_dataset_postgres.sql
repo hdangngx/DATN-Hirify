@@ -1325,7 +1325,22 @@ INSERT INTO applications (id, job_id, candidate_id, cover_letter, resume_url, st
   (4, 16, 3, 'Kính gửi Orient Software, tôi nộp hồ sơ ứng tuyển vị trí Fullstack Web Engineer.', '/api/v1/resumes/files/candidate-3.pdf', 'ACCEPTED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
   (5, 40, 4, 'Hồ sơ ứng tuyển vị trí Senior Data Engineer tại One Mount Group.', '/api/v1/resumes/files/candidate-4.pdf', 'INTERVIEW', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
   (6, 37, 5, 'Ứng tuyển Data Analyst tại Tiki Corporation, mong muốn đóng góp kỹ năng phân tích dữ liệu bán lẻ.', '/api/v1/resumes/files/candidate-5.pdf', 'PENDING', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-  (7, 2, 16, 'Kính gửi Hội đồng Tuyển dụng FPT Software, tôi ứng tuyển vị trí Tech Lead với hơn 5 năm kinh nghiệm dẫn dắt các dự án kiến trúc phân tán.', '/api/v1/resumes/files/candidate-16.pdf', 'INTERVIEW', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+  (7, 2, 16, 'Kính gửi Hội đồng Tuyển dụng FPT Software, tôi ứng tuyển vị trí Tech Lead với hơn 5 năm kinh nghiệm dẫn dắt các dự án kiến trúc phân tán.', '/api/v1/resumes/files/candidate-16.pdf', 'INTERVIEW', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  -- Dữ liệu kiểm thử bổ sung: 14 ứng viên mẫu cùng nộp vào job_id = 1 (tổng 15 ứng viên) để test phân trang > 10 & xếp hạng AI
+  (8, 1, 16, 'Tôi muốn ứng tuyển vị trí Java Backend Developer tại FPT Software với 5 năm kinh nghiệm Java, Spring Boot và kiến trúc phân tán.', '/api/v1/resumes/files/candidate-16.pdf', 'INTERVIEW', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (9, 1, 15, 'Em là sinh viên mới tốt nghiệp chuyên ngành CNTT, ứng tuyển vị trí Java Backend Developer để phát triển kỹ năng Spring Boot và SQL.', '/api/v1/resumes/files/candidate-15.pdf', 'REVIEWING', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (10, 1, 19, 'Tôi có 2 năm kinh nghiệm làm việc với Java, Selenium và SQL, mong muốn thử sức ở vị trí Java Backend Developer tại FPT Software.', '/api/v1/resumes/files/candidate-19.pdf', 'PENDING', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (11, 1, 11, 'Kính gửi HR FPT Software, tôi có kinh nghiệm Backend với Python/Django/FastAPI và mong muốn mở rộng sang hệ sinh thái Java.', '/api/v1/resumes/files/candidate-11.pdf', 'PENDING', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (12, 1, 6, 'Tôi có 3 năm kinh nghiệm DevOps, Docker, Kubernetes tại Hà Nội và quan tâm đến cơ hội phát triển hệ thống backend Java.', '/api/v1/resumes/files/candidate-6.pdf', 'REVIEWING', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (13, 1, 4, 'Tôi có kinh nghiệm xử lý dữ liệu và hệ thống backend tại Hà Nội, muốn ứng tuyển vị trí Java Backend Developer.', '/api/v1/resumes/files/candidate-4.pdf', 'PENDING', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (14, 1, 18, 'Tôi là lập trình viên Golang Backend với 3 năm kinh nghiệm microservices và Redis, mong muốn ứng tuyển vị trí Backend tại FPT Software.', '/api/v1/resumes/files/candidate-18.pdf', 'PENDING', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (15, 1, 9, 'Tôi có 2 năm kinh nghiệm .NET/C# Backend, muốn chuyển hướng và ứng tuyển vị trí Java Backend Developer tại FPT Software.', '/api/v1/resumes/files/candidate-9.pdf', 'PENDING', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (16, 1, 2, 'Tôi có 1 năm kinh nghiệm Frontend ReactJS tại Hà Nội và muốn thử sức với vị trí Java Backend Developer để trở thành Fullstack.', '/api/v1/resumes/files/candidate-2.pdf', 'PENDING', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (17, 1, 3, 'Tôi là lập trình viên Fullstack Node.js & ReactJS, mong muốn ứng tuyển vị trí Java Backend Developer tại FPT Software.', '/api/v1/resumes/files/candidate-3.pdf', 'PENDING', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (18, 1, 10, 'Tôi có 3 năm kinh nghiệm IT Business Analyst tại Hà Nội, am hiểu quy trình phát triển phần mềm và muốn tìm hiểu cơ hội backend.', '/api/v1/resumes/files/candidate-10.pdf', 'REJECTED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (19, 1, 5, 'Tôi có nền tảng SQL và phân tích dữ liệu, gửi hồ sơ ứng tuyển vị trí Java Backend Developer tại FPT Software.', '/api/v1/resumes/files/candidate-5.pdf', 'PENDING', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (20, 1, 8, 'Tôi là lập trình viên Mobile Flutter tại Đà Nẵng, mong muốn ứng tuyển vị trí Java Backend Developer tại FPT Software.', '/api/v1/resumes/files/candidate-8.pdf', 'PENDING', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (21, 1, 14, 'Tôi có 1 năm kinh nghiệm PHP/Laravel tại Đà Nẵng, mong muốn học hỏi và chuyển sang làm Java Backend Developer.', '/api/v1/resumes/files/candidate-14.pdf', 'PENDING', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT (job_id, candidate_id) DO UPDATE SET cover_letter = EXCLUDED.cover_letter, resume_url = EXCLUDED.resume_url, status = EXCLUDED.status, updated_at = CURRENT_TIMESTAMP;
 
 -- 12. INTERVIEWS (Dữ liệu lịch phỏng vấn demo)
@@ -1346,6 +1361,12 @@ INSERT INTO interviews (id, application_id, interview_time, location_or_link, in
    'https://teams.microsoft.com/l/meetup-join/fptsoftware-techlead-interview', 
    'Ban Giám đốc Công nghệ FPT Software & Project Director', 
    'Phỏng vấn vòng cuối vị trí Tech Lead: Đánh giá năng lực thiết kế High-Level Architecture, kiến trúc phân tán chịu tải cao (High Concurrency), Apache Kafka, Microservices và kỹ năng quản lý đội ngũ kỹ sư.', 
+   'SCHEDULED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+
+  (4, (SELECT id FROM applications WHERE job_id = 1 AND candidate_id = 16 LIMIT 1), TIMESTAMP '2026-12-28 14:00:00', 
+   'https://meet.google.com/hif-fpt-java-backend', 
+   'Hội đồng Tuyển dụng Backend FPT Software (Tech Lead & HR)', 
+   'Phỏng vấn kỹ thuật vị trí Java Backend Developer: Trao đổi về Java 17, Spring Boot, Microservices, PostgreSQL/MySQL và kinh nghiệm triển khai hệ thống thực tế.', 
    'SCHEDULED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT (id) DO UPDATE SET
   application_id = EXCLUDED.application_id,
@@ -1427,6 +1448,45 @@ ON CONFLICT (id) DO UPDATE SET
   is_read = EXCLUDED.is_read,
   created_at = EXCLUDED.created_at,
   updated_at = EXCLUDED.updated_at;
+
+-- 13b. QUÉT BẢO MẬT CV & THÔNG BÁO ĐỒNG BỘ CHO 14 ĐƠN KIỂM THỬ BỔ SUNG (job_id = 1)
+-- Mô phỏng trọn vẹn vòng đời: đăng ký -> đăng nhập -> tải CV (quét an toàn) -> phân tích AI -> nộp đơn -> thông báo
+INSERT INTO cv_security_checks (resume_id, risk_level, malicious_score, scan_details, is_auto_blocked, created_at, updated_at)
+SELECT r.id, 'SAFE', 0.05, 'CV/Bài đăng an toàn.', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+FROM resumes r
+WHERE r.id BETWEEN 1 AND 20
+  AND NOT EXISTS (SELECT 1 FROM cv_security_checks c WHERE c.resume_id = r.id);
+
+INSERT INTO notifications (id, user_id, title, content, type, reference_id, reference_url, is_read, created_at, updated_at) VALUES
+  (101, 216, 'Ứng tuyển thành công', 'Bạn đã nộp hồ sơ thành công cho vị trí Java Backend Developer (Spring Boot / Microservices) tại FPT Software.', 'APPLICATION', 8, '/candidate/applications', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (102, 215, 'Ứng tuyển thành công', 'Bạn đã nộp hồ sơ thành công cho vị trí Java Backend Developer (Spring Boot / Microservices) tại FPT Software.', 'APPLICATION', 9, '/candidate/applications', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (103, 219, 'Ứng tuyển thành công', 'Bạn đã nộp hồ sơ thành công cho vị trí Java Backend Developer (Spring Boot / Microservices) tại FPT Software.', 'APPLICATION', 10, '/candidate/applications', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (104, 211, 'Ứng tuyển thành công', 'Bạn đã nộp hồ sơ thành công cho vị trí Java Backend Developer (Spring Boot / Microservices) tại FPT Software.', 'APPLICATION', 11, '/candidate/applications', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (105, 206, 'Ứng tuyển thành công', 'Bạn đã nộp hồ sơ thành công cho vị trí Java Backend Developer (Spring Boot / Microservices) tại FPT Software.', 'APPLICATION', 12, '/candidate/applications', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (106, 204, 'Ứng tuyển thành công', 'Bạn đã nộp hồ sơ thành công cho vị trí Java Backend Developer (Spring Boot / Microservices) tại FPT Software.', 'APPLICATION', 13, '/candidate/applications', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (107, 218, 'Ứng tuyển thành công', 'Bạn đã nộp hồ sơ thành công cho vị trí Java Backend Developer (Spring Boot / Microservices) tại FPT Software.', 'APPLICATION', 14, '/candidate/applications', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (108, 209, 'Ứng tuyển thành công', 'Bạn đã nộp hồ sơ thành công cho vị trí Java Backend Developer (Spring Boot / Microservices) tại FPT Software.', 'APPLICATION', 15, '/candidate/applications', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (109, 202, 'Ứng tuyển thành công', 'Bạn đã nộp hồ sơ thành công cho vị trí Java Backend Developer (Spring Boot / Microservices) tại FPT Software.', 'APPLICATION', 16, '/candidate/applications', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (110, 203, 'Ứng tuyển thành công', 'Bạn đã nộp hồ sơ thành công cho vị trí Java Backend Developer (Spring Boot / Microservices) tại FPT Software.', 'APPLICATION', 17, '/candidate/applications', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (111, 210, 'Ứng tuyển thành công', 'Bạn đã nộp hồ sơ thành công cho vị trí Java Backend Developer (Spring Boot / Microservices) tại FPT Software.', 'APPLICATION', 18, '/candidate/applications', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (112, 205, 'Ứng tuyển thành công', 'Bạn đã nộp hồ sơ thành công cho vị trí Java Backend Developer (Spring Boot / Microservices) tại FPT Software.', 'APPLICATION', 19, '/candidate/applications', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (113, 208, 'Ứng tuyển thành công', 'Bạn đã nộp hồ sơ thành công cho vị trí Java Backend Developer (Spring Boot / Microservices) tại FPT Software.', 'APPLICATION', 20, '/candidate/applications', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (114, 214, 'Ứng tuyển thành công', 'Bạn đã nộp hồ sơ thành công cho vị trí Java Backend Developer (Spring Boot / Microservices) tại FPT Software.', 'APPLICATION', 21, '/candidate/applications', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (115, 101, 'Có ứng viên mới', 'Dương Văn Hùng đã nộp hồ sơ cho vị trí Java Backend Developer (Spring Boot / Microservices).', 'APPLICATION', 8, '/recruiter/applications', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (116, 101, 'Có ứng viên mới', 'Tạ Thị Mai Anh đã nộp hồ sơ cho vị trí Java Backend Developer (Spring Boot / Microservices).', 'APPLICATION', 9, '/recruiter/applications', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (117, 101, 'Có ứng viên mới', 'Đoàn Thảo My đã nộp hồ sơ cho vị trí Java Backend Developer (Spring Boot / Microservices).', 'APPLICATION', 10, '/recruiter/applications', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (118, 101, 'Có ứng viên mới', 'Ngô Văn Khiêm đã nộp hồ sơ cho vị trí Java Backend Developer (Spring Boot / Microservices).', 'APPLICATION', 11, '/recruiter/applications', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (119, 101, 'Có ứng viên mới', 'Vũ Đình Tuấn đã nộp hồ sơ cho vị trí Java Backend Developer (Spring Boot / Microservices).', 'APPLICATION', 12, '/recruiter/applications', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (120, 101, 'Có ứng viên mới', 'Phạm Minh Đức đã nộp hồ sơ cho vị trí Java Backend Developer (Spring Boot / Microservices).', 'APPLICATION', 13, '/recruiter/applications', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (121, 101, 'Có ứng viên mới', 'Đinh Quang Khải đã nộp hồ sơ cho vị trí Java Backend Developer (Spring Boot / Microservices).', 'APPLICATION', 14, '/recruiter/applications', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (122, 101, 'Có ứng viên mới', 'Nguyễn Hải Nam đã nộp hồ sơ cho vị trí Java Backend Developer (Spring Boot / Microservices).', 'APPLICATION', 15, '/recruiter/applications', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (123, 101, 'Có ứng viên mới', 'Trần Thị Bích đã nộp hồ sơ cho vị trí Java Backend Developer (Spring Boot / Microservices).', 'APPLICATION', 16, '/recruiter/applications', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (124, 101, 'Có ứng viên mới', 'Lê Hoàng Long đã nộp hồ sơ cho vị trí Java Backend Developer (Spring Boot / Microservices).', 'APPLICATION', 17, '/recruiter/applications', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (125, 101, 'Có ứng viên mới', 'Phan Thanh Hương đã nộp hồ sơ cho vị trí Java Backend Developer (Spring Boot / Microservices).', 'APPLICATION', 18, '/recruiter/applications', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (126, 101, 'Có ứng viên mới', 'Đỗ Thu Thảo đã nộp hồ sơ cho vị trí Java Backend Developer (Spring Boot / Microservices).', 'APPLICATION', 19, '/recruiter/applications', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (127, 101, 'Có ứng viên mới', 'Bùi Quốc Trọng đã nộp hồ sơ cho vị trí Java Backend Developer (Spring Boot / Microservices).', 'APPLICATION', 20, '/recruiter/applications', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+  (128, 101, 'Có ứng viên mới', 'Lương Quốc Huy đã nộp hồ sơ cho vị trí Java Backend Developer (Spring Boot / Microservices).', 'APPLICATION', 21, '/recruiter/applications', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+ON CONFLICT (id) DO NOTHING;
 
 -- 14. CẬP NHẬT GIÁ TRỊ AUTO-INCREMENT SEQUENCE CHO TẤT CẢ CÁC BẢNG (AN TOÀN CHO DỮ LIỆU CŨ & MỚI)
 -- Đảm bảo khi bất kỳ thành viên nào trong nhóm tạo tài khoản mới, tạo CV, đăng tin hoặc nộp đơn
