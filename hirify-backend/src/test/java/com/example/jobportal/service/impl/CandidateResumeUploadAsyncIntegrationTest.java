@@ -8,7 +8,6 @@ import com.example.jobportal.entity.SecurityRiskLevel;
 import com.example.jobportal.entity.Skill;
 import com.example.jobportal.repository.CandidateProfileRepository;
 import com.example.jobportal.repository.ResumeRepository;
-import com.example.jobportal.repository.SkillRepository;
 import com.example.jobportal.service.CandidateService;
 import com.example.jobportal.service.CvExtractorService;
 import com.example.jobportal.service.CvParsingService;
@@ -62,9 +61,6 @@ class CandidateResumeUploadAsyncIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
-    @MockitoSpyBean
-    private SkillRepository skillRepository;
 
     @MockitoBean
     private CvExtractorService cvExtractorService;

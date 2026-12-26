@@ -262,7 +262,7 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
                         .toList();
 
                 CompletableFuture<Void> allOf = CompletableFuture.allOf(
-                        futures.toArray(new CompletableFuture[0])
+                        futures.toArray(CompletableFuture[]::new)
                 );
                 allOf.get(2500, TimeUnit.MILLISECONDS);
                 finalList = futures.stream()
