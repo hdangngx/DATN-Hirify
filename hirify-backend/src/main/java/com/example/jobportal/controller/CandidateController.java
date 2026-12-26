@@ -1,6 +1,7 @@
 package com.example.jobportal.controller;
 
 import com.example.jobportal.dto.request.CandidateProfileRequest;
+import com.example.jobportal.dto.request.CvProfileReviewRequest;
 import com.example.jobportal.dto.request.ResumeRequest;
 import com.example.jobportal.dto.response.ApiResponse;
 import com.example.jobportal.dto.response.CandidateProfileResponse;
@@ -40,7 +41,7 @@ public class CandidateController {
     @PutMapping("/candidate/profile")
     public ResponseEntity<ApiResponse<CandidateProfileResponse>> updateProfile(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
-            @RequestBody CandidateProfileRequest request) {
+            @Valid @RequestBody CandidateProfileRequest request) {
         CandidateProfileResponse profile = candidateService.updateMyProfile(userPrincipal.getUsername(), request);
         return ResponseEntity.ok(ApiResponse.success("Cập nhật hồ sơ thành công", profile));
     }
@@ -111,16 +112,25 @@ public class CandidateController {
         return ResponseEntity.ok(ApiResponse.success("Phân tích dữ liệu CV thành công", parsedData));
     }
 
+    @GetMapping("/candidate/resumes/{id}/parsed-data")
+    public ResponseEntity<ApiResponse<CvParsedDataResponse>> getSavedParsedResume(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @PathVariable Long id
+    ) {
+        CvParsedDataResponse parsedData = candidateService.getSavedParsedResume(userPrincipal.getUsername(), id);
+        return ResponseEntity.ok(ApiResponse.success(parsedData));
+    }
+
     @PostMapping("/candidate/profile/auto-fill-from-cv/{resumeId}")
     public ResponseEntity<ApiResponse<CandidateProfileResponse>> autoFillProfileFromCv(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
-            @PathVariable Long resumeId
+            @PathVariable Long resumeId,
+            @RequestBody(required = false) CvProfileReviewRequest request
     ) {
-        CandidateProfileResponse profile = candidateService.autoFillProfileFromCv(
-            userPrincipal.getUsername(),
-            resumeId
-        );
-        return ResponseEntity.ok(ApiResponse.success("Tự động cập nhật hồ sơ từ CV thành công", profile));
+        CandidateProfileResponse profile = (request != null)
+                ? candidateService.applyReviewedCvToProfile(userPrincipal.getUsername(), resumeId, request)
+                : candidateService.autoFillProfileFromCv(userPrincipal.getUsername(), resumeId);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật hồ sơ từ CV thành công", profile));
     }
 
     // =========================================================================

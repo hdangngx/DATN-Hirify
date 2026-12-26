@@ -6,12 +6,12 @@ export default function EmptyState({
   action = null,
 }) {
   return (
-    <div className="p26b-empty" role="status">
-      <div className="p26b-empty-icon" aria-hidden="true">
+    <div className="workspace-ui-empty" role="status">
+      <div className="workspace-ui-empty-icon" aria-hidden="true">
         <Inbox size={22} strokeWidth={1.75} />
       </div>
-      <h3 className="p26b-empty-title">{title}</h3>
-      <p className="p26b-empty-desc">{description}</p>
+      <h3 className="workspace-ui-empty-title">{title}</h3>
+      <p className="workspace-ui-empty-desc">{description}</p>
       {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
   )

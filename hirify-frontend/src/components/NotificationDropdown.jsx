@@ -110,7 +110,7 @@ export default function NotificationDropdown({ dashboard = false }) {
     >
       <button ref={trigger} type="button" aria-label="Thông báo" aria-expanded={open}
         aria-controls={open ? panelId : undefined} onClick={() => setOpen((value) => !value)}
-        className={dashboard ? 'p26b-notif-trigger' : 'relative grid h-11 w-11 place-items-center rounded-lg text-muted hover:bg-jade-50 hover:text-ink'}>
+        className={dashboard ? 'workspace-ui-notif-trigger' : 'relative grid h-11 w-11 place-items-center rounded-lg text-muted hover:bg-jade-50 hover:text-ink'}>
         <Bell size={18} aria-hidden="true" />
         {unread > 0 && <span className="notification-count">{unread > 99 ? '99+' : unread}</span>}
       </button>

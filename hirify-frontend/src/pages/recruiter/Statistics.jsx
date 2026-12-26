@@ -2,7 +2,7 @@ import { Briefcase, Users, FileText, UserCheck } from 'lucide-react'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import PageHeader from '../../components/PageHeader'
 import StatCard from '../../components/StatCard'
-import recruiterApi from '../../services/recruiterApi'
+import jobService from '../../services/jobService'
 import { useCompany } from '../../context/CompanyContext'
 import applicationApi from '../../services/applicationApi'
 import CompanyApprovalGuard from '../../components/CompanyApprovalGuard'
@@ -59,7 +59,7 @@ export default function RecruiterStatistics() {
       const companyId = selectedCompany?.companyId
       if (!companyId) throw new Error('Hãy tạo hoặc chọn công ty trước.')
       const [jobs, apps] = await Promise.all([
-        collectPages((page, size) => recruiterApi.getCompanyJobs(companyId, page, size), { isCurrent }),
+        collectPages((page, size) => jobService.getCompanyJobs(companyId, page, size), { isCurrent }),
         collectPages((page, size) => applicationApi.getCompanyApplications(companyId, page, size), { isCurrent }),
       ])
       if (!isCurrent()) return

@@ -9,13 +9,17 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -23,7 +27,9 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -47,6 +53,7 @@ class AiJobMatchingServiceImplTest {
 
     @BeforeEach
     void setUp() {
+        AiJobMatchingServiceImpl.clearAllMatchCache();
         ReflectionTestUtils.setField(aiJobMatchingService, "apiKey", "");
         ReflectionTestUtils.setField(aiJobMatchingService, "matchingStrategy", "HYBRID");
 
@@ -371,5 +378,271 @@ class AiJobMatchingServiceImplTest {
         );
         assertThat(filteredBySkill.getContent()).hasSize(1);
         assertThat(filteredBySkill.getContent().get(0).getCandidate().getId()).isEqualTo(402L);
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // KIỂM THỬ TIÊU CHÍ MỨC LƯƠNG (10%) & ĐỒNG BỘ CHIẾN LƯỢC
+    // ══════════════════════════════════════════════════════════════
+
+    @Test
+    @DisplayName("Lương tin tuyển dụng đáp ứng kỳ vọng (16-28 triệu vs 20 triệu) -> 100 điểm, không dùng câu sáo rỗng")
+    void evaluateSalary_MeetsExpectation_Returns100() {
+        candidateInfo.setExpectedSalary(new BigDecimal("20000000"));
+        job.setMinSalary(new BigDecimal("16000000"));
+        job.setMaxSalary(new BigDecimal("28000000"));
+
+        when(userRepository.findByEmail("candidate@hirify.vn")).thenReturn(Optional.of(candidateUser));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(candidateInfo));
+        when(jobRepository.findByIdAndStatus(300L, JobStatus.PUBLISHED)).thenReturn(Optional.of(job));
+
+        JobRecommendationResponse detail = aiJobMatchingService.getJobMatchDetail("candidate@hirify.vn", 300L);
+
+        assertThat(detail.getSalaryMatchScore()).isEqualTo(100.0);
+        assertThat(detail.getSalaryEvaluated()).isTrue();
+        assertThat(detail.getSalaryReason()).contains("đáp ứng kỳ vọng").contains("20.000.000 VNĐ/tháng");
+        assertThat(detail.getMatchReasons()).noneMatch(r -> r.toLowerCase().contains("minh bạch và cạnh tranh"));
+    }
+
+    @Test
+    @DisplayName("Lương tin tuyển dụng cao hơn kỳ vọng (25-35 triệu vs 20 triệu) -> 100 điểm")
+    void evaluateSalary_ExceedsExpectation_Returns100() {
+        candidateInfo.setExpectedSalary(new BigDecimal("20000000"));
+        job.setMinSalary(new BigDecimal("25000000"));
+        job.setMaxSalary(new BigDecimal("35000000"));
+
+        AiJobMatchingServiceImpl.SalaryEvaluation eval = aiJobMatchingService.evaluateSalary(candidateInfo, job);
+
+        assertThat(eval.score()).isEqualTo(100.0);
+        assertThat(eval.evaluated()).isTrue();
+        assertThat(eval.reason()).contains("vượt kỳ vọng").contains("25.000.000 - 35.000.000 VNĐ/tháng");
+    }
+
+    @Test
+    @DisplayName("Lương tin tuyển dụng thấp hơn kỳ vọng (15-18 triệu -> 90, 8-10 triệu -> 50) và ghi rõ thiếu hụt")
+    void evaluateSalary_BelowExpectation_CalculatesExactRatio() {
+        candidateInfo.setExpectedSalary(new BigDecimal("20000000"));
+
+        job.setMinSalary(new BigDecimal("15000000"));
+        job.setMaxSalary(new BigDecimal("18000000"));
+        AiJobMatchingServiceImpl.SalaryEvaluation eval90 = aiJobMatchingService.evaluateSalary(candidateInfo, job);
+        assertThat(eval90.score()).isEqualTo(90.0);
+        assertThat(eval90.evaluated()).isTrue();
+        assertThat(eval90.reason()).contains("2.000.000 VNĐ/tháng");
+
+        job.setMinSalary(new BigDecimal("8000000"));
+        job.setMaxSalary(new BigDecimal("10000000"));
+        AiJobMatchingServiceImpl.SalaryEvaluation eval50 = aiJobMatchingService.evaluateSalary(candidateInfo, job);
+        assertThat(eval50.score()).isEqualTo(50.0);
+        assertThat(eval50.evaluated()).isTrue();
+        assertThat(eval50.reason()).contains("10.000.000 VNĐ/tháng");
+    }
+
+    @Test
+    @DisplayName("Ứng viên chưa nhập lương mong muốn -> null score, Chưa đủ dữ liệu, chuẩn hóa tổng điểm theo 90% trọng số")
+    void evaluateSalary_CandidateMissingExpectedSalary_NormalizesTotalOver90Percent() {
+        candidateInfo.setExpectedSalary(null);
+        job.setMinSalary(new BigDecimal("16000000"));
+        job.setMaxSalary(new BigDecimal("28000000"));
+
+        when(userRepository.findByEmail("candidate@hirify.vn")).thenReturn(Optional.of(candidateUser));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(candidateInfo));
+        when(jobRepository.findByIdAndStatus(300L, JobStatus.PUBLISHED)).thenReturn(Optional.of(job));
+
+        JobRecommendationResponse detail = aiJobMatchingService.getJobMatchDetail("candidate@hirify.vn", 300L);
+
+        assertThat(detail.getSalaryMatchScore()).isNull();
+        assertThat(detail.getSalaryEvaluated()).isFalse();
+        assertThat(detail.getSalaryReason()).contains("Chưa đủ dữ liệu").contains("chưa được đánh giá");
+
+        double expectedNormalized = ((detail.getSkillMatchScore() * 0.50)
+                + (detail.getLocationMatchScore() * 0.20)
+                + (detail.getTitleCategoryMatchScore() * 0.15)
+                + (detail.getExperienceMatchScore() * 0.05)) / 0.90;
+        assertThat(detail.getMatchScore()).isEqualTo((int) Math.round(expectedNormalized));
+    }
+
+    @Test
+    @DisplayName("Tin tuyển dụng thỏa thuận lương -> null score, Chưa đủ dữ liệu, chuẩn hóa tổng điểm theo 90% trọng số")
+    void evaluateSalary_NegotiableJob_NormalizesTotalOver90Percent() {
+        candidateInfo.setExpectedSalary(new BigDecimal("20000000"));
+        job.setMinSalary(null);
+        job.setMaxSalary(null);
+
+        when(userRepository.findByEmail("candidate@hirify.vn")).thenReturn(Optional.of(candidateUser));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(candidateInfo));
+        when(jobRepository.findByIdAndStatus(300L, JobStatus.PUBLISHED)).thenReturn(Optional.of(job));
+
+        JobRecommendationResponse detail = aiJobMatchingService.getJobMatchDetail("candidate@hirify.vn", 300L);
+
+        assertThat(detail.getSalaryMatchScore()).isNull();
+        assertThat(detail.getSalaryEvaluated()).isFalse();
+        assertThat(detail.getSalaryReason()).contains("Chưa đủ dữ liệu").contains("thỏa thuận");
+
+        double expectedNormalized = ((detail.getSkillMatchScore() * 0.50)
+                + (detail.getLocationMatchScore() * 0.20)
+                + (detail.getTitleCategoryMatchScore() * 0.15)
+                + (detail.getExperienceMatchScore() * 0.05)) / 0.90;
+        assertThat(detail.getMatchScore()).isEqualTo((int) Math.round(expectedNormalized));
+    }
+
+    @Test
+    @DisplayName("Tin chỉ có mức lương tối thiểu hoặc chỉ có tối đa -> tính tham khảo chính xác và nêu giới hạn dữ liệu")
+    void evaluateSalary_MinOnlyAndMaxOnly() {
+        candidateInfo.setExpectedSalary(new BigDecimal("20000000"));
+
+        // Chỉ có minSalary thấp hơn kỳ vọng
+        job.setMinSalary(new BigDecimal("16000000"));
+        job.setMaxSalary(null);
+        AiJobMatchingServiceImpl.SalaryEvaluation minBelow = aiJobMatchingService.evaluateSalary(candidateInfo, job);
+        assertThat(minBelow.score()).isEqualTo(80.0);
+        assertThat(minBelow.evaluated()).isTrue();
+        assertThat(minBelow.reason()).contains("chỉ công bố mức lương tối thiểu").contains("chưa có mức trần");
+
+        // Chỉ có minSalary đáp ứng kỳ vọng
+        job.setMinSalary(new BigDecimal("22000000"));
+        job.setMaxSalary(null);
+        AiJobMatchingServiceImpl.SalaryEvaluation minMeet = aiJobMatchingService.evaluateSalary(candidateInfo, job);
+        assertThat(minMeet.score()).isEqualTo(100.0);
+        assertThat(minMeet.evaluated()).isTrue();
+
+        // Chỉ có maxSalary thấp hơn kỳ vọng
+        job.setMinSalary(null);
+        job.setMaxSalary(new BigDecimal("15000000"));
+        AiJobMatchingServiceImpl.SalaryEvaluation maxBelow = aiJobMatchingService.evaluateSalary(candidateInfo, job);
+        assertThat(maxBelow.score()).isEqualTo(75.0);
+        assertThat(maxBelow.evaluated()).isTrue();
+        assertThat(maxBelow.reason()).contains("5.000.000 VNĐ/tháng");
+    }
+
+    @Test
+    @DisplayName("Dữ liệu lương không hợp lệ (<= 0 hoặc max < min) -> không chấm điểm giả, giữ khoảng 0-100")
+    void evaluateSalary_InvalidValues_ReturnsNotEvaluated() {
+        candidateInfo.setExpectedSalary(BigDecimal.ZERO);
+        job.setMinSalary(new BigDecimal("15000000"));
+        job.setMaxSalary(new BigDecimal("25000000"));
+        assertThat(aiJobMatchingService.evaluateSalary(candidateInfo, job).evaluated()).isFalse();
+        assertThat(aiJobMatchingService.evaluateSalary(candidateInfo, job).score()).isNull();
+
+        candidateInfo.setExpectedSalary(new BigDecimal("-5000000"));
+        assertThat(aiJobMatchingService.evaluateSalary(candidateInfo, job).evaluated()).isFalse();
+
+        // Khoảng lương tin tuyển dụng ngược (max < min)
+        candidateInfo.setExpectedSalary(new BigDecimal("20000000"));
+        job.setMinSalary(new BigDecimal("30000000"));
+        job.setMaxSalary(new BigDecimal("15000000"));
+        AiJobMatchingServiceImpl.SalaryEvaluation inverted = aiJobMatchingService.evaluateSalary(candidateInfo, job);
+        assertThat(inverted.evaluated()).isFalse();
+        assertThat(inverted.score()).isNull();
+        assertThat(inverted.reason()).contains("Chưa đủ dữ liệu").contains("không hợp lệ");
+    }
+
+    @Test
+    @DisplayName("Tổng điểm đúng trọng số 50/20/15/10/5 khi có đủ dữ liệu lương")
+    void totalWeightedScore_UsesExactWeights() {
+        candidateInfo.setExpectedSalary(new BigDecimal("20000000"));
+        job.setMinSalary(new BigDecimal("8000000"));
+        job.setMaxSalary(new BigDecimal("10000000")); // salaryScore = 50.0
+
+        when(userRepository.findByEmail("candidate@hirify.vn")).thenReturn(Optional.of(candidateUser));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(candidateInfo));
+        when(jobRepository.findByIdAndStatus(300L, JobStatus.PUBLISHED)).thenReturn(Optional.of(job));
+
+        JobRecommendationResponse detail = aiJobMatchingService.getJobMatchDetail("candidate@hirify.vn", 300L);
+        assertThat(detail.getSalaryMatchScore()).isEqualTo(50.0);
+
+        double expectedTotal = (detail.getSkillMatchScore() * 0.50)
+                + (detail.getLocationMatchScore() * 0.20)
+                + (detail.getTitleCategoryMatchScore() * 0.15)
+                + (detail.getSalaryMatchScore() * 0.10)
+                + (detail.getExperienceMatchScore() * 0.05);
+        assertThat(detail.getMatchScore()).isEqualTo((int) Math.round(expectedTotal));
+    }
+
+    @Test
+    @DisplayName("Vô hiệu hóa cache AI Matching khi ứng viên thay đổi mức lương mong muốn")
+    void cacheInvalidation_WhenCandidateSalaryChanges() {
+        candidateInfo.setUpdatedAt(LocalDateTime.of(2026, 12, 1, 10, 0));
+        candidateInfo.setExpectedSalary(new BigDecimal("20000000"));
+        job.setMinSalary(new BigDecimal("8000000"));
+        job.setMaxSalary(new BigDecimal("10000000"));
+
+        when(userRepository.findByEmail("candidate@hirify.vn")).thenReturn(Optional.of(candidateUser));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(candidateInfo));
+        when(jobRepository.findByIdAndStatus(300L, JobStatus.PUBLISHED)).thenReturn(Optional.of(job));
+
+        JobRecommendationResponse first = aiJobMatchingService.getJobMatchDetail("candidate@hirify.vn", 300L);
+        assertThat(first.getSalaryMatchScore()).isEqualTo(50.0);
+
+        // Thay đổi lương mong muốn (kể cả khi updatedAt chưa đổi) + invalidateCandidateCache
+        candidateInfo.setExpectedSalary(new BigDecimal("10000000"));
+        AiJobMatchingServiceImpl.invalidateCandidateCache(candidateInfo.getId());
+
+        JobRecommendationResponse second = aiJobMatchingService.getJobMatchDetail("candidate@hirify.vn", 300L);
+        assertThat(second.getSalaryMatchScore()).isEqualTo(100.0);
+        assertThat(second.getMatchScore()).isGreaterThan(first.getMatchScore());
+    }
+
+    @Test
+    @DisplayName("Đồng bộ HYBRID, LLM và BOTH: bỏ qua điểm lương giả từ Gemini, lọc câu sáo rỗng và truyền đúng dữ liệu vào prompt")
+    void strategies_HybridLlmBoth_UseBackendSalaryFormulaAndCleanPrompt() {
+        candidateInfo.setExpectedSalary(new BigDecimal("20000000"));
+        job.setMinSalary(new BigDecimal("8000000"));
+        job.setMaxSalary(new BigDecimal("10000000")); // backend salary = 50.0
+
+        when(userRepository.findByEmail("candidate@hirify.vn")).thenReturn(Optional.of(candidateUser));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(candidateInfo));
+        when(jobRepository.findByIdAndStatus(300L, JobStatus.PUBLISHED)).thenReturn(Optional.of(job));
+
+        String fakeGeminiJson = """
+            {
+              "skillMatchScore": 100,
+              "locationMatchScore": 100,
+              "titleCategoryMatchScore": 100,
+              "experienceMatchScore": 100,
+              "salaryMatchScore": 99,
+              "matchReasons": [
+                "Kỹ năng Java và Spring Boot trùng khớp hoàn toàn",
+                "Mức lương minh bạch và cạnh tranh (8 - 10 triệu VNĐ)"
+              ]
+            }
+            """;
+
+        AiJobMatchingServiceImpl spyService = Mockito.spy(aiJobMatchingService);
+        ReflectionTestUtils.setField(spyService, "apiKey", "fake-test-key");
+        ArgumentCaptor<String> promptCaptor = ArgumentCaptor.forClass(String.class);
+        doReturn(fakeGeminiJson).when(spyService).callGeminiRaw(promptCaptor.capture(), anyString());
+
+        // 1. HYBRID
+        ReflectionTestUtils.setField(spyService, "matchingStrategy", "HYBRID");
+        AiJobMatchingServiceImpl.clearAllMatchCache();
+        JobRecommendationResponse hybridRes = spyService.getJobMatchDetail("candidate@hirify.vn", 300L);
+        assertThat(hybridRes.getSalaryMatchScore()).isEqualTo(50.0);
+        assertThat(hybridRes.getSalaryEvaluated()).isTrue();
+
+        // 2. LLM
+        ReflectionTestUtils.setField(spyService, "matchingStrategy", "LLM");
+        AiJobMatchingServiceImpl.clearAllMatchCache();
+        JobRecommendationResponse llmRes = spyService.getJobMatchDetail("candidate@hirify.vn", 300L);
+        assertThat(llmRes.getSalaryMatchScore()).isEqualTo(50.0);
+        assertThat(llmRes.getSalaryEvaluated()).isTrue();
+        assertThat(llmRes.getMatchScore()).isEqualTo(95); // 100*0.90 + 50*0.10 = 95
+        assertThat(llmRes.getMatchReasons()).noneMatch(r -> r.toLowerCase().contains("minh bạch và cạnh tranh"));
+        assertThat(llmRes.getMatchReasons()).anyMatch(r -> r.contains("10.000.000 VNĐ/tháng"));
+
+        // Prompt gửi sang Gemini phải chứa đầy đủ lương mong muốn, min và max của job
+        String capturedPrompt = promptCaptor.getValue();
+        assertThat(capturedPrompt).contains("20.000.000 VNĐ/tháng");
+        assertThat(capturedPrompt).contains("8.000.000 VNĐ/tháng");
+        assertThat(capturedPrompt).contains("10.000.000 VNĐ/tháng");
+
+        // 3. BOTH / COMBINED
+        ReflectionTestUtils.setField(spyService, "matchingStrategy", "BOTH");
+        AiJobMatchingServiceImpl.clearAllMatchCache();
+        JobRecommendationResponse bothRes = spyService.getJobMatchDetail("candidate@hirify.vn", 300L);
+        assertThat(bothRes.getSalaryMatchScore()).isEqualTo(50.0);
+        assertThat(bothRes.getSalaryEvaluated()).isTrue();
+        assertThat(bothRes.getMatchReasons()).noneMatch(r -> r.toLowerCase().contains("minh bạch và cạnh tranh"));
+        assertThat(bothRes.getSalaryMatchScore()).isEqualTo(hybridRes.getSalaryMatchScore());
+        assertThat(bothRes.getSalaryMatchScore()).isEqualTo(llmRes.getSalaryMatchScore());
     }
 }

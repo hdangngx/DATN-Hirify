@@ -7,11 +7,13 @@ import com.example.jobportal.dto.response.JobResponse;
 import com.example.jobportal.dto.response.SkillResponse;
 import com.example.jobportal.entity.*;
 import com.example.jobportal.exception.BadRequestException;
+import com.example.jobportal.exception.ConflictException;
 import com.example.jobportal.exception.JobRejectedException;
 import com.example.jobportal.exception.ResourceNotFoundException;
 import com.example.jobportal.exception.UnauthorizedException;
 import com.example.jobportal.repository.ApplicationRepository;
 import com.example.jobportal.repository.CompanyRecruiterRepository;
+import com.example.jobportal.repository.InterviewRepository;
 import com.example.jobportal.repository.JobRepository;
 import com.example.jobportal.repository.SavedJobRepository;
 import com.example.jobportal.repository.SkillRepository;
@@ -68,6 +70,9 @@ public class JobServiceImpl implements JobService {
 
     @Autowired(required = false)
     private ApplicationRepository applicationRepository;
+
+    @Autowired(required = false)
+    private InterviewRepository interviewRepository;
 
     @Autowired(required = false)
     private SavedJobRepository savedJobRepository;
@@ -495,6 +500,10 @@ public class JobServiceImpl implements JobService {
     public void deleteJob(String recruiterEmail, Long companyId, Long jobId) {
         requireCompanyMembership(recruiterEmail, companyId);
         Job job = requireCompanyJob(companyId, jobId, jobRepository.findById(jobId));
+
+        if (interviewRepository != null && interviewRepository.existsByApplication_Job_Id(jobId)) {
+            throw new ConflictException(ConflictException.JOB_HAS_RELATED_INTERVIEWS);
+        }
 
         if (savedJobRepository != null) {
             savedJobRepository.deleteByJobId(jobId);

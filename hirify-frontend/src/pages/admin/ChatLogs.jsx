@@ -18,7 +18,8 @@ import Pagination from '../../components/Pagination'
 import StatusBadge from '../../components/StatusBadge'
 import adminApi from '../../services/adminApi'
 import { roleLabel } from '../../utils/status'
-import './admin-p26c.css'
+import { readPage } from '../../utils/dataIntegrity'
+import './admin-pages.css'
 
 export default function AdminChatLogs() {
   const [logs, setLogs] = useState([])
@@ -49,18 +50,10 @@ export default function AdminChatLogs() {
         const pageData = response.data.data?.content
           ? response.data.data
           : response.data.data?.data || response.data.data || {}
-        const total = Number(
-          pageData.totalElements ?? pageData.page?.totalElements ?? pageData.content?.length ?? 0
-        )
-        setLogs(pageData.content || [])
-        setTotalPages(
-          Number(
-            pageData.totalPages ??
-              pageData.page?.totalPages ??
-              (total > 0 ? Math.ceil(total / pageSize) : 0)
-          )
-        )
-        setTotalElements(total)
+        const parsed = readPage(pageData)
+        setLogs(parsed.content)
+        setTotalPages(parsed.totalPages)
+        setTotalElements(parsed.totalElements)
       } else {
         setError(response.data?.message || 'Không thể tải nhật ký trò chuyện.')
       }
@@ -117,7 +110,7 @@ export default function AdminChatLogs() {
   }
 
   return (
-    <div className="admin-page p26c-admin workspace-page">
+    <div className="admin-page admin-workspace workspace-page">
       <PageHeader
         eyebrow="Giám sát trợ lý AI"
         title="Nhật ký trợ lý AI"
@@ -138,17 +131,17 @@ export default function AdminChatLogs() {
       <form
         onSubmit={handleSearchSubmit}
         role="search"
-        className="p26c-toolbar p26c-enter p26c-enter-1"
+        className="admin-ui-toolbar admin-ui-enter admin-ui-enter-1"
       >
-        <div className="p26c-search-box">
+        <div className="admin-ui-search-box">
           <label className="sr-only" htmlFor="chat-log-search">
             Tìm phiên trò chuyện
           </label>
-          <Search size={15} className="p26c-search-icon" aria-hidden="true" />
+          <Search size={15} className="admin-ui-search-icon" aria-hidden="true" />
           <input
             id="chat-log-search"
             type="search"
-            className="input p26c-search-input"
+            className="input admin-ui-search-input"
             placeholder="Tiêu đề phiên, tên hoặc email người dùng..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
@@ -158,7 +151,7 @@ export default function AdminChatLogs() {
               type="button"
               onClick={handleResetSearch}
               aria-label="Xóa từ khóa"
-              className="p26c-search-clear"
+              className="admin-ui-search-clear"
             >
               <X size={15} aria-hidden="true" />
             </button>
@@ -175,11 +168,11 @@ export default function AdminChatLogs() {
         </div>
       )}
 
-      <div className="p26c-panel admin-table-frame p26c-enter p26c-enter-2">
+      <div className="admin-ui-panel admin-table-frame admin-ui-enter admin-ui-enter-2">
         {loading ? (
           <div className="space-y-3 p-5" role="status">
             {[...Array(5)].map((_, i) => (
-              <div key={i} className="p26c-skel h-12 w-full" />
+              <div key={i} className="admin-ui-skel h-12 w-full" />
             ))}
           </div>
         ) : logs.length === 0 ? (
@@ -336,7 +329,7 @@ export default function AdminChatLogs() {
               </button>
             </div>
 
-            <div className="p26c-audit-stream thin-scrollbar">
+            <div className="admin-ui-audit-stream thin-scrollbar">
               {!selectedSession.messages || selectedSession.messages.length === 0 ? (
                 <div className="p-8 text-center text-sm text-muted">
                   Phiên hội thoại này không có nội dung tin nhắn.
@@ -347,7 +340,7 @@ export default function AdminChatLogs() {
                   return (
                     <div
                       key={index}
-                      className={`p26c-audit-msg ${isUser ? 'is-user' : ''}`}
+                      className={`admin-ui-audit-msg ${isUser ? 'is-user' : ''}`}
                     >
                       <div
                         className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-xs font-bold ${
@@ -359,7 +352,7 @@ export default function AdminChatLogs() {
                       >
                         {isUser ? <User size={15} /> : <Bot size={15} />}
                       </div>
-                      <div className={`p26c-audit-bubble ${isUser ? 'is-user' : 'is-ai'}`}>
+                      <div className={`admin-ui-audit-bubble ${isUser ? 'is-user' : 'is-ai'}`}>
                         <div className="mb-1 text-[11px] font-semibold opacity-75">
                           {isUser
                             ? selectedSession.userFullName || 'Người dùng'

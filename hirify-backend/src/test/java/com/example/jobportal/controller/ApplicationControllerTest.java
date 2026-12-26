@@ -120,4 +120,34 @@ class ApplicationControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("REVIEWING"));
     }
+
+    @Test
+    @DisplayName("GET /api/v1/applications/companies/{companyId}/jobs/{jobId} - Lọc ứng viên theo tin & kiểm tra 403")
+    void getApplicationsByJob_ReturnsPageAndEnforcesForbidden() throws Exception {
+        ApplicationHistoryResponse item = ApplicationHistoryResponse.builder()
+                .id(101L)
+                .jobId(10L)
+                .jobTitle("Java Backend Developer")
+                .candidateName("Nguyễn Văn A")
+                .status(ApplicationStatus.PENDING)
+                .build();
+
+        when(applicationService.getApplicationsByJob("user@hirify.vn", 5L, 10L, 1, 10))
+                .thenReturn(new PageImpl<>(List.of(item)));
+        when(applicationService.getApplicationsByJob("user@hirify.vn", 5L, 999L, 0, 10))
+                .thenThrow(new com.example.jobportal.exception.UnauthorizedException("Tin tuyển dụng không thuộc công ty này!"));
+
+        mockMvc.perform(get("/api/v1/applications/companies/5/jobs/10")
+                        .param("page", "1")
+                        .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.content[0].jobId").value(10))
+                .andExpect(jsonPath("$.data.content[0].candidateName").value("Nguyễn Văn A"));
+
+        mockMvc.perform(get("/api/v1/applications/companies/5/jobs/999"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("Tin tuyển dụng không thuộc công ty này!"));
+    }
 }

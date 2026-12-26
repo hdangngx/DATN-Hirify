@@ -19,6 +19,7 @@ public class ResumeResponse {
     private Long fileSize;
     private Boolean isDefault;
     private String extractedText;  // Bổ sung
+    private CvParsedDataResponse parsedData; // Kết quả phân tích AI đã lưu theo CV
     private String parsingStatus;  // Bổ sung
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

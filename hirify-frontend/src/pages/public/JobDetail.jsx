@@ -18,7 +18,7 @@ import JobCard from '../../components/JobCard'
 import Modal from '../../components/Modal'
 import { useAuth } from '../../context/AuthContext'
 import applicationApi from '../../services/applicationApi'
-import candidateApi from '../../services/candidateApi'
+import candidateService from '../../services/candidateService'
 import publicJobService from '../../services/publicJobService'
 import savedJobsApi from '../../services/savedJobsApi'
 import { jobCategories, jobLabel, jobTypes } from './jobLabels'
@@ -143,7 +143,7 @@ export default function JobDetail() {
 
     try {
       setResumesLoading(true)
-      const data = await candidateApi.getResumes()
+      const data = await candidateService.getMyResumes()
       const list = Array.isArray(data) ? data : data?.data || []
       setResumes(list)
       const defaultResume = list.find((resume) => resume.isDefault) || list[0]

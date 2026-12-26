@@ -17,11 +17,11 @@ public interface ChatSessionRepository extends JpaRepository<ChatSession, Long> 
 
     // BỔ SUNG API DÀNH CHO ADMIN: Lấy tất cả nhật ký trò chuyện AI toàn hệ thống có hỗ trợ tìm kiếm & phân trang
     @Query("""
-        SELECT c FROM ChatSession c 
-        LEFT JOIN c.user u 
-        WHERE (:keyword IS NULL OR :keyword = '' 
-            OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')) 
-            OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', :keyword, '%')) 
+        SELECT c FROM ChatSession c
+        LEFT JOIN c.user u
+        WHERE (:keyword IS NULL OR :keyword = ''
+            OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%'))
+            OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', :keyword, '%'))
             OR LOWER(c.title) LIKE LOWER(CONCAT('%', :keyword, '%')))
         ORDER BY c.updatedAt DESC
     """)

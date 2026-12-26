@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import Pagination from '../../components/Pagination'
 import publicService from '../../services/publicService'
+import { readPage } from '../../utils/dataIntegrity'
 
 function getErrorMessage(error) {
   if (error?.response?.status === 404) {
@@ -47,24 +48,10 @@ export default function Companies() {
         size: PAGE_SIZE,
       })
       if (requestId !== latestRequest.current) return
-      if (Array.isArray(data)) {
-        setCompanies(data)
-        setTotalElements(data.length)
-        setTotalPages(data.length > 0 ? Math.ceil(data.length / PAGE_SIZE) : 0)
-      } else {
-        const content = Array.isArray(data?.content) ? data.content : []
-        const rawTotal = data?.totalElements ?? data?.page?.totalElements
-        const rawPages = data?.totalPages ?? data?.page?.totalPages
-        const total = Number.isFinite(Number(rawTotal)) ? Number(rawTotal) : content.length
-        const pages = Number.isFinite(Number(rawPages))
-          ? Number(rawPages)
-          : total > 0
-          ? Math.ceil(total / PAGE_SIZE)
-          : 0
-        setCompanies(content)
-        setTotalElements(total)
-        setTotalPages(pages)
-      }
+      const parsed = readPage(data)
+      setCompanies(parsed.content)
+      setTotalElements(parsed.totalElements)
+      setTotalPages(parsed.totalPages)
     } catch (err) {
       if (requestId !== latestRequest.current) return
       setCompanies([])

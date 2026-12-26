@@ -8,7 +8,6 @@ import com.example.jobportal.entity.SecurityRiskLevel;
 import com.example.jobportal.entity.Skill;
 import com.example.jobportal.repository.CandidateProfileRepository;
 import com.example.jobportal.repository.ResumeRepository;
-import com.example.jobportal.repository.SkillRepository;
 import com.example.jobportal.service.CandidateService;
 import com.example.jobportal.service.CvExtractorService;
 import com.example.jobportal.service.CvParsingService;
@@ -57,14 +56,11 @@ class CandidateResumeUploadAsyncIntegrationTest {
     @Autowired
     private CandidateProfileRepository candidateProfileRepository;
 
-    @Autowired
+    @MockitoSpyBean
     private ResumeRepository resumeRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
-    @MockitoSpyBean
-    private SkillRepository skillRepository;
 
     @MockitoBean
     private CvExtractorService cvExtractorService;
@@ -85,6 +81,8 @@ class CandidateResumeUploadAsyncIntegrationTest {
         // 1. Giữ nguyên FetchType.LAZY trên CandidateInfo.skills
         ManyToMany skillsRelation = CandidateInfo.class.getDeclaredField("skills").getAnnotation(ManyToMany.class);
         assertThat(skillsRelation.fetch()).isEqualTo(FetchType.LAZY);
+
+        String headlineBefore = candidateProfileRepository.findByIdWithSkills(1L).orElseThrow().getHeadline();
 
         MockMultipartFile pdf = samplePdf("def01-success.pdf");
         when(cvExtractorService.extractText(any())).thenReturn("Backend developer skilled in Docker and RESTful API");
@@ -127,10 +125,15 @@ class CandidateResumeUploadAsyncIntegrationTest {
         assertThat(txActiveDuringParsing.get()).isFalse();
         assertThat(committedResumeRowsObservedInAsync.get()).isEqualTo(1);
 
+        // Kết quả phải được lưu theo từng CV nhưng KHÔNG tự động ghi đè hồ sơ ứng viên
+        Resume persisted = resumeRepository.findById(response.getId()).orElseThrow();
+        assertThat(persisted.getParsedData()).contains("Backend Engineer", "Docker", "RESTful API");
+
         CandidateInfo reloadedProfile = candidateProfileRepository.findByIdWithSkills(1L).orElseThrow();
+        assertThat(reloadedProfile.getHeadline()).isEqualTo(headlineBefore);
         assertThat(reloadedProfile.getSkills())
                 .extracting(Skill::getName)
-                .contains("Java", "Spring Boot", "PostgreSQL", "Docker", "RESTful API");
+                .doesNotContain("Docker", "RESTful API");
     }
 
     @Test
@@ -167,8 +170,9 @@ class CandidateResumeUploadAsyncIntegrationTest {
                         .extractedSkills(List.of("Python"))
                         .build());
 
-        doThrow(new RuntimeException("Simulated DB failure during skill lookup"))
-                .when(skillRepository).findByNameIgnoreCase("Python");
+        doThrow(new RuntimeException("Simulated DB failure while saving parsed resume"))
+                .when(resumeRepository).save(org.mockito.ArgumentMatchers.argThat(r ->
+                        r != null && "CV DEF01 DB Fail".equals(r.getTitle()) && "SUCCESS".equals(r.getParsingStatus())));
 
         ResumeResponse response = candidateService.uploadResume("candidate@gmail.com", "CV DEF01 DB Fail", false, pdf);
 

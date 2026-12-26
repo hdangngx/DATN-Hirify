@@ -93,6 +93,7 @@ CREATE TABLE candidate_profiles (
     desired_position VARCHAR(150), -- Bổ sung trường vị trí mong muốn cho AI tự động điền
     summary TEXT,
     experience_years INT,          -- Đã có: Số năm kinh nghiệm
+    expected_salary NUMERIC(15, 2), -- Mức lương mong muốn tối thiểu (VNĐ/tháng)
     location VARCHAR(150),
     resume_url VARCHAR(255),
     portfolio_url VARCHAR(255),
@@ -238,7 +239,8 @@ CREATE TABLE resumes (
     is_default BOOLEAN DEFAULT FALSE,
     candidate_id BIGINT NOT NULL,
     extracted_text TEXT,                       -- Bổ sung lưu văn bản trích xuất
-    parsing_status VARCHAR(20) DEFAULT 'PENDING',-- Bổ sung trạng thái parse (PENDING, SUCCESS, FAILED)
+    parsed_data TEXT,                          -- Bổ sung lưu JSON kết quả phân tích CV
+    parsing_status VARCHAR(20) DEFAULT 'PENDING',-- Bổ sung trạng thái parse (PENDING, PARSING, SUCCESS, FAILED, SUSPICIOUS)
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_resumes_candidate

@@ -1,12 +1,22 @@
 export function readPage(payload) {
-  if (Array.isArray(payload)) return { content: payload, totalElements: payload.length, totalPages: 1 }
+  if (Array.isArray(payload)) {
+    return {
+      content: payload,
+      totalElements: payload.length,
+      totalPages: payload.length > 0 ? 1 : 0,
+      number: 0,
+      size: payload.length,
+    }
+  }
   const content = payload?.content
-  const totalElements = payload?.totalElements ?? payload?.page?.totalElements
-  const totalPages = payload?.totalPages ?? payload?.page?.totalPages
+  const totalElements = payload?.page?.totalElements ?? payload?.totalElements
+  const totalPages = payload?.page?.totalPages ?? payload?.totalPages
+  const number = payload?.page?.number ?? payload?.number ?? 0
+  const size = payload?.page?.size ?? payload?.size ?? (Array.isArray(content) ? content.length : 0)
   if (!Array.isArray(content) || !Number.isSafeInteger(totalElements) || totalElements < 0 ||
       !Number.isSafeInteger(totalPages) || totalPages < 0 || content.length > totalElements ||
       (totalPages === 0 && totalElements !== 0)) throw new Error('Phản hồi phân trang không hợp lệ.')
-  return { content, totalElements, totalPages }
+  return { content, totalElements, totalPages, number, size }
 }
 
 // Transitional aggregation: fail visibly rather than silently truncating.
@@ -44,14 +54,6 @@ export function getRecruiterMetrics(jobs, applications) {
     processedPercent: percent(interview + accepted + rejected) }
 }
 
-export function riskLevel(job) {
-  return ['SAFE', 'SUSPICIOUS', 'MALICIOUS'].includes(job?.riskLevel) ? job.riskLevel : 'UNKNOWN'
-}
-export function countRisks(jobs) {
-  const counts = { SAFE: 0, SUSPICIOUS: 0, MALICIOUS: 0, UNKNOWN: 0 }
-  for (const job of jobs) counts[riskLevel(job)]++
-  return counts
-}
 export function paginate(items, page, size) {
   const totalElements = items.length
   const totalPages = Math.ceil(totalElements / size)

@@ -7,6 +7,9 @@ export const jobService = {
   // KÊNH NHÀ TUYỂN DỤNG (RECRUITER JOBS)
   // ==========================================
   getCompanyJobs: async (companyId, page = 0, size = 10) => {
+    if (!companyId || companyId === 'undefined') {
+      throw new Error('Vui lòng chọn hoặc tạo công ty trước khi tải danh sách công việc.');
+    }
     const params = typeof page === 'object' && page !== null ? page : { page, size };
     const response = await api.get(`/recruiter/companies/${companyId}/jobs`, { params });
     return unwrap(response);
@@ -18,6 +21,9 @@ export const jobService = {
   },
 
   createJob: async (companyId, jobData) => {
+    if (!companyId || companyId === 'undefined') {
+      throw new Error('Chưa chọn công ty để đăng tin.');
+    }
     const response = await api.post(`/recruiter/companies/${companyId}/jobs`, jobData);
     return unwrap(response);
   },

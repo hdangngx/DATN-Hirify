@@ -40,7 +40,6 @@ import {
   getAnalysisStateMeta,
   getPriorityMeta,
   getRuleCheckDisplay,
-  getScannerMeta,
   getSecurityScannerAlert,
   isAutomationActive,
   isContentHashChanged,
@@ -332,7 +331,6 @@ export default function JobModerationDrawer({
   )
   const assessment = hybridView?.assessment || null
   const automation = effectiveHybrid.automation || null
-  const scannerMeta = getScannerMeta(currentJob.scannerRiskLevel)
 
   const modelThreshold =
     assessment?.modelInfo?.threshold ?? assessment?.modelInfo?.englishThreshold
@@ -444,7 +442,7 @@ export default function JobModerationDrawer({
 
               {loadingHybrid && !hybridView ? (
                 <div
-                  className="mt-2 p26c-skel h-4 w-3/4"
+                  className="mt-2 admin-ui-skel h-4 w-3/4"
                   role="status"
                   aria-label="Đang tải kết quả phân tích AI"
                 />
@@ -479,7 +477,7 @@ export default function JobModerationDrawer({
 
               <div className="mt-2 text-xs">
                 {loadingHybrid && !hybridView ? (
-                  <div className="p26c-skel h-4 w-64" />
+                  <div className="admin-ui-skel h-4 w-64" />
                 ) : !ruleCheck.ready ? (
                   <p className="m-0 text-muted">{ruleCheck.emptyMessage}</p>
                 ) : ruleCheck.ruleHits.length === 0 ? (
@@ -891,13 +889,6 @@ export default function JobModerationDrawer({
                     <dt className="hybrid-kv-label">nextAttemptAt / lastErrorCode</dt>
                     <dd className="hybrid-kv-val font-mono text-xs font-normal">
                       {formatDateTime(automation?.nextAttemptAt)} · {automation?.lastErrorCode || '—'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="hybrid-kv-label">Heuristic scanner</dt>
-                    <dd className="hybrid-kv-val text-xs">
-                      {scannerMeta.label}
-                      {currentJob.scannerTrustScore != null ? ` (${currentJob.scannerTrustScore}%)` : ''}
                     </dd>
                   </div>
                 </dl>

@@ -9,91 +9,135 @@ import {
   Star,
   AlertCircle,
   Loader2,
-  Bot,
   FileCheck,
   Zap,
+  Eye,
+  Plus,
+  X,
 } from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
 import { DashboardFormDialog } from '../../components/DashboardDialog'
 import EmptyState from '../../components/EmptyState'
-import candidateApi from '../../services/candidateApi'
+import candidateService from '../../services/candidateService'
 import { openResumePdf } from '../../services/resumeFileService'
+import {
+  CV_POLLING_INTERVAL_MS,
+  buildApplyCvReviewPayload,
+  createReviewFormFromParsedData,
+  detectParsingTransitions,
+  hasParsingResumes,
+} from '../../utils/cvParsingHelpers'
 
 export default function CandidateCV() {
   const [resumes, setResumes] = useState([])
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
   const [parsingId, setParsingId] = useState(null)
-  const [autofillingId, setAutofillingId] = useState(null)
+  const [applyingProfile, setApplyingProfile] = useState(false)
+  const [loadingParsedId, setLoadingParsedId] = useState(null)
   const [viewingId, setViewingId] = useState(null)
   const [showUploadModal, setShowUploadModal] = useState(false)
   const [showParsedModal, setShowParsedModal] = useState(false)
+  const [activeResume, setActiveResume] = useState(null)
   const [parsedData, setParsedData] = useState(null)
+  const [reviewForm, setReviewForm] = useState(() => createReviewFormFromParsedData(null))
+  const [skillInput, setSkillInput] = useState('')
+  const [skillCatalog, setSkillCatalog] = useState([])
 
-  // Form state
+  // Form state (Upload)
   const [title, setTitle] = useState('')
   const [file, setFile] = useState(null)
   const [isDefault, setIsDefault] = useState(false)
   const [toast, setToast] = useState({ show: false, message: '', type: 'info' })
   const parseTrigger = useRef(null)
   const fileInputRef = useRef(null)
+  const resumesRef = useRef([])
+  resumesRef.current = resumes
+  const toastTimerRef = useRef(null)
 
   // Khóa đồng bộ chống spam click tác vụ AI (Mục 5.2)
   const isActionRunningRef = useRef(false)
 
-  // Biến cờ: Bất kỳ tác vụ AI/Upload nào đang chạy
-  const isAnyAiBusy = parsingId !== null || autofillingId !== null || uploading
-
-  const hasParsingResume = resumes.some((r) => r.parsingStatus === 'PARSING')
+  // Biến cờ: Bất kỳ tác vụ AI/Upload/Apply nào đang chạy
+  const isAnyAiBusy = parsingId !== null || applyingProfile || uploading
 
   useEffect(() => {
     fetchResumes()
+    candidateService.getAllSkills()
+      .then((list) => setSkillCatalog(Array.isArray(list) ? list : []))
+      .catch(() => {})
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    }
   }, [])
 
-  // Tự động làm mới trạng thái khi có CV đang phân tích bất đồng bộ ở backend
+  // Tự động polling trạng thái CV mỗi 2.5s khi còn CV ở trạng thái PARSING
+  const needsPolling = hasParsingResumes(resumes)
   useEffect(() => {
-    if (!hasParsingResume) return undefined
-    let attempts = 0
-    const maxAttempts = 15
-    const timer = setInterval(async () => {
-      attempts += 1
+    if (!needsPolling) return undefined
+
+    let cancelled = false
+    let inFlight = false
+
+    const pollStatuses = async () => {
+      if (cancelled || inFlight) return
+      inFlight = true
       try {
-        const data = await candidateApi.getMyResumes()
-        if (Array.isArray(data)) {
-          setResumes(data)
-          if (!data.some((r) => r.parsingStatus === 'PARSING')) {
-            clearInterval(timer)
-          }
+        const nextResumes = await candidateService.getMyResumes()
+        if (cancelled || !Array.isArray(nextResumes)) return
+
+        const { completed, failed } = detectParsingTransitions(resumesRef.current, nextResumes)
+        setResumes(nextResumes)
+
+        if (completed.length > 0) {
+          showNotification(
+            completed.length === 1
+              ? `CV "${completed[0].title}" đã phân tích AI xong. Nhấn "Xem kết quả phân tích" để kiểm tra trước khi cập nhật hồ sơ.`
+              : `Đã hoàn tất phân tích AI cho ${completed.length} CV. Hãy xem kết quả trước khi cập nhật hồ sơ.`,
+            'success'
+          )
+        } else if (failed.length > 0) {
+          showNotification(
+            `Không thể phân tích CV "${failed[0].title}". Vui lòng thử phân tích lại.`,
+            'error'
+          )
         }
       } catch {
-        // Bỏ qua lỗi polling tạm thời
+        // Bỏ qua lỗi mạng tạm thời trong chu kỳ polling nền
+      } finally {
+        inFlight = false
       }
-      if (attempts >= maxAttempts) {
-        clearInterval(timer)
-      }
-    }, 3000)
-    return () => clearInterval(timer)
-  }, [hasParsingResume])
+    }
+
+    const timer = setInterval(pollStatuses, CV_POLLING_INTERVAL_MS)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
+  }, [needsPolling])
 
   const showNotification = (message, type = 'info') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
     setToast({ show: true, message, type })
-    setTimeout(() => {
+    toastTimerRef.current = setTimeout(() => {
       setToast({ show: false, message: '', type: 'info' })
-    }, 4000)
+    }, type === 'error' ? 6000 : 5000)
   }
 
-  const fetchResumes = async () => {
+  const fetchResumes = async ({ silent = false } = {}) => {
     try {
-      setLoading(true)
-      const data = await candidateApi.getMyResumes()
+      if (!silent) setLoading(true)
+      const data = await candidateService.getMyResumes()
       setResumes(Array.isArray(data) ? data : [])
     } catch (error) {
-      showNotification(
-        error?.response?.data?.message || 'Không thể tải danh sách CV của bạn.',
-        'error'
-      )
+      if (!silent) {
+        showNotification(
+          error?.response?.data?.message || 'Không thể tải danh sách CV của bạn.',
+          'error'
+        )
+      }
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 
@@ -137,11 +181,16 @@ export default function CandidateCV() {
       formData.append('title', title.trim())
       formData.append('isDefault', isDefault)
 
-      await candidateApi.uploadResume(formData)
-      showNotification('Tải CV lên thành công!', 'success')
+      const created = await candidateService.uploadResume(formData)
+      showNotification(
+        created?.parsingStatus === 'PARSING'
+          ? 'Tải CV lên thành công! AI đang phân tích ngầm — trạng thái sẽ tự cập nhật.'
+          : 'Tải CV lên thành công!',
+        'success'
+      )
       setShowUploadModal(false)
       resetForm()
-      fetchResumes()
+      await fetchResumes({ silent: true })
     } catch (error) {
       showNotification(
         error?.response?.data?.message || 'Không thể tải CV lên.',
@@ -173,13 +222,13 @@ export default function CandidateCV() {
     try {
       const target = resumes.find((r) => r.id === resumeId)
       if (!target) return
-      await candidateApi.updateResume(resumeId, {
+      await candidateService.updateResume(resumeId, {
         title: target.title,
         fileUrl: target.fileUrl,
         isDefault: true,
       })
       showNotification('Đã đặt CV làm mặc định.', 'success')
-      fetchResumes()
+      fetchResumes({ silent: true })
     } catch (error) {
       showNotification(
         error?.response?.data?.message || 'Không thể cập nhật CV mặc định.',
@@ -188,18 +237,58 @@ export default function CandidateCV() {
     }
   }
 
-  const handleParseCv = async (resumeId) => {
+  const openReviewModal = (resume, data) => {
+    setActiveResume(resume)
+    setParsedData(data || null)
+    setReviewForm(createReviewFormFromParsedData(data))
+    setSkillInput('')
+    setShowParsedModal(true)
+  }
+
+  // Mở kết quả đã lưu — KHÔNG gọi lại Gemini
+  const handleViewParsedResult = async (resume) => {
+    if (resume.parsedData) {
+      openReviewModal(resume, resume.parsedData)
+      return
+    }
+    try {
+      setLoadingParsedId(resume.id)
+      const saved = await candidateService.getSavedParsedResume(resume.id)
+      if (saved) {
+        setResumes((prev) =>
+          prev.map((item) => (item.id === resume.id ? { ...item, parsedData: saved } : item))
+        )
+      }
+      openReviewModal(resume, saved || null)
+    } catch (error) {
+      showNotification(
+        error?.response?.data?.message || 'Không thể tải kết quả phân tích đã lưu.',
+        'error'
+      )
+    } finally {
+      setLoadingParsedId(null)
+    }
+  }
+
+  // Phân tích (hoặc phân tích lại) bằng AI và lưu kết quả theo CV — KHÔNG tự ghi đè hồ sơ
+  const handleParseCv = async (resume) => {
     if (isActionRunningRef.current || isAnyAiBusy) return
     isActionRunningRef.current = true
 
     try {
-      setParsingId(resumeId)
-      const result = await candidateApi.parseResume(resumeId)
-      setParsedData(result)
-      setShowParsedModal(true)
-      showNotification('Phân tích CV bằng AI thành công!', 'success')
-      fetchResumes()
+      setParsingId(resume.id)
+      const result = await candidateService.parseResume(resume.id)
+      setResumes((prev) =>
+        prev.map((item) =>
+          item.id === resume.id
+            ? { ...item, parsingStatus: 'SUCCESS', parsedData: result }
+            : item
+        )
+      )
+      openReviewModal({ ...resume, parsingStatus: 'SUCCESS', parsedData: result }, result)
+      showNotification('Phân tích CV bằng AI xong. Vui lòng kiểm tra trước khi cập nhật hồ sơ.', 'success')
     } catch (error) {
+      await fetchResumes({ silent: true })
       showNotification(
         error?.response?.data?.message || 'Không thể phân tích dữ liệu CV.',
         'error'
@@ -210,15 +299,35 @@ export default function CandidateCV() {
     }
   }
 
-  const handleAutoFillProfile = async (resumeId) => {
-    if (isActionRunningRef.current || isAnyAiBusy) return
+  const handleAddSkill = () => {
+    const clean = skillInput.trim()
+    if (!clean) return
+    setReviewForm((prev) => {
+      if (prev.skills.some((s) => s.toLowerCase() === clean.toLowerCase())) {
+        return prev
+      }
+      return { ...prev, skills: [...prev.skills, clean] }
+    })
+    setSkillInput('')
+  }
+
+  const handleRemoveSkill = (skillToRemove) => {
+    setReviewForm((prev) => ({
+      ...prev,
+      skills: prev.skills.filter((s) => s !== skillToRemove),
+    }))
+  }
+
+  // Xác nhận áp dụng dữ liệu đã kiểm tra/chỉnh sửa vào hồ sơ — KHÔNG gọi lại Gemini
+  const handleConfirmApplyProfile = async () => {
+    if (!activeResume || isActionRunningRef.current || applyingProfile) return
     isActionRunningRef.current = true
 
     try {
-      setAutofillingId(resumeId)
-      const updatedProfile = await candidateApi.autofillProfileFromCv(resumeId)
+      setApplyingProfile(true)
+      const payload = buildApplyCvReviewPayload(reviewForm)
+      const updatedProfile = await candidateService.autoFillProfileFromCv(activeResume.id, payload)
 
-      // Cập nhật tên hiển thị trong phiên đăng nhập nếu AI trích xuất họ tên mới
       if (updatedProfile?.fullName) {
         const storedUser = localStorage.getItem('hirify_user')
         if (storedUser) {
@@ -233,16 +342,30 @@ export default function CandidateCV() {
         }
       }
 
-      showNotification('Đã tự động cập nhật Hồ sơ cá nhân từ CV!', 'success')
-      fetchResumes()
+      setResumes((prev) =>
+        prev.map((item) =>
+          item.id === activeResume.id
+            ? {
+                ...item,
+                parsedData: {
+                  ...(item.parsedData || {}),
+                  ...payload,
+                  extractedSkills: payload.skills,
+                },
+              }
+            : item
+        )
+      )
+      setShowParsedModal(false)
+      showNotification('Đã cập nhật hồ sơ cá nhân theo thông tin bạn xác nhận!', 'success')
     } catch (error) {
       showNotification(
-        error?.response?.data?.message || 'Không thể tự động điền hồ sơ từ CV.',
+        error?.response?.data?.message || 'Không thể cập nhật hồ sơ cá nhân từ CV.',
         'error'
       )
     } finally {
       isActionRunningRef.current = false
-      setAutofillingId(null)
+      setApplyingProfile(false)
     }
   }
 
@@ -250,9 +373,9 @@ export default function CandidateCV() {
     if (isActionRunningRef.current || isAnyAiBusy) return
     if (!window.confirm('Bạn có chắc chắn muốn xóa CV này không?')) return
     try {
-      await candidateApi.deleteResume(resumeId)
+      await candidateService.deleteResume(resumeId)
       showNotification('Đã xóa CV thành công.', 'success')
-      fetchResumes()
+      fetchResumes({ silent: true })
     } catch (error) {
       showNotification(
         error?.response?.data?.message || 'Không thể xóa CV.',
@@ -268,6 +391,42 @@ export default function CandidateCV() {
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
+  const renderStatusBadge = (status) => {
+    if (status === 'SUCCESS') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800 whitespace-nowrap shrink-0">
+          <FileCheck size={12} /> Đã phân tích AI
+        </span>
+      )
+    }
+    if (status === 'PARSING') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-800 whitespace-nowrap shrink-0">
+          <Loader2 size={12} className="animate-spin" /> Đang phân tích...
+        </span>
+      )
+    }
+    if (status === 'FAILED') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-800 whitespace-nowrap shrink-0">
+          <AlertCircle size={12} /> Phân tích thất bại
+        </span>
+      )
+    }
+    if (status === 'SUSPICIOUS') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800 whitespace-nowrap shrink-0">
+          <AlertCircle size={12} /> Cần kiểm tra
+        </span>
+      )
+    }
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600 whitespace-nowrap shrink-0">
+        Chưa phân tích
+      </span>
+    )
+  }
+
   const defaultResume = resumes.find((r) => r.isDefault)
   const parsedCount = resumes.filter((r) => r.parsingStatus === 'SUCCESS').length
 
@@ -276,7 +435,7 @@ export default function CandidateCV() {
       <PageHeader
         eyebrow="Không gian Ứng viên"
         title="Quản lý CV & Hồ sơ AI"
-        description="Tải lên, quản lý các bản CV và sử dụng Trợ lý AI phân tích hồ sơ tự động."
+        description="Tải lên CV, xem kết quả phân tích AI, kiểm tra/chỉnh sửa trước khi xác nhận cập nhật hồ sơ."
         action={
           <button
             type="button"
@@ -294,6 +453,7 @@ export default function CandidateCV() {
 
       {toast.show && (
         <div
+          role={toast.type === 'error' ? 'alert' : 'status'}
           className={`flex items-center gap-3 rounded-xl border p-4 text-base font-medium shadow-sm transition-all ${
             toast.type === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
@@ -303,9 +463,9 @@ export default function CandidateCV() {
           }`}
         >
           {toast.type === 'error' ? (
-            <AlertCircle size={20} />
+            <AlertCircle size={20} className="shrink-0" />
           ) : (
-            <CheckCircle2 size={20} />
+            <CheckCircle2 size={20} className="shrink-0" />
           )}
           <span>{toast.message}</span>
         </div>
@@ -362,165 +522,132 @@ export default function CandidateCV() {
         ) : resumes.length === 0 ? (
           <EmptyState
             title="Bạn chưa tải CV nào"
-            description="Tải bản CV PDF lên để bắt đầu ứng tuyển công việc và trải nghiệm AI tự động trích xuất thông tin."
+            description="Tải bản CV PDF lên để bắt đầu ứng tuyển công việc và trải nghiệm AI trích xuất thông tin trước khi cập nhật hồ sơ."
           />
         ) : (
           <div className="divide-y border-t border-[#edf0eb]">
-            {resumes.map((resume) => (
-              <div
-                key={resume.id}
-                className="workspace-cv-row p-5 hover:bg-[#fafbf9] transition-colors space-y-4"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                    <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-jade-200 bg-jade-50 text-jade-700">
-                      <FileText size={24} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-lg font-bold text-ink break-words">
-                          {resume.title}
-                        </h3>
-                        {resume.isDefault && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800 whitespace-nowrap shrink-0">
-                            <Star size={12} fill="currentColor" /> Mặc định
-                          </span>
-                        )}
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap shrink-0 ${
-                            resume.parsingStatus === 'SUCCESS'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : resume.parsingStatus === 'PARSING'
-                              ? 'bg-blue-100 text-blue-800'
-                              : resume.parsingStatus === 'SUSPICIOUS'
-                              ? 'bg-amber-100 text-amber-800'
-                              : resume.parsingStatus === 'FAILED'
-                              ? 'bg-rose-100 text-rose-800'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {resume.parsingStatus === 'SUCCESS' ? (
-                            <>
-                              <FileCheck size={12} /> Đã phân tích AI
-                            </>
-                          ) : resume.parsingStatus === 'PARSING' ? (
-                            <>
-                              <Loader2 size={12} className="animate-spin" /> Đang phân tích...
-                            </>
-                          ) : resume.parsingStatus === 'SUSPICIOUS' ? (
-                            <>
-                              <AlertCircle size={12} /> Cảnh báo nghi vấn
-                            </>
-                          ) : resume.parsingStatus === 'FAILED' ? (
-                            <>
-                              <AlertCircle size={12} /> Phân tích lỗi
-                            </>
-                          ) : (
-                            'Chưa phân tích'
-                          )}
-                        </span>
+            {resumes.map((resume) => {
+              const isParsing = resume.parsingStatus === 'PARSING' || parsingId === resume.id
+              const isSuccess = resume.parsingStatus === 'SUCCESS'
+              return (
+                <div
+                  key={resume.id}
+                  className="workspace-cv-row p-5 hover:bg-[#fafbf9] transition-colors space-y-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                      <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-jade-200 bg-jade-50 text-jade-700">
+                        <FileText size={24} />
                       </div>
-                      <p className="mt-1 text-sm text-muted break-all sm:break-normal">
-                        {resume.originalFileName || 'CV_document.pdf'}
-                        {resume.fileSize &&
-                          ` · ${(resume.fileSize / (1024 * 1024)).toFixed(2)} MB`}
-                      </p>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="text-lg font-bold text-ink break-words">
+                            {resume.title}
+                          </h3>
+                          {resume.isDefault && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800 whitespace-nowrap shrink-0">
+                              <Star size={12} fill="currentColor" /> Mặc định
+                            </span>
+                          )}
+                          {renderStatusBadge(resume.parsingStatus)}
+                        </div>
+                        <p className="mt-1 text-sm text-muted break-all sm:break-normal">
+                          {resume.originalFileName || 'CV_document.pdf'}
+                          {resume.fileSize &&
+                            ` · ${(resume.fileSize / (1024 * 1024)).toFixed(2)} MB`}
+                        </p>
+                      </div>
                     </div>
-                  </div>
 
-                  <button
-                    type="button"
-                    disabled={isAnyAiBusy}
-                    onClick={() => handleDelete(resume.id)}
-                    className="p-2 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
-                    title="Xóa CV"
-                  >
-                    <Trash2 size={18} />
-                  </button>
-                </div>
-
-                {/* Hàng nút hành động: Có khóa Concurrency Control (Mục 5.2) */}
-                <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    disabled={viewingId === resume.id}
-                    onClick={() => handleViewPdf(resume)}
-                    className="btn-secondary py-2 px-3 text-sm inline-flex items-center gap-1.5 disabled:opacity-50"
-                    title="Xem / Tải về qua trình duyệt"
-                  >
-                    {viewingId === resume.id ? (
-                      <Loader2 size={15} className="animate-spin" />
-                    ) : (
-                      <ExternalLink size={15} />
-                    )}
-                    {viewingId === resume.id ? 'Đang mở...' : 'Xem CV'}
-                  </button>
-
-                  {!resume.isDefault && (
                     <button
                       type="button"
                       disabled={isAnyAiBusy}
-                      onClick={() => handleSetDefault(resume.id)}
-                      className="btn-secondary py-2 px-3 text-sm text-amber-700 hover:bg-amber-50 inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
-                      title="Đặt CV này làm mặc định khi ứng tuyển"
+                      onClick={() => handleDelete(resume.id)}
+                      className="p-2 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                      title="Xóa CV"
                     >
-                      <Star size={15} /> Đặt mặc định
+                      <Trash2 size={18} />
                     </button>
-                  )}
+                  </div>
 
-                  <button
-                    type="button"
-                    disabled={isAnyAiBusy || resume.parsingStatus === 'SUSPICIOUS'}
-                    onClick={(event) => {
-                      parseTrigger.current = event.currentTarget
-                      handleParseCv(resume.id)
-                    }}
-                    title={
-                      resume.parsingStatus === 'SUSPICIOUS'
-                        ? 'CV bị gắn cờ nghi vấn an toàn, không thể phân tích AI'
-                        : 'Phân tích nội dung CV bằng AI'
-                    }
-                    className="btn-secondary py-2 px-3 text-sm text-purple-700 hover:bg-purple-50 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
-                  >
-                    {parsingId === resume.id ? (
-                      <>
+                  {/* Hàng nút hành động */}
+                  <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      disabled={viewingId === resume.id}
+                      onClick={() => handleViewPdf(resume)}
+                      className="btn-secondary py-2 px-3 text-sm inline-flex items-center gap-1.5 disabled:opacity-50"
+                      title="Xem / Tải về qua trình duyệt"
+                    >
+                      {viewingId === resume.id ? (
                         <Loader2 size={15} className="animate-spin" />
-                        <span>Đang phân tích AI...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles size={15} />
-                        <span>Phân tích AI</span>
-                      </>
-                    )}
-                  </button>
+                      ) : (
+                        <ExternalLink size={15} />
+                      )}
+                      {viewingId === resume.id ? 'Đang mở...' : 'Xem CV'}
+                    </button>
 
-                  <button
-                    type="button"
-                    disabled={isAnyAiBusy || resume.parsingStatus === 'SUSPICIOUS'}
-                    onClick={() => handleAutoFillProfile(resume.id)}
-                    className="btn-secondary py-2 px-3 text-sm text-jade-800 hover:bg-jade-100 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
-                    title={
-                      resume.parsingStatus === 'SUSPICIOUS'
-                        ? 'CV bị gắn cờ nghi vấn an toàn, không thể tự động điền hồ sơ'
-                        : 'Tự động điền dữ liệu hồ sơ cá nhân từ CV này'
-                    }
-                  >
-                    {autofillingId === resume.id ? (
-                      <>
-                        <Loader2 size={15} className="animate-spin" />
-                        <span>Đang cập nhật...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Bot size={15} />
-                        <span>Cập nhật Hồ sơ</span>
-                      </>
+                    {!resume.isDefault && (
+                      <button
+                        type="button"
+                        disabled={isAnyAiBusy}
+                        onClick={() => handleSetDefault(resume.id)}
+                        className="btn-secondary py-2 px-3 text-sm text-amber-700 hover:bg-amber-50 inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                        title="Đặt CV này làm mặc định khi ứng tuyển"
+                      >
+                        <Star size={15} /> Đặt mặc định
+                      </button>
                     )}
-                  </button>
+
+                    {isSuccess && (
+                      <button
+                        type="button"
+                        disabled={loadingParsedId === resume.id}
+                        onClick={(event) => {
+                          parseTrigger.current = event.currentTarget
+                          handleViewParsedResult(resume)
+                        }}
+                        className="btn-primary py-2 px-3 text-sm inline-flex items-center gap-1.5 disabled:opacity-50"
+                      >
+                        {loadingParsedId === resume.id ? (
+                          <Loader2 size={15} className="animate-spin" />
+                        ) : (
+                          <Eye size={15} />
+                        )}
+                        <span>Xem kết quả phân tích</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={isAnyAiBusy || isParsing || resume.parsingStatus === 'SUSPICIOUS'}
+                      onClick={(event) => {
+                        parseTrigger.current = event.currentTarget
+                        handleParseCv(resume)
+                      }}
+                      title={
+                        resume.parsingStatus === 'SUSPICIOUS'
+                          ? 'CV bị gắn cờ nghi vấn an toàn, không thể phân tích AI'
+                          : 'Phân tích nội dung CV bằng AI'
+                      }
+                      className="btn-secondary py-2 px-3 text-sm text-purple-700 hover:bg-purple-50 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
+                    >
+                      {isParsing ? (
+                        <>
+                          <Loader2 size={15} className="animate-spin" />
+                          <span>Đang phân tích...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles size={15} />
+                          <span>{isSuccess ? 'Phân tích lại AI' : 'Phân tích AI'}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </div>
@@ -547,7 +674,7 @@ export default function CandidateCV() {
               className="btn-primary py-2 px-4 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
             >
               {uploading && <Loader2 size={16} className="animate-spin" />}
-              {uploading ? 'Đang phân tích & tải lên...' : 'Tải lên CV'}
+              {uploading ? 'Đang tải lên...' : 'Tải lên CV'}
             </button>
           </>
         }
@@ -604,77 +731,193 @@ export default function CandidateCV() {
         </form>
       </DashboardFormDialog>
 
-      {/* Modal hiển thị dữ liệu AI bóc tách */}
+      {/* Modal xem & chỉnh sửa kết quả AI bóc tách trước khi xác nhận cập nhật hồ sơ */}
       <DashboardFormDialog
         open={showParsedModal}
         returnFocus={parseTrigger}
-        onClose={() => setShowParsedModal(false)}
+        onClose={() => !applyingProfile && setShowParsedModal(false)}
         title="Kết quả Phân tích Dữ liệu CV (Gemini AI)"
         footer={
-          <button
-            type="button"
-            onClick={() => setShowParsedModal(false)}
-            className="btn-primary py-2 px-5"
-          >
-            Đóng
-          </button>
+          <>
+            <button
+              type="button"
+              disabled={applyingProfile}
+              onClick={() => setShowParsedModal(false)}
+              className="btn-secondary py-2 px-4 disabled:opacity-50"
+            >
+              Đóng
+            </button>
+            {parsedData && activeResume ? (
+              <button
+                type="button"
+                disabled={applyingProfile}
+                onClick={handleConfirmApplyProfile}
+                className="btn-primary py-2 px-5 inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {applyingProfile && <Loader2 size={16} className="animate-spin" />}
+                {applyingProfile ? 'Đang cập nhật...' : 'Xác nhận cập nhật hồ sơ'}
+              </button>
+            ) : activeResume ? (
+              <button
+                type="button"
+                disabled={isAnyAiBusy}
+                onClick={() => {
+                  setShowParsedModal(false)
+                  handleParseCv(activeResume)
+                }}
+                className="btn-primary py-2 px-5 inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Sparkles size={15} /> Phân tích lại để xem & chỉnh sửa
+              </button>
+            ) : null}
+          </>
         }
       >
         {parsedData ? (
-          <div className="space-y-4 text-sm text-slate-700 max-h-[60vh] overflow-y-auto pr-1">
-            <div className="grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border">
+          <div className="space-y-4 text-sm text-slate-700 max-h-[62vh] overflow-y-auto pr-1">
+            <div className="rounded-lg border border-jade-200 bg-jade-50 px-3.5 py-2.5 text-xs text-jade-900">
+              Hồ sơ chỉ được cập nhật sau khi bạn xác nhận. Mức lương mong muốn và các thông tin
+              không trích xuất từ CV sẽ được giữ nguyên.
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <p className="font-semibold text-slate-500">Họ và tên</p>
-                <p className="font-bold text-ink">{parsedData.fullName || 'Chưa nhận diện'}</p>
+                <label htmlFor="cv-review-fullName" className="label">
+                  Họ và tên
+                </label>
+                <input
+                  id="cv-review-fullName"
+                  type="text"
+                  data-initial-focus
+                  value={reviewForm.fullName}
+                  onChange={(e) => setReviewForm((prev) => ({ ...prev, fullName: e.target.value }))}
+                  className="input"
+                  placeholder="Chưa nhận diện"
+                />
               </div>
               <div>
-                <p className="font-semibold text-slate-500">Vị trí / Chức danh</p>
-                <p className="font-bold text-ink">
-                  {parsedData.desiredPosition || parsedData.headline || 'Chưa nhận diện'}
-                </p>
+                <label htmlFor="cv-review-position" className="label">
+                  Vị trí mong muốn
+                </label>
+                <input
+                  id="cv-review-position"
+                  type="text"
+                  value={reviewForm.desiredPosition}
+                  onChange={(e) =>
+                    setReviewForm((prev) => ({ ...prev, desiredPosition: e.target.value }))
+                  }
+                  className="input"
+                  placeholder="Chưa nhận diện"
+                />
               </div>
               <div>
-                <p className="font-semibold text-slate-500">Số năm kinh nghiệm</p>
-                <p className="font-bold text-ink">
-                  {parsedData.experienceYears !== undefined
-                    ? `${parsedData.experienceYears} năm`
-                    : 'Chưa rõ'}
-                </p>
+                <label htmlFor="cv-review-experience" className="label">
+                  Số năm kinh nghiệm
+                </label>
+                <input
+                  id="cv-review-experience"
+                  type="number"
+                  min={0}
+                  max={50}
+                  value={reviewForm.experienceYears}
+                  onChange={(e) =>
+                    setReviewForm((prev) => ({ ...prev, experienceYears: e.target.value }))
+                  }
+                  className="input"
+                  placeholder="0"
+                />
               </div>
               <div>
-                <p className="font-semibold text-slate-500">Địa điểm</p>
-                <p className="font-bold text-ink">{parsedData.location || 'Chưa nhận diện'}</p>
+                <label htmlFor="cv-review-location" className="label">
+                  Địa điểm
+                </label>
+                <input
+                  id="cv-review-location"
+                  type="text"
+                  value={reviewForm.location}
+                  onChange={(e) => setReviewForm((prev) => ({ ...prev, location: e.target.value }))}
+                  className="input"
+                  placeholder="Chưa nhận diện"
+                />
               </div>
             </div>
 
             <div>
-              <p className="font-bold text-ink mb-1">Tóm tắt bản thân</p>
-              <p className="bg-slate-50 p-3 rounded-lg border">
-                {parsedData.summary || 'Không có tóm tắt'}
-              </p>
+              <label htmlFor="cv-review-summary" className="label">
+                Giới thiệu bản thân
+              </label>
+              <textarea
+                id="cv-review-summary"
+                rows={4}
+                value={reviewForm.summary}
+                onChange={(e) => setReviewForm((prev) => ({ ...prev, summary: e.target.value }))}
+                className="input"
+                placeholder="Tóm tắt ngắn gọn về kinh nghiệm và mục tiêu nghề nghiệp..."
+              />
             </div>
 
             <div>
-              <p className="font-bold text-ink mb-1.5">Kỹ năng tìm thấy</p>
+              <label htmlFor="cv-review-skill-input" className="label">
+                Kỹ năng tìm thấy
+              </label>
+              <div className="flex gap-2 mb-2">
+                <input
+                  id="cv-review-skill-input"
+                  type="text"
+                  list="cv-review-skill-catalog"
+                  value={skillInput}
+                  onChange={(e) => setSkillInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      handleAddSkill()
+                    }
+                  }}
+                  placeholder="Thêm kỹ năng (VD: Spring Boot)..."
+                  className="input flex-1"
+                />
+                <datalist id="cv-review-skill-catalog">
+                  {skillCatalog.map((skill) => (
+                    <option key={skill.id} value={skill.name} />
+                  ))}
+                </datalist>
+                <button
+                  type="button"
+                  onClick={handleAddSkill}
+                  className="btn-secondary px-3 inline-flex items-center gap-1"
+                >
+                  <Plus size={15} /> Thêm
+                </button>
+              </div>
               <div className="flex flex-wrap gap-1.5">
-                {Array.isArray(parsedData.extractedSkills || parsedData.skills) &&
-                (parsedData.extractedSkills || parsedData.skills).length > 0 ? (
-                  (parsedData.extractedSkills || parsedData.skills).map((s, idx) => (
+                {reviewForm.skills.length > 0 ? (
+                  reviewForm.skills.map((skill) => (
                     <span
-                      key={idx}
-                      className="bg-jade-100 text-jade-800 font-semibold px-2.5 py-1 rounded-md text-xs"
+                      key={skill}
+                      className="inline-flex items-center gap-1 bg-jade-100 text-jade-800 font-semibold px-2.5 py-1 rounded-md text-xs"
                     >
-                      {s}
+                      <span>{skill}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSkill(skill)}
+                        aria-label={`Bỏ kỹ năng ${skill}`}
+                        className="hover:text-rose-700"
+                      >
+                        <X size={12} />
+                      </button>
                     </span>
                   ))
                 ) : (
-                  <p className="text-slate-400">Không tìm thấy kỹ năng</p>
+                  <p className="text-slate-400">Chưa có kỹ năng nào được chọn.</p>
                 )}
               </div>
             </div>
           </div>
         ) : (
-          <p className="text-slate-500">Không có dữ liệu phân tích.</p>
+          <p className="text-sm text-slate-600">
+            CV này được phân tích trước khi hệ thống lưu chi tiết kết quả. Vui lòng nhấn{' '}
+            <strong>“Phân tích lại để xem &amp; chỉnh sửa”</strong> để tạo bản xem trước mới.
+          </p>
         )}
       </DashboardFormDialog>
     </div>

@@ -27,9 +27,12 @@ import java.util.List;
 import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import com.example.jobportal.exception.ConflictException;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -146,5 +149,17 @@ class AdminControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.status").value("REJECTED"));
+    }
+
+    @Test
+    @DisplayName("DELETE /api/v1/admin/jobs/{jobId} - Trả HTTP 409 khi tin có lịch phỏng vấn liên quan")
+    void deleteJob_WithRelatedInterviews_ReturnsConflict() throws Exception {
+        doThrow(new ConflictException(ConflictException.JOB_HAS_RELATED_INTERVIEWS))
+                .when(adminService).deleteJob(42L);
+
+        mockMvc.perform(delete("/api/v1/admin/jobs/42"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value(ConflictException.JOB_HAS_RELATED_INTERVIEWS));
     }
 }

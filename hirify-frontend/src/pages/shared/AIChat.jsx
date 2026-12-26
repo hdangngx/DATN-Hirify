@@ -23,7 +23,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import AIMarkdown from '../../components/AIMarkdown'
 import { useAuth } from '../../context/AuthContext'
 import chatApi from '../../services/chatApi'
-import './ai-chat-p25b.css'
+import './ai-chat.css'
 
 const configs = {
   candidate: {
@@ -86,10 +86,10 @@ function AiIdentityEmblem({ size = 64 }) {
       aria-hidden="true"
     >
       <circle cx="36" cy="36" r="34" fill="#18251d" />
-      <g className="p25b-aura-ring">
+      <g className="ai-chat-aura-ring">
         <circle cx="36" cy="36" r="31" stroke="#4b7f54" strokeWidth="1" opacity="0.45" />
       </g>
-      <g className="p25b-orbit-slow">
+      <g className="ai-chat-orbit-slow">
         <circle
           cx="36"
           cy="36"
@@ -101,7 +101,7 @@ function AiIdentityEmblem({ size = 64 }) {
         />
         <circle cx="36" cy="11" r="2.8" fill="#9de0aa" />
       </g>
-      <g className="p25b-orbit-rev">
+      <g className="ai-chat-orbit-rev">
         <circle
           cx="36"
           cy="36"
@@ -112,7 +112,7 @@ function AiIdentityEmblem({ size = 64 }) {
           opacity="0.48"
         />
       </g>
-      <g className="p25b-core-beat">
+      <g className="ai-chat-core-beat">
         <rect x="26" y="26" width="20" height="20" rx="6.5" fill="#3f6d47" />
         <path
           d="M36 29.5L37.6 34.4L42.5 36L37.6 37.6L36 42.5L34.4 37.6L29.5 36L34.4 34.4L36 29.5Z"
@@ -158,7 +158,7 @@ export default function AIChat() {
     const vv = window.visualViewport
     if (!vv) return
     const updateViewportHeight = () => {
-      document.documentElement.style.setProperty('--p25b-vvh', `${vv.height}px`)
+      document.documentElement.style.setProperty('--ai-chat-vvh', `${vv.height}px`)
     }
     updateViewportHeight()
     vv.addEventListener('resize', updateViewportHeight)
@@ -166,7 +166,7 @@ export default function AIChat() {
     return () => {
       vv.removeEventListener('resize', updateViewportHeight)
       vv.removeEventListener('scroll', updateViewportHeight)
-      document.documentElement.style.removeProperty('--p25b-vvh')
+      document.documentElement.style.removeProperty('--ai-chat-vvh')
     }
   }, [])
 
@@ -439,32 +439,32 @@ export default function AIChat() {
   const hasConversation = messages.some((m) => m.role === 'user')
 
   return (
-    <div className={`p25b-chat ${desktopSidebarCollapsed ? 'is-sidebar-collapsed' : ''}`}>
+    <div className={`ai-chat ${desktopSidebarCollapsed ? 'is-sidebar-collapsed' : ''}`}>
       {/* Mobile Drawer Backdrop */}
       <div
-        className={`p25b-sidebar-backdrop ${mobileDrawerOpen ? 'is-open' : ''}`}
+        className={`ai-chat-sidebar-backdrop ${mobileDrawerOpen ? 'is-open' : ''}`}
         onClick={() => setMobileDrawerOpen(false)}
         aria-hidden="true"
       />
 
       {/* ══════════════ LEFT CONVERSATION SIDEBAR ══════════════ */}
       <aside
-        className={`p25b-sidebar ${mobileDrawerOpen ? 'is-open' : ''}`}
+        className={`ai-chat-sidebar ${mobileDrawerOpen ? 'is-open' : ''}`}
         aria-label="Lịch sử trò chuyện"
       >
-        <div className="p25b-sidebar-head">
-          <div className="p25b-brand-row">
-            <div className="p25b-brand-id">
+        <div className="ai-chat-sidebar-head">
+          <div className="ai-chat-brand-row">
+            <div className="ai-chat-brand-id">
               <AiIdentityEmblem size={36} />
               <div>
-                <h2 className="p25b-brand-title">{config.name}</h2>
-                <span className="p25b-role-chip">{config.roleLabel}</span>
+                <h2 className="ai-chat-brand-title">{config.name}</h2>
+                <span className="ai-chat-role-chip">{config.roleLabel}</span>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setMobileDrawerOpen(false)}
-              className="p25b-sidebar-close"
+              className="ai-chat-sidebar-close"
               aria-label="Đóng lịch sử trò chuyện"
             >
               <X size={18} aria-hidden="true" />
@@ -475,17 +475,17 @@ export default function AIChat() {
             type="button"
             onClick={handleNewChat}
             disabled={sending}
-            className="p25b-new-btn"
+            className="ai-chat-new-btn"
           >
             <Plus size={16} aria-hidden="true" />
             Cuộc trò chuyện mới
           </button>
 
-          <search className="p25b-sidebar-search">
+          <search className="ai-chat-sidebar-search">
             <label htmlFor={sessionSearchId} className="sr-only">
               Tìm kiếm cuộc trò chuyện
             </label>
-            <Search size={14} className="p25b-sidebar-search-icon" aria-hidden="true" />
+            <Search size={14} className="ai-chat-sidebar-search-icon" aria-hidden="true" />
             <input
               id={sessionSearchId}
               type="search"
@@ -495,20 +495,20 @@ export default function AIChat() {
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
-              className="p25b-sidebar-search-input"
+              className="ai-chat-sidebar-search-input"
             />
           </search>
         </div>
 
-        <div className="p25b-sessions-scroll thin-scrollbar">
-          <div className="p25b-sessions-label">Lịch sử ({filteredSessions.length})</div>
+        <div className="ai-chat-sessions-scroll thin-scrollbar">
+          <div className="ai-chat-sessions-label">Lịch sử ({filteredSessions.length})</div>
 
           {loadingSessions ? (
             <div style={{ padding: '6px 8px', display: 'grid', gap: 8 }}>
               {[...Array(5)].map((_, i) => (
                 <div
                   key={i}
-                  className="p25b-skel-pulse"
+                  className="ai-chat-skel-pulse"
                   style={{
                     height: 36,
                     borderRadius: 9,
@@ -533,13 +533,13 @@ export default function AIChat() {
               return (
                 <div
                   key={sess.id}
-                  className={`p25b-session-row ${isActive ? 'is-active' : ''}`}
+                  className={`ai-chat-session-row ${isActive ? 'is-active' : ''}`}
                 >
                   <button
                     type="button"
                     disabled={sending}
                     onClick={() => handleSelectSession(sess.id)}
-                    className="p25b-session-btn"
+                    className="ai-chat-session-btn"
                     title={sess.title || 'Đoạn hội thoại'}
                   >
                     <MessageSquare
@@ -547,7 +547,7 @@ export default function AIChat() {
                       aria-hidden="true"
                       style={{ flexShrink: 0, opacity: 0.8 }}
                     />
-                    <span className="p25b-session-title">
+                    <span className="ai-chat-session-title">
                       {sess.title || 'Đoạn hội thoại'}
                     </span>
                   </button>
@@ -555,7 +555,7 @@ export default function AIChat() {
                     type="button"
                     disabled={sending}
                     onClick={(e) => handleDeleteSession(e, sess.id)}
-                    className="p25b-session-del"
+                    className="ai-chat-session-del"
                     aria-label={`Xóa ${sess.title || 'phiên trò chuyện'}`}
                     title="Xóa phiên trò chuyện"
                   >
@@ -567,10 +567,10 @@ export default function AIChat() {
           )}
         </div>
 
-        <div className="p25b-sidebar-foot">
-          <div className="p25b-features-list" aria-label="Khả năng hỗ trợ">
+        <div className="ai-chat-sidebar-foot">
+          <div className="ai-chat-features-list" aria-label="Khả năng hỗ trợ">
             {config.features.map((feature) => (
-              <span key={feature} className="p25b-feature-pill">
+              <span key={feature} className="ai-chat-feature-pill">
                 {feature}
               </span>
             ))}
@@ -579,13 +579,13 @@ export default function AIChat() {
       </aside>
 
       {/* ══════════════ MAIN CHAT STAGE ══════════════ */}
-      <section className="p25b-stage" aria-label="Không gian hội thoại AI">
-        <header className="p25b-topbar">
-          <div className="p25b-topbar-left">
+      <section className="ai-chat-stage" aria-label="Không gian hội thoại AI">
+        <header className="ai-chat-topbar">
+          <div className="ai-chat-topbar-left">
             <button
               type="button"
               onClick={() => setDesktopSidebarCollapsed((v) => !v)}
-              className="p25b-icon-trigger p25b-desktop-toggle-btn"
+              className="ai-chat-icon-trigger ai-chat-desktop-toggle-btn"
               aria-label={desktopSidebarCollapsed ? 'Mở thanh lịch sử' : 'Thu gọn thanh lịch sử'}
               title={desktopSidebarCollapsed ? 'Mở lịch sử' : 'Thu gọn lịch sử'}
             >
@@ -599,18 +599,18 @@ export default function AIChat() {
             <button
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
-              className="p25b-icon-trigger p25b-mobile-drawer-btn"
+              className="ai-chat-icon-trigger ai-chat-mobile-drawer-btn"
               aria-label="Mở lịch sử trò chuyện"
             >
               <Menu size={18} aria-hidden="true" />
             </button>
 
             <div style={{ minWidth: 0 }}>
-              <h1 className="p25b-topbar-title">
+              <h1 className="ai-chat-topbar-title">
                 {activeSession?.title || config.title}
               </h1>
-              <div className="p25b-topbar-status">
-                <span className={`p25b-status-dot ${sending ? 'is-busy' : ''}`} aria-hidden="true" />
+              <div className="ai-chat-topbar-status">
+                <span className={`ai-chat-status-dot ${sending ? 'is-busy' : ''}`} aria-hidden="true" />
                 <span>{sending ? 'Gemini đang phản hồi...' : 'Gemini Stream'}</span>
               </div>
             </div>
@@ -620,7 +620,7 @@ export default function AIChat() {
             type="button"
             onClick={handleNewChat}
             disabled={sending}
-            className="p25b-topbar-new"
+            className="ai-chat-topbar-new"
           >
             <Plus size={16} aria-hidden="true" />
             <span>Mới</span>
@@ -630,22 +630,22 @@ export default function AIChat() {
         {/* Scrollable Conversation Area */}
         <div
           ref={scrollRef}
-          className="p25b-stream thin-scrollbar"
+          className="ai-chat-stream thin-scrollbar"
           aria-live="polite"
         >
           {!hasConversation ? (
-            <div className="p25b-welcome-canvas p25b-msg-enter">
+            <div className="ai-chat-welcome-canvas ai-chat-msg-enter">
               <AiIdentityEmblem size={68} />
-              <div className="p25b-welcome-badge">
+              <div className="ai-chat-welcome-badge">
                 <Sparkles size={13} aria-hidden="true" />
                 <span>{config.name} · {config.roleLabel}</span>
               </div>
-              <h2 className="p25b-welcome-heading">{config.title}</h2>
-              <p className="p25b-welcome-copy">
+              <h2 className="ai-chat-welcome-heading">{config.title}</h2>
+              <p className="ai-chat-welcome-copy">
                 {messages[0]?.text || config.welcome(user?.name)}
               </p>
 
-              <div className="p25b-prompts-grid" role="group" aria-label="Gợi ý câu hỏi">
+              <div className="ai-chat-prompts-grid" role="group" aria-label="Gợi ý câu hỏi">
                 {config.suggestions.map((item, idx) => {
                   const Icon = item.icon
                   return (
@@ -654,15 +654,15 @@ export default function AIChat() {
                       type="button"
                       disabled={sending}
                       onClick={() => send(item.text)}
-                      className={`p25b-prompt-card p25b-welcome-stagger p25b-welcome-stagger-${idx + 1}`}
+                      className={`ai-chat-prompt-card ai-chat-welcome-stagger ai-chat-welcome-stagger-${idx + 1}`}
                     >
-                      <span className="p25b-prompt-lead">
-                        <span className="p25b-prompt-icon" aria-hidden="true">
+                      <span className="ai-chat-prompt-lead">
+                        <span className="ai-chat-prompt-icon" aria-hidden="true">
                           <Icon size={15} />
                         </span>
                         <span>{item.text}</span>
                       </span>
-                      <span className="p25b-prompt-arrow" aria-hidden="true">
+                      <span className="ai-chat-prompt-arrow" aria-hidden="true">
                         <ArrowRight size={14} />
                       </span>
                     </button>
@@ -671,21 +671,21 @@ export default function AIChat() {
               </div>
             </div>
           ) : (
-            <div className="p25b-stream-inner">
+            <div className="ai-chat-stream-inner">
               {messages.map((message, index) => (
                 <div
                   key={message.id ?? `msg-${index}`}
-                  className={`p25b-msg-row p25b-msg-enter ${message.role === 'user' ? 'is-user' : ''}`}
+                  className={`ai-chat-msg-row ai-chat-msg-enter ${message.role === 'user' ? 'is-user' : ''}`}
                 >
                   {message.role === 'assistant' && (
-                    <div className="p25b-msg-avatar" aria-hidden="true">
+                    <div className="ai-chat-msg-avatar" aria-hidden="true">
                       <Bot size={16} />
                     </div>
                   )}
 
-                  <div className="p25b-msg-col">
+                  <div className="ai-chat-msg-col">
                     <div
-                      className={`p25b-bubble ${
+                      className={`ai-chat-bubble ${
                         message.role === 'user'
                           ? 'is-user'
                           : message.error
@@ -698,14 +698,14 @@ export default function AIChat() {
                           <AIMarkdown content={message.text} />
                         ) : (
                           <div
-                            className="p25b-typing"
+                            className="ai-chat-typing"
                             role="status"
                             aria-label="AI đang soạn câu trả lời"
                           >
-                            <span className="p25b-typing-dots" aria-hidden="true">
-                              <span className="p25b-typing-dot" />
-                              <span className="p25b-typing-dot" />
-                              <span className="p25b-typing-dot" />
+                            <span className="ai-chat-typing-dots" aria-hidden="true">
+                              <span className="ai-chat-typing-dot" />
+                              <span className="ai-chat-typing-dot" />
+                              <span className="ai-chat-typing-dot" />
                             </span>
                             <span>Đang chuẩn bị câu trả lời...</span>
                           </div>
@@ -716,11 +716,11 @@ export default function AIChat() {
                     </div>
 
                     {message.role === 'assistant' && !message.error && message.text && (
-                      <div className="p25b-msg-tools">
+                      <div className="ai-chat-msg-tools">
                         <button
                           type="button"
                           onClick={() => handleCopy(message.text, index)}
-                          className={`p25b-copy-btn ${copiedIndex === index ? 'is-copied' : ''}`}
+                          className={`ai-chat-copy-btn ${copiedIndex === index ? 'is-copied' : ''}`}
                           title="Sao chép nội dung"
                         >
                           {copiedIndex === index ? (
@@ -745,10 +745,10 @@ export default function AIChat() {
         </div>
 
         {/* Modern Floating Message Composer */}
-        <div className="p25b-composer-dock">
-          <div className="p25b-composer-shell">
-            <form onSubmit={handleFormSubmit} className="p25b-composer-card">
-              <div className="p25b-composer-input-row">
+        <div className="ai-chat-composer-dock">
+          <div className="ai-chat-composer-shell">
+            <form onSubmit={handleFormSubmit} className="ai-chat-composer-card">
+              <div className="ai-chat-composer-input-row">
                 <label htmlFor={composerId} className="sr-only">
                   Nội dung tin nhắn gửi tới {config.name}
                 </label>
@@ -762,14 +762,14 @@ export default function AIChat() {
                   maxLength={2000}
                   rows={1}
                   disabled={sending}
-                  className="p25b-textarea"
+                  className="ai-chat-textarea"
                 />
 
                 {sending ? (
                   <button
                     type="button"
                     onClick={handleStop}
-                    className="p25b-stop-btn"
+                    className="ai-chat-stop-btn"
                     aria-label="Dừng phản hồi"
                     title="Dừng phản hồi"
                   >
@@ -779,7 +779,7 @@ export default function AIChat() {
                   <button
                     type="submit"
                     disabled={!input.trim() || input.length > 2000 || sending}
-                    className="p25b-send-btn"
+                    className="ai-chat-send-btn"
                     aria-label="Gửi tin nhắn"
                     title="Gửi tin nhắn"
                   >
@@ -788,11 +788,11 @@ export default function AIChat() {
                 )}
               </div>
 
-              <div className={`p25b-composer-footer ${input.length === 0 ? 'is-minimal' : ''}`}>
-                <span className="p25b-kbd-hint">Enter để gửi · Shift + Enter để xuống dòng</span>
+              <div className={`ai-chat-composer-footer ${input.length === 0 ? 'is-minimal' : ''}`}>
+                <span className="ai-chat-kbd-hint">Enter để gửi · Shift + Enter để xuống dòng</span>
                 {input.length > 0 && (
                   <span
-                    className="p25b-char-count"
+                    className="ai-chat-char-count"
                     style={{
                       color: input.length >= 1900 ? '#b4332a' : undefined,
                       fontWeight: input.length >= 1900 ? 700 : undefined,

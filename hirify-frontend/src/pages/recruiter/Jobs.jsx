@@ -4,15 +4,18 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageHeader from '../../components/PageHeader'
 import Pagination from '../../components/Pagination'
-import recruiterApi from '../../services/recruiterApi'
+import jobService from '../../services/jobService'
 import { useCompany } from '../../context/CompanyContext'
 import CompanyApprovalGuard from '../../components/CompanyApprovalGuard'
+import { buildRecruiterJobApplicationsUrl, sanitizeJobActionError } from '../../utils/jobManagementHelpers'
+import { readPage } from '../../utils/dataIntegrity'
 
 export default function RecruiterJobs() {
   const { company: selectedCompany, isApproved, reload } = useCompany()
   const [jobs, setJobs] = useState([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const [actionError, setActionError] = useState('')
   const [success, setSuccess] = useState('')
   const [actionId, setActionId] = useState(null)
   const [companyId, setCompanyId] = useState(null)
@@ -22,13 +25,17 @@ export default function RecruiterJobs() {
   const pageSize = 10
 
   useEffect(() => {
+    setPage(0)
+  }, [selectedCompany?.companyId])
+
+  useEffect(() => {
     initCompanyAndJobs()
   }, [selectedCompany?.companyId, page, isApproved])
 
   async function initCompanyAndJobs() {
     try {
       setLoading(true)
-      setError('')
+      setLoadError('')
       if (!isApproved) {
         setJobs([])
         setCompanyId(selectedCompany?.companyId || null)
@@ -42,18 +49,21 @@ export default function RecruiterJobs() {
         setCompanyId(null)
         setTotalPages(0)
         setTotalElements(0)
-        setError('Hãy tạo hoặc chọn công ty trước.')
+        setLoadError('Hãy tạo hoặc chọn công ty trước.')
         return
       }
       const targetCompanyId = selectedCompany.companyId
       setCompanyId(targetCompanyId)
-      const jobsData = await recruiterApi.getCompanyJobs(targetCompanyId, page, pageSize)
-      const content = jobsData?.content || (Array.isArray(jobsData) ? jobsData : [])
-      setJobs(content)
-      setTotalPages(jobsData?.totalPages || 1)
-      setTotalElements(jobsData?.totalElements || content.length)
+      const jobsData = await jobService.getCompanyJobs(targetCompanyId, page, pageSize)
+      const parsed = readPage(jobsData)
+      setJobs(parsed.content)
+      setTotalPages(parsed.totalPages)
+      setTotalElements(parsed.totalElements)
+      if (parsed.totalPages > 0 && page >= parsed.totalPages) {
+        setPage(parsed.totalPages - 1)
+      }
     } catch (err) {
-      setError(err?.response?.data?.message || err.message || 'Không thể tải danh sách công việc. Vui lòng thử lại sau!')
+      setLoadError(sanitizeJobActionError(err, 'Không thể tải danh sách công việc. Vui lòng thử lại sau!'))
     } finally {
       setLoading(false)
     }
@@ -64,15 +74,15 @@ export default function RecruiterJobs() {
     if (!companyId) return
     try {
       setActionId(jobId)
-      setError('')
+      setActionError('')
       setSuccess('')
-      const updated = await recruiterApi.closeJob(companyId, jobId)
+      const updated = await jobService.closeJob(companyId, jobId)
       setSuccess('Đã đóng tin tuyển dụng thành công.')
       setJobs((prev) =>
         prev.map((j) => (j.id === jobId ? { ...j, status: updated.status } : j))
       )
     } catch (err) {
-      setError(err?.response?.data?.message || 'Không thể đóng tin tuyển dụng.')
+      setActionError(sanitizeJobActionError(err, 'Không thể đóng tin tuyển dụng.'))
     } finally {
       setActionId(null)
     }
@@ -83,15 +93,15 @@ export default function RecruiterJobs() {
     if (!companyId) return
     try {
       setActionId(jobId)
-      setError('')
+      setActionError('')
       setSuccess('')
-      const updated = await recruiterApi.publishJob(companyId, jobId)
+      const updated = await jobService.publishJob(companyId, jobId)
       setSuccess('Đã gửi lại bài đăng tuyển dụng để kiểm duyệt.')
       setJobs((prev) =>
         prev.map((j) => (j.id === jobId ? { ...j, status: updated.status } : j))
       )
     } catch (err) {
-      setError(err?.response?.data?.message || 'Không thể mở lại tin tuyển dụng.')
+      setActionError(sanitizeJobActionError(err, 'Không thể mở lại tin tuyển dụng.'))
     } finally {
       setActionId(null)
     }
@@ -103,13 +113,13 @@ export default function RecruiterJobs() {
     if (!window.confirm('Bạn có chắc chắn muốn xóa tin tuyển dụng này không? Thao tác này sẽ xóa vĩnh viễn và không thể hoàn tác.')) return
     try {
       setActionId(jobId)
-      setError('')
+      setActionError('')
       setSuccess('')
-      await recruiterApi.deleteJob(companyId, jobId)
+      await jobService.deleteJob(companyId, jobId)
       setSuccess('Đã xóa tin tuyển dụng thành công.')
       await initCompanyAndJobs()
     } catch (err) {
-      setError(err?.response?.data?.message || err.message || 'Không thể xóa tin tuyển dụng.')
+      setActionError(sanitizeJobActionError(err, 'Không thể xóa tin tuyển dụng.'))
     } finally {
       setActionId(null)
     }
@@ -139,19 +149,19 @@ export default function RecruiterJobs() {
       ) : (
         <>
 
-      {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-base font-medium text-rose-800">
-          {error}
+      {(actionError || loadError) && (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-base font-medium text-rose-800">
+          {actionError || loadError}
         </div>
       )}
 
       {success && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-base font-medium text-emerald-800">
+        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-base font-medium text-emerald-800">
           {success}
         </div>
       )}
 
-      {!error && (
+      {(!loadError || jobs.length > 0) && (
         <div className="card overflow-hidden">
           {loading ? (
             <div className="p-8 text-center text-slate-500">Đang tải danh sách công việc...</div>
@@ -174,7 +184,16 @@ export default function RecruiterJobs() {
                 <tbody className="divide-y text-slate-600">
                   {jobs.map((job) => (
                     <tr key={job.id} className="hover:bg-slate-50">
-                      <td className="p-4 font-semibold text-ink">{job.title}</td>
+                      <td className="p-4 font-semibold text-ink">
+                        <Link
+                          to={buildRecruiterJobApplicationsUrl(job.id)}
+                          state={{ jobTitle: job.title }}
+                          className="text-ink hover:text-jade-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-500 rounded-sm"
+                          title="Xem danh sách ứng viên của tin tuyển dụng này"
+                        >
+                          {job.title}
+                        </Link>
+                      </td>
                       <td className="p-4">{job.location || '—'}</td>
                       <td className="p-4">{job.jobType || '—'}</td>
                       <td className="p-4">

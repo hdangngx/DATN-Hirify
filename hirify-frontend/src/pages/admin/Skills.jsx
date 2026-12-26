@@ -6,7 +6,7 @@ import PageHeader from '../../components/PageHeader'
 import Pagination from '../../components/Pagination'
 import adminApi from '../../services/adminApi'
 import DeleteDialog from './DeleteDialog'
-import './admin-p26c.css'
+import './admin-pages.css'
 
 export default function AdminSkills() {
   const [skills, setSkills] = useState([])
@@ -98,7 +98,7 @@ export default function AdminSkills() {
   const paginated = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE)
 
   return (
-    <div className="admin-page p26c-admin workspace-page">
+    <div className="admin-page admin-workspace workspace-page">
       <PageHeader
         eyebrow="Danh mục hệ thống"
         title="Quản lý kỹ năng"
@@ -121,16 +121,16 @@ export default function AdminSkills() {
         </p>
       )}
 
-      <div className="p26c-toolbar p26c-enter p26c-enter-1">
-        <search className="p26c-search-box max-w-md">
+      <div className="admin-ui-toolbar admin-ui-enter admin-ui-enter-1">
+        <search className="admin-ui-search-box max-w-md">
           <label htmlFor="admin-skill-search" className="sr-only">
             Tìm kiếm kỹ năng
           </label>
-          <Search size={15} className="p26c-search-icon" aria-hidden="true" />
+          <Search size={15} className="admin-ui-search-icon" aria-hidden="true" />
           <input
             id="admin-skill-search"
             type="search"
-            className="input p26c-search-input"
+            className="input admin-ui-search-input"
             value={keyword}
             placeholder="Tìm theo tên kỹ năng..."
             onChange={(event) => {
@@ -146,7 +146,7 @@ export default function AdminSkills() {
                 setPage(0)
               }}
               aria-label="Xóa từ khóa"
-              className="p26c-search-clear"
+              className="admin-ui-search-clear"
             >
               <X size={15} aria-hidden="true" />
             </button>
@@ -158,18 +158,18 @@ export default function AdminSkills() {
         )}
       </div>
 
-      <div className="p26c-panel p26c-enter p26c-enter-2" aria-busy={loading}>
+      <div className="admin-ui-panel admin-ui-enter admin-ui-enter-2" aria-busy={loading}>
         {loading ? (
-          <div className="p26c-skill-grid" role="status">
+          <div className="admin-ui-skill-grid" role="status">
             {[...Array(8)].map((_, i) => (
-              <div key={i} className="p26c-skel h-12 w-full" />
+              <div key={i} className="admin-ui-skel h-12 w-full" />
             ))}
           </div>
         ) : paginated.length > 0 ? (
-          <ul className="p26c-skill-grid">
+          <ul className="admin-ui-skill-grid">
             {paginated.map((skill) => (
-              <li key={skill.id} className="p26c-skill-card">
-                <span className="p26c-skill-icon" aria-hidden="true">
+              <li key={skill.id} className="admin-ui-skill-card">
+                <span className="admin-ui-skill-icon" aria-hidden="true">
                   <Code2 size={15} />
                 </span>
                 <span className="min-w-0 flex-1 text-sm font-semibold text-ink [overflow-wrap:anywhere]">

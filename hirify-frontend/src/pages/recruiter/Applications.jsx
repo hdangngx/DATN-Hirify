@@ -8,13 +8,17 @@ import {
   Clock
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useSearchParams } from 'react-router'
 import PageHeader from '../../components/PageHeader'
 import { useCompany } from '../../context/CompanyContext'
 import applicationApi from '../../services/applicationApi'
+import jobService from '../../services/jobService'
 import { openResumePdf } from '../../services/resumeFileService'
 import interviewApi from '../../services/interviewApi'
 import Pagination from '../../components/Pagination'
 import CompanyApprovalGuard from '../../components/CompanyApprovalGuard'
+import { parseJobIdParam } from '../../utils/jobManagementHelpers'
+import { collectPages, paginate, readPage } from '../../utils/dataIntegrity'
 
 const statuses = [
   { value: 'PENDING', label: 'Chờ xử lý' },
@@ -40,16 +44,28 @@ const errorMessage = (error, fallback) =>
 export default function RecruiterApplications() {
   const { company, isApproved, reload, loading: loadingCompanies } = useCompany()
   const companyId = company?.companyId
+  const [searchParams, setSearchParams] = useSearchParams()
+  const location = useLocation()
+  const rawJobId = searchParams.get('jobId')
+  const { jobId: activeJobId, isInvalid: isInvalidJobId } = useMemo(
+    () => parseJobIdParam(rawJobId),
+    [rawJobId]
+  )
+
   const interviewTrigger = useRef(null)
   const currentCompanyId = useRef(companyId)
+  const previousCompanyIdRef = useRef(companyId ?? null)
   currentCompanyId.current = companyId
 
   const [applications, setApplications] = useState([])
+  const [companyJobTitles, setCompanyJobTitles] = useState([])
   const [loading, setLoading] = useState(true)
   const [viewingId, setViewingId] = useState(null)
   const [updatingId, setUpdatingId] = useState(null)
   const [error, setError] = useState('')
+  const [filterError, setFilterError] = useState(false)
   const [success, setSuccess] = useState('')
+  const [selectedJobTitle, setSelectedJobTitle] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedJob, setSelectedJob] = useState('ALL')
   const [selectedStatus, setSelectedStatus] = useState('ALL')
@@ -72,16 +88,73 @@ export default function RecruiterApplications() {
   const [currentInterviewDetail, setCurrentInterviewDetail] = useState(null)
   const [loadingInterviewDetail, setLoadingInterviewDetail] = useState(false)
 
+  // Nếu đổi công ty khi đang xem lọc ?jobId của công ty cũ, bỏ lọc để tránh gọi nhầm tin
   useEffect(() => {
-    let cancelled = false
-    setApplications([])
+    const prev = previousCompanyIdRef.current
+    previousCompanyIdRef.current = companyId ?? null
+    if (prev != null && companyId != null && prev !== companyId && rawJobId != null) {
+      setSearchParams({}, { replace: true })
+    }
+  }, [companyId, rawJobId, setSearchParams])
+
+  // Reset phân trang và bộ lọc cục bộ khi đổi công ty hoặc đổi tin tuyển dụng trên URL
+  useEffect(() => {
     setPage(0)
     setSelectedJob('ALL')
     setSelectedStatus('ALL')
+    setSearchTerm('')
     setError('')
+    setFilterError(false)
     setSuccess('')
+    setSelectedJobTitle('')
+  }, [companyId, rawJobId])
+
+  // Tải danh sách toàn bộ tin tuyển dụng của công ty để bộ lọc "Vị trí" không bị giới hạn trong 1 trang
+  useEffect(() => {
+    let cancelled = false
+    if (!companyId || !isApproved || activeJobId != null) {
+      setCompanyJobTitles([])
+      return () => { cancelled = true }
+    }
+    collectPages((p, s) => jobService.getCompanyJobs(companyId, p, s), {
+      pageSize: 100,
+      isCurrent: () => !cancelled,
+    })
+      .then((allJobs) => {
+        if (!cancelled) {
+          setCompanyJobTitles(
+            [...new Set(allJobs.map((j) => j.title).filter(Boolean))]
+          )
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCompanyJobTitles([])
+      })
+    return () => { cancelled = true }
+  }, [companyId, isApproved, activeJobId])
+
+  const hasLocalFilters = Boolean(
+    searchTerm.trim() || selectedStatus !== 'ALL' || (activeJobId == null && selectedJob !== 'ALL')
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    setApplications([])
+    setError('')
+    setFilterError(false)
 
     if (!companyId || !isApproved) {
+      setLoading(false)
+      return () => {
+        cancelled = true
+      }
+    }
+
+    if (isInvalidJobId) {
+      setTotalPages(0)
+      setTotalElements(0)
+      setFilterError(true)
+      setError('Mã tin tuyển dụng trên đường dẫn không hợp lệ.')
       setLoading(false)
       return () => {
         cancelled = true
@@ -91,14 +164,89 @@ export default function RecruiterApplications() {
     setLoading(true)
     async function loadApplications() {
       try {
-        const data = await applicationApi.getCompanyApplications(companyId, page, pageSize)
-        if (!cancelled) setApplications(Array.isArray(data) ? data : data?.content || [])
-        if (!cancelled) {
-          setTotalPages(data?.totalPages || 1)
-          setTotalElements(data?.totalElements || data?.content?.length || (Array.isArray(data) ? data.length : 0))
+        const fetchSourcePage = (p, s) =>
+          activeJobId != null
+            ? applicationApi.getJobApplications(companyId, activeJobId, p, s)
+            : applicationApi.getCompanyApplications(companyId, p, s)
+
+        const navTitle =
+          typeof location.state?.jobTitle === 'string' && location.state.jobTitle.trim()
+            ? location.state.jobTitle.trim()
+            : ''
+
+        if (hasLocalFilters) {
+          const [allItems, jobDetail] = await Promise.all([
+            collectPages(fetchSourcePage, {
+              pageSize: 100,
+              isCurrent: () => !cancelled,
+            }),
+            activeJobId != null
+              ? jobService.getCompanyJob(companyId, activeJobId).catch(() => null)
+              : Promise.resolve(null),
+          ])
+          if (cancelled) return
+
+          const keyword = searchTerm.trim().toLowerCase()
+          const filtered = allItems.filter((app) => {
+            const matchesKeyword =
+              !keyword ||
+              [app.candidateName, app.candidateEmail, app.jobTitle].some((value) =>
+                value?.toLowerCase().includes(keyword)
+              )
+            const matchesJob = activeJobId != null || selectedJob === 'ALL' || app.jobTitle === selectedJob
+            const matchesStatus = selectedStatus === 'ALL' || app.status === selectedStatus
+            return matchesKeyword && matchesJob && matchesStatus
+          })
+
+          const paged = paginate(filtered, page, pageSize)
+          setApplications(paged.content)
+          setTotalPages(paged.totalPages)
+          setTotalElements(paged.totalElements)
+          if (paged.page !== page) {
+            setPage(paged.page)
+          }
+          if (activeJobId != null) {
+            setSelectedJobTitle(
+              jobDetail?.title || allItems[0]?.jobTitle || navTitle || `Tin tuyển dụng #${activeJobId}`
+            )
+          } else {
+            setSelectedJobTitle('')
+          }
+        } else if (activeJobId != null) {
+          const [data, jobDetail] = await Promise.all([
+            fetchSourcePage(page, pageSize),
+            jobService.getCompanyJob(companyId, activeJobId).catch(() => null),
+          ])
+          if (cancelled) return
+          const parsed = readPage(data)
+          setApplications(parsed.content)
+          setTotalPages(parsed.totalPages)
+          setTotalElements(parsed.totalElements)
+          if (parsed.totalPages > 0 && page >= parsed.totalPages) {
+            setPage(parsed.totalPages - 1)
+          }
+          setSelectedJobTitle(
+            jobDetail?.title || parsed.content[0]?.jobTitle || navTitle || `Tin tuyển dụng #${activeJobId}`
+          )
+        } else {
+          const data = await fetchSourcePage(page, pageSize)
+          if (cancelled) return
+          const parsed = readPage(data)
+          setApplications(parsed.content)
+          setTotalPages(parsed.totalPages)
+          setTotalElements(parsed.totalElements)
+          if (parsed.totalPages > 0 && page >= parsed.totalPages) {
+            setPage(parsed.totalPages - 1)
+          }
+          setSelectedJobTitle('')
         }
       } catch (err) {
-        if (!cancelled) setError(errorMessage(err, 'Không thể tải hồ sơ ứng viên.'))
+        if (!cancelled) {
+          setTotalPages(0)
+          setTotalElements(0)
+          setFilterError(activeJobId != null)
+          setError(errorMessage(err, 'Không thể tải hồ sơ ứng viên.'))
+        }
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -108,28 +256,28 @@ export default function RecruiterApplications() {
     return () => {
       cancelled = true
     }
-  }, [companyId, page])
+  }, [companyId, isApproved, activeJobId, isInvalidJobId, page, hasLocalFilters, searchTerm, selectedJob, selectedStatus, location.state])
 
-  const jobOptions = useMemo(
-    () => [...new Set(applications.map((app) => app.jobTitle).filter(Boolean))],
-    [applications]
-  )
+  const handleViewAllApplications = () => {
+    setPage(0)
+    setSelectedJob('ALL')
+    setSelectedStatus('ALL')
+    setSearchTerm('')
+    setError('')
+    setFilterError(false)
+    setSelectedJobTitle('')
+    setSearchParams({})
+  }
 
-  const filteredApplications = useMemo(() => {
-    const keyword = searchTerm.trim().toLowerCase()
-    return applications.filter((app) => {
-      const matchesKeyword =
-        !keyword ||
-        [app.candidateName, app.candidateEmail, app.jobTitle].some((value) =>
-          value?.toLowerCase().includes(keyword)
-        )
-      return (
-        matchesKeyword &&
-        (selectedJob === 'ALL' || app.jobTitle === selectedJob) &&
-        (selectedStatus === 'ALL' || app.status === selectedStatus)
-      )
-    })
-  }, [applications, searchTerm, selectedJob, selectedStatus])
+  const jobOptions = useMemo(() => {
+    const merged = new Set([
+      ...companyJobTitles,
+      ...applications.map((app) => app.jobTitle).filter(Boolean),
+    ])
+    return [...merged]
+  }, [companyJobTitles, applications])
+
+  const filteredApplications = applications
 
   async function handleViewCV(app) {
     if (!app.resumeUrl) return
@@ -268,14 +416,44 @@ export default function RecruiterApplications() {
       ) : (
         <>
           {error && (
-            <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-              {error}
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+              <span>{error}</span>
+              {(filterError || activeJobId != null || isInvalidJobId) && (
+                <button
+                  type="button"
+                  onClick={handleViewAllApplications}
+                  className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+                >
+                  Xem toàn bộ hồ sơ ứng viên
+                </button>
+              )}
             </div>
           )}
 
       {success && (
         <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
           {success}
+        </div>
+      )}
+
+      {activeJobId != null && !filterError && !isInvalidJobId && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-jade-200 bg-jade-50/70 px-4 py-3 text-sm text-ink">
+          <div className="space-y-0.5">
+            <p className="text-xs font-semibold text-jade-700">Đang lọc theo tin tuyển dụng</p>
+            <p className="font-semibold text-ink">
+              {selectedJobTitle || `Tin tuyển dụng #${activeJobId}`}
+              <span className="ml-2 font-normal text-slate-600">
+                ({totalElements} ứng viên)
+              </span>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleViewAllApplications}
+            className="btn-secondary text-xs"
+          >
+            Xem toàn bộ hồ sơ ứng viên
+          </button>
         </div>
       )}
 
@@ -296,19 +474,21 @@ export default function RecruiterApplications() {
             />
           </div>
           <div className="flex flex-wrap gap-3">
-            <select
-              aria-label="Lọc vị trí"
-              className="min-w-0 max-w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-              value={selectedJob}
-              onChange={(event) => { setSelectedJob(event.target.value); setPage(0) }}
-            >
-              <option value="ALL">Tất cả vị trí</option>
-              {jobOptions.map((job) => (
-                <option key={job} value={job}>
-                  {job}
-                </option>
-              ))}
-            </select>
+            {activeJobId == null && (
+              <select
+                aria-label="Lọc vị trí"
+                className="min-w-0 max-w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                value={selectedJob}
+                onChange={(event) => { setSelectedJob(event.target.value); setPage(0) }}
+              >
+                <option value="ALL">Tất cả vị trí</option>
+                {jobOptions.map((job) => (
+                  <option key={job} value={job}>
+                    {job}
+                  </option>
+                ))}
+              </select>
+            )}
             <select
               aria-label="Lọc trạng thái"
               className="min-w-0 max-w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
@@ -332,8 +512,21 @@ export default function RecruiterApplications() {
             Hãy chọn hoặc tạo công ty trước khi xem hồ sơ ứng viên.
           </div>
         ) : filteredApplications.length === 0 ? (
-          <div className="py-12 text-center text-sm text-slate-500">
-            Không tìm thấy hồ sơ ứng tuyển phù hợp.
+          <div className="py-12 text-center text-sm text-slate-500 space-y-3">
+            <p>
+              {activeJobId != null && !filterError && !searchTerm.trim() && selectedStatus === 'ALL'
+                ? `Chưa có ứng viên nào ứng tuyển vào tin "${selectedJobTitle || `#${activeJobId}`}".`
+                : 'Không tìm thấy hồ sơ ứng tuyển phù hợp.'}
+            </p>
+            {activeJobId != null && (
+              <button
+                type="button"
+                onClick={handleViewAllApplications}
+                className="btn-secondary text-xs"
+              >
+                Xem toàn bộ hồ sơ ứng viên
+              </button>
+            )}
           </div>
         ) : (
           <div className="dashboard-scroll workspace-scroll" tabIndex={0} role="region" aria-label="Danh sách hồ sơ ứng viên">

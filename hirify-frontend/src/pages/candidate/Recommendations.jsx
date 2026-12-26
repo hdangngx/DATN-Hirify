@@ -1,5 +1,5 @@
 import DashboardDialog from '../../components/DashboardDialog'
-import React, { useState, useEffect, useId, useRef } from 'react';
+import { useState, useEffect, useId, useRef } from 'react';
 import {
   Sparkles,
   Briefcase,
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import PageHeader from '../../components/PageHeader';
 import { candidateService } from '../../services/candidateService';
+import { getSalaryMatchDisplay } from '../../utils/salaryFormat';
 
 export default function CandidateRecommendations() {
   const filterIdPrefix = useId();
@@ -23,9 +24,6 @@ export default function CandidateRecommendations() {
   const [loading, setLoading] = useState(true);
   const latestRequest = useRef(0);
   const [error, setError] = useState(null);
-  const [page, setPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalElements, setTotalElements] = useState(0);
 
   // Filter & Search states
   const [searchTerm, setSearchTerm] = useState('');
@@ -41,7 +39,7 @@ export default function CandidateRecommendations() {
     setLoading(true);
     setError(null);
     try {
-      const response = await candidateService.getRecommendedJobs(page, 10);
+      const response = await candidateService.getRecommendedJobs(0, 10);
       if (id !== latestRequest.current) return;
       const pageData = response?.content ? response : response?.data;
       const rawContent = pageData?.content || (Array.isArray(pageData) ? pageData : []);
@@ -71,13 +69,13 @@ export default function CandidateRecommendations() {
           experienceMatchScore: item.experienceMatchScore ?? 0,
           titleCategoryMatchScore: item.titleCategoryMatchScore ?? 0,
           salaryMatchScore: item.salaryMatchScore ?? null,
+          salaryEvaluated: item.salaryEvaluated ?? (item.salaryMatchScore != null),
+          salaryReason: item.salaryReason || null,
           rawJob: job
         };
       });
 
       setRecommendations(mappedData);
-      setTotalPages(pageData?.totalPages || 1);
-      setTotalElements(pageData?.totalElements || mappedData.length);
     } catch (err) {
       if (id !== latestRequest.current) return;
       console.error('Lỗi khi gọi API Recommendations:', err);
@@ -90,7 +88,7 @@ export default function CandidateRecommendations() {
   useEffect(() => {
     fetchRecommendations();
     return () => { latestRequest.current++; };
-  }, [page]);
+  }, []);
 
   const filteredJobs = recommendations.filter((item) => {
     const matchesSearch =
@@ -338,42 +336,76 @@ export default function CandidateRecommendations() {
               </div>
 
               {/* Grid 5 tiêu chí trọng số: Kỹ năng (50%), Địa điểm (20%), Vị trí (15%), Lương (10%), KN (5%) */}
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div>
-                  <span className="text-slate-500">Khớp kỹ năng (50%):</span>
-                  <div className="w-full bg-slate-200 h-2 rounded-full mt-1 overflow-hidden">
-                    <div className="bg-emerald-600 h-full" style={{ width: `${selectedJob.skillMatchScore || 0}%` }} />
-                  </div>
-                </div>
+              {(() => {
+                const salaryDisplay = getSalaryMatchDisplay(selectedJob);
+                return (
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <div className="flex justify-between gap-2 text-slate-500">
+                        <span>Khớp kỹ năng (50%)</span>
+                        <span className="font-semibold text-slate-700">{Math.round(selectedJob.skillMatchScore || 0)}%</span>
+                      </div>
+                      <div className="w-full bg-slate-200 h-2 rounded-full mt-1 overflow-hidden">
+                        <div className="bg-emerald-600 h-full" style={{ width: `${selectedJob.skillMatchScore || 0}%` }} />
+                      </div>
+                    </div>
 
-                <div>
-                  <span className="text-slate-500">Khớp địa điểm (20%):</span>
-                  <div className="w-full bg-slate-200 h-2 rounded-full mt-1 overflow-hidden">
-                    <div className="bg-emerald-600 h-full" style={{ width: `${selectedJob.locationMatchScore || 0}%` }} />
-                  </div>
-                </div>
+                    <div>
+                      <div className="flex justify-between gap-2 text-slate-500">
+                        <span>Khớp địa điểm (20%)</span>
+                        <span className="font-semibold text-slate-700">{Math.round(selectedJob.locationMatchScore || 0)}%</span>
+                      </div>
+                      <div className="w-full bg-slate-200 h-2 rounded-full mt-1 overflow-hidden">
+                        <div className="bg-emerald-600 h-full" style={{ width: `${selectedJob.locationMatchScore || 0}%` }} />
+                      </div>
+                    </div>
 
-                <div>
-                  <span className="text-slate-500">Khớp vị trí / Ngành nghề (15%):</span>
-                  <div className="w-full bg-slate-200 h-2 rounded-full mt-1 overflow-hidden">
-                    <div className="bg-emerald-600 h-full" style={{ width: `${selectedJob.titleCategoryMatchScore || 0}%` }} />
-                  </div>
-                </div>
+                    <div>
+                      <div className="flex justify-between gap-2 text-slate-500">
+                        <span>Khớp vị trí / Ngành nghề (15%)</span>
+                        <span className="font-semibold text-slate-700">{Math.round(selectedJob.titleCategoryMatchScore || 0)}%</span>
+                      </div>
+                      <div className="w-full bg-slate-200 h-2 rounded-full mt-1 overflow-hidden">
+                        <div className="bg-emerald-600 h-full" style={{ width: `${selectedJob.titleCategoryMatchScore || 0}%` }} />
+                      </div>
+                    </div>
 
-                <div>
-                  <span className="text-slate-500">Khớp mức lương (10%): {selectedJob.salaryMatchScore == null ? 'Chưa có dữ liệu' : `${selectedJob.salaryMatchScore}%`}</span>
-                  <div className="w-full bg-slate-200 h-2 rounded-full mt-1 overflow-hidden">
-                    <div className="bg-amber-500 h-full" style={{ width: `${selectedJob.salaryMatchScore ?? 0}%` }} />
-                  </div>
-                </div>
+                    <div>
+                      <div className="flex justify-between gap-2 text-slate-500">
+                        <span>Khớp mức lương (10%)</span>
+                        <span className={`font-semibold ${salaryDisplay.evaluated ? 'text-slate-700' : 'text-amber-700'}`}>
+                          {salaryDisplay.label}
+                        </span>
+                      </div>
+                      {salaryDisplay.evaluated ? (
+                        <div className="w-full bg-slate-200 h-2 rounded-full mt-1 overflow-hidden">
+                          <div className="bg-amber-500 h-full" style={{ width: `${salaryDisplay.barWidth}%` }} />
+                        </div>
+                      ) : (
+                        <div
+                          className="w-full h-2 rounded-full mt-1 border border-dashed border-slate-300 bg-slate-100"
+                          title="Chưa được đánh giá"
+                        />
+                      )}
+                      {!salaryDisplay.evaluated && (
+                        <p className="text-[11px] text-amber-700 mt-1">
+                          Chưa được đánh giá; tổng điểm tạm thời chuẩn hóa trên 90% trọng số còn lại.
+                        </p>
+                      )}
+                    </div>
 
-                <div className="col-span-2">
-                  <span className="text-slate-500">Khớp kinh nghiệm (5%):</span>
-                  <div className="w-full bg-slate-200 h-2 rounded-full mt-1 overflow-hidden">
-                    <div className="bg-emerald-600 h-full" style={{ width: `${selectedJob.experienceMatchScore || 0}%` }} />
+                    <div className="col-span-2">
+                      <div className="flex justify-between gap-2 text-slate-500">
+                        <span>Khớp kinh nghiệm (5%)</span>
+                        <span className="font-semibold text-slate-700">{Math.round(selectedJob.experienceMatchScore || 0)}%</span>
+                      </div>
+                      <div className="w-full bg-slate-200 h-2 rounded-full mt-1 overflow-hidden">
+                        <div className="bg-emerald-600 h-full" style={{ width: `${selectedJob.experienceMatchScore || 0}%` }} />
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
+                );
+              })()}
             </div>
 
             <div className="mb-6">

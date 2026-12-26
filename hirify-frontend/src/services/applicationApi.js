@@ -1,4 +1,4 @@
-import api from './api'
+import api from './api.js'
 
 const unwrap = (response) => response.data.data
 
@@ -24,6 +24,14 @@ const applicationApi = {
   async getCompanyApplications(companyId, page = 0, size = 200) {
     return unwrap(
       await api.get(`/applications/companies/${companyId}`, {
+        params: { page, size },
+      }),
+    )
+  },
+
+  async getJobApplications(companyId, jobId, page = 0, size = 10) {
+    return unwrap(
+      await api.get(`/applications/companies/${companyId}/jobs/${jobId}`, {
         params: { page, size },
       }),
     )
