@@ -307,4 +307,83 @@ class CandidateServiceImplTest {
         assertThat(sampleProfile.getExpectedSalary()).isEqualByComparingTo("25000000");
     }
 
+    @Test
+    @DisplayName("getSavedParsedResume trả về dữ liệu đã lưu mà KHÔNG gọi Gemini và chặn người dùng khác")
+    void getSavedParsedResume_ReturnsSavedWithoutCallingAi_AndBlocksForeignUser() {
+        Resume resume = Resume.builder()
+                .id(11L)
+                .candidateInfo(sampleProfile)
+                .parsedData("{\"fullName\":\"Trần Văn Ứng\",\"desiredPosition\":\"Backend Engineer\",\"experienceYears\":4,\"location\":\"Hà Nội\",\"summary\":\"Java Dev\",\"extractedSkills\":[\"Java\"]}")
+                .parsingStatus("SUCCESS")
+                .build();
+
+        when(userRepository.findByEmail("candidate@hirify.vn")).thenReturn(Optional.of(sampleUser));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(sampleProfile));
+        when(resumeRepository.findById(11L)).thenReturn(Optional.of(resume));
+
+        CvParsedDataResponse saved = candidateService.getSavedParsedResume("candidate@hirify.vn", 11L);
+        assertThat(saved).isNotNull();
+        assertThat(saved.getFullName()).isEqualTo("Trần Văn Ứng");
+        assertThat(saved.getDesiredPosition()).isEqualTo("Backend Engineer");
+        assertThat(saved.getExperienceYears()).isEqualTo(4);
+        verify(cvParsingService, never()).parseCvText(anyString());
+
+        // Chặn người dùng không sở hữu CV
+        User otherUser = User.builder().id(99L).email("other@hirify.vn").build();
+        CandidateInfo otherProfile = CandidateInfo.builder().id(99L).user(otherUser).build();
+        when(userRepository.findByEmail("other@hirify.vn")).thenReturn(Optional.of(otherUser));
+        when(candidateProfileRepository.findByUserId(99L)).thenReturn(Optional.of(otherProfile));
+
+        assertThatThrownBy(() -> candidateService.getSavedParsedResume("other@hirify.vn", 11L))
+                .isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test
+    @DisplayName("applyReviewedCvToProfile cập nhật đúng thông tin đã chỉnh sửa, KHÔNG gọi Gemini và giữ nguyên expectedSalary")
+    void applyReviewedCvToProfile_UpdatesReviewedFieldsWithoutCallingAiOrOverwritingSalary() {
+        sampleProfile.setExpectedSalary(new java.math.BigDecimal("30000000"));
+        sampleProfile.setPortfolioUrl("https://portfolio.example.com");
+        sampleUser.setPhoneNumber("0901234567");
+
+        Resume resume = Resume.builder()
+                .id(12L)
+                .candidateInfo(sampleProfile)
+                .parsedData("{\"fullName\":\"Old Name\",\"location\":\"Đà Nẵng\"}")
+                .parsingStatus("SUCCESS")
+                .build();
+
+        com.example.jobportal.dto.request.CvProfileReviewRequest review =
+                com.example.jobportal.dto.request.CvProfileReviewRequest.builder()
+                        .fullName("Nguyễn Đã Duyệt")
+                        .desiredPosition("Senior Java Developer")
+                        .experienceYears(5)
+                        .location("TP. Hồ Chí Minh")
+                        .summary("Đã tự chỉnh sửa tóm tắt")
+                        .skills(List.of("Java"))
+                        .build();
+
+        Skill javaSkill = Skill.builder().id(1L).name("Java").build();
+
+        when(userRepository.findByEmail("candidate@hirify.vn")).thenReturn(Optional.of(sampleUser));
+        when(candidateProfileRepository.findByUserId(1L)).thenReturn(Optional.of(sampleProfile));
+        when(resumeRepository.findById(12L)).thenReturn(Optional.of(resume));
+        when(skillRepository.findByNameIgnoreCase("Java")).thenReturn(Optional.of(javaSkill));
+        when(userRepository.save(any(User.class))).thenAnswer(i -> i.getArgument(0));
+        when(candidateProfileRepository.save(any(CandidateInfo.class))).thenAnswer(i -> i.getArgument(0));
+        when(resumeRepository.save(any(Resume.class))).thenAnswer(i -> i.getArgument(0));
+
+        CandidateProfileResponse updated =
+                candidateService.applyReviewedCvToProfile("candidate@hirify.vn", 12L, review);
+
+        assertThat(updated.getFullName()).isEqualTo("Nguyễn Đã Duyệt");
+        assertThat(updated.getDesiredPosition()).isEqualTo("Senior Java Developer");
+        assertThat(updated.getExperienceYears()).isEqualTo(5);
+        assertThat(updated.getLocation()).isEqualTo("TP. Hồ Chí Minh");
+        assertThat(updated.getSummary()).isEqualTo("Đã tự chỉnh sửa tóm tắt");
+        assertThat(updated.getExpectedSalary()).isEqualByComparingTo("30000000");
+        assertThat(updated.getPortfolioUrl()).isEqualTo("https://portfolio.example.com");
+        assertThat(updated.getPhoneNumber()).isEqualTo("0901234567");
+        verify(cvParsingService, never()).parseCvText(anyString());
+    }
+
 }

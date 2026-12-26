@@ -1,6 +1,7 @@
 package com.example.jobportal.service;
 
 import com.example.jobportal.dto.request.CandidateProfileRequest;
+import com.example.jobportal.dto.request.CvProfileReviewRequest;
 import com.example.jobportal.dto.request.ResumeRequest;
 import com.example.jobportal.dto.response.CandidateProfileResponse;
 import com.example.jobportal.dto.response.CvParsedDataResponse;
@@ -53,5 +54,13 @@ public interface CandidateService {
 
     CvParsedDataResponse parseResumeById(String userEmail, Long resumeId);
 
+    CvParsedDataResponse getSavedParsedResume(String userEmail, Long resumeId);
+
     CandidateProfileResponse autoFillProfileFromCv(String userEmail, Long resumeId);
+
+    CandidateProfileResponse applyReviewedCvToProfile(
+            String userEmail,
+            Long resumeId,
+            CvProfileReviewRequest request
+    );
 }

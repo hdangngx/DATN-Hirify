@@ -208,4 +208,37 @@ class CandidateControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false));
     }
+
+    @Test
+    @DisplayName("GET /api/v1/candidate/resumes/{id}/parsed-data & POST auto-fill với body review")
+    void getSavedParsedResumeAndApplyReviewedProfile_Success() throws Exception {
+        com.example.jobportal.dto.response.CvParsedDataResponse saved =
+                com.example.jobportal.dto.response.CvParsedDataResponse.builder()
+                        .fullName("Nguyễn Văn An")
+                        .desiredPosition("Java Developer")
+                        .experienceYears(3)
+                        .location("Hà Nội")
+                        .build();
+        when(candidateService.getSavedParsedResume(any(), eq(10L))).thenReturn(saved);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/candidate/resumes/10/parsed-data"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.fullName").value("Nguyễn Văn An"))
+                .andExpect(jsonPath("$.data.desiredPosition").value("Java Developer"));
+
+        CandidateProfileResponse profile = CandidateProfileResponse.builder()
+                .id(1L)
+                .fullName("Nguyễn Đã Sửa")
+                .location("TP. Hồ Chí Minh")
+                .build();
+        when(candidateService.applyReviewedCvToProfile(any(), eq(10L), any())).thenReturn(profile);
+
+        mockMvc.perform(post("/api/v1/candidate/profile/auto-fill-from-cv/10")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fullName\":\"Nguyễn Đã Sửa\",\"location\":\"TP. Hồ Chí Minh\",\"skills\":[\"Java\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.fullName").value("Nguyễn Đã Sửa"));
+    }
 }

@@ -44,6 +44,9 @@ public class Resume extends BaseEntity {
     @Column(name = "extracted_text", columnDefinition = "TEXT")
     private String extractedText;
 
+    @Column(name = "parsed_data", columnDefinition = "TEXT")
+    private String parsedData;
+
     @Column(name = "parsing_status", length = 20)
     @Builder.Default
     private String parsingStatus = "PENDING";

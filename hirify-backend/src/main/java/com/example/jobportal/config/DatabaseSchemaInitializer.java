@@ -43,6 +43,11 @@ public class DatabaseSchemaInitializer {
             """);
 
         jdbcTemplate.execute("""
+            ALTER TABLE resumes
+            ADD COLUMN IF NOT EXISTS parsed_data TEXT NULL
+            """);
+
+        jdbcTemplate.execute("""
             ALTER TABLE job_moderation_assessments
             ADD COLUMN IF NOT EXISTS policy_version VARCHAR(160) NOT NULL DEFAULT 'legacy'
             """);

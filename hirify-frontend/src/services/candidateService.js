@@ -66,8 +66,15 @@ export const candidateService = {
     return unwrap(response);
   },
 
-  autoFillProfileFromCv: async (resumeId) => {
-    const response = await api.post(`/candidate/profile/auto-fill-from-cv/${resumeId}`);
+  getSavedParsedResume: async (resumeId) => {
+    const response = await api.get(`/candidate/resumes/${resumeId}/parsed-data`);
+    return unwrap(response);
+  },
+
+  autoFillProfileFromCv: async (resumeId, reviewedData = null) => {
+    const response = reviewedData
+      ? await api.post(`/candidate/profile/auto-fill-from-cv/${resumeId}`, reviewedData)
+      : await api.post(`/candidate/profile/auto-fill-from-cv/${resumeId}`);
     return unwrap(response);
   },
 
