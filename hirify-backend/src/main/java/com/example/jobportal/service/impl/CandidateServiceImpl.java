@@ -491,6 +491,10 @@ public class CandidateServiceImpl implements CandidateService {
             throw new UnauthorizedException("Bạn không có quyền phân tích CV này!");
         }
 
+        if ("SUSPICIOUS".equalsIgnoreCase(resume.getParsingStatus())) {
+            throw new BadRequestException("CV này đang bị gắn cờ nghi vấn an toàn nên chưa thể phân tích bằng AI. Vui lòng tải lên bản CV khác hợp lệ.");
+        }
+
         String textToParse = resume.getExtractedText();
         if (textToParse == null || textToParse.isBlank()) {
             // TỰ ĐỘNG ĐỌC VÀ TRÍCH XUẤT VĂN BẢN TRỰC TIẾP TỪ FILE TỆP NẾU CHƯA CÓ TRONG CSDL
@@ -531,6 +535,11 @@ public class CandidateServiceImpl implements CandidateService {
             throw new BadRequestException("Hệ thống AI không thể hoàn tất phân tích nội dung CV này (có thể do quá tải lượt gọi hoặc dịch vụ tạm ngắt). Vui lòng thử lại sau ít phút.");
         }
 
+        if (!"SUCCESS".equalsIgnoreCase(resume.getParsingStatus())) {
+            resume.setParsingStatus("SUCCESS");
+            resumeRepository.save(resume);
+        }
+
         return parsedResponse;
     }
 
@@ -543,7 +552,9 @@ public class CandidateServiceImpl implements CandidateService {
 
         // 1. ĐỒNG BỘ THÔNG TIN USER (Họ tên & Số điện thoại vào bảng users)
         boolean userUpdated = false;
-        if (parsedData.getFullName() != null && !parsedData.getFullName().isBlank()) {
+        if (parsedData.getFullName() != null
+                && !parsedData.getFullName().isBlank()
+                && !"Ứng viên Hirify".equalsIgnoreCase(parsedData.getFullName().trim())) {
             user.setFullName(parsedData.getFullName().trim());
             userUpdated = true;
         }

@@ -573,8 +573,9 @@ public class AiJobMatchingServiceImpl implements AiJobMatchingService {
                     if (s.getName() != null && !s.getName().isBlank()) {
                         String normSkillName = normalizeText(s.getName());
                         if (normSkillName.length() >= 2) {
-                            String regex = "(?i)\\b" + Pattern.quote(normSkillName) + "\\b";
-                            if (Pattern.compile(regex).matcher(jobFullContent).find() || jobFullContent.contains(normSkillName)) {
+                            // So khớp theo ranh giới ký tự (hỗ trợ cả C#, C++, .NET, Node.js và tránh match giả go/ai/js)
+                            String regex = "(?i)(?<![a-z0-9])" + Pattern.quote(normSkillName) + "(?![a-z0-9])";
+                            if (Pattern.compile(regex).matcher(jobFullContent).find()) {
                                 textMatchedSkills.add(s.getName());
                             }
                         }

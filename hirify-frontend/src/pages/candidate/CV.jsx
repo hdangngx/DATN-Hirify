@@ -44,9 +44,36 @@ export default function CandidateCV() {
   // Biến cờ: Bất kỳ tác vụ AI/Upload nào đang chạy
   const isAnyAiBusy = parsingId !== null || autofillingId !== null || uploading
 
+  const hasParsingResume = resumes.some((r) => r.parsingStatus === 'PARSING')
+
   useEffect(() => {
     fetchResumes()
   }, [])
+
+  // Tự động làm mới trạng thái khi có CV đang phân tích bất đồng bộ ở backend
+  useEffect(() => {
+    if (!hasParsingResume) return undefined
+    let attempts = 0
+    const maxAttempts = 15
+    const timer = setInterval(async () => {
+      attempts += 1
+      try {
+        const data = await candidateApi.getMyResumes()
+        if (Array.isArray(data)) {
+          setResumes(data)
+          if (!data.some((r) => r.parsingStatus === 'PARSING')) {
+            clearInterval(timer)
+          }
+        }
+      } catch {
+        // Bỏ qua lỗi polling tạm thời
+      }
+      if (attempts >= maxAttempts) {
+        clearInterval(timer)
+      }
+    }, 3000)
+    return () => clearInterval(timer)
+  }, [hasParsingResume])
 
   const showNotification = (message, type = 'info') => {
     setToast({ show: true, message, type })
@@ -207,6 +234,7 @@ export default function CandidateCV() {
       }
 
       showNotification('Đã tự động cập nhật Hồ sơ cá nhân từ CV!', 'success')
+      fetchResumes()
     } catch (error) {
       showNotification(
         error?.response?.data?.message || 'Không thể tự động điền hồ sơ từ CV.',
@@ -364,6 +392,10 @@ export default function CandidateCV() {
                               ? 'bg-emerald-100 text-emerald-800'
                               : resume.parsingStatus === 'PARSING'
                               ? 'bg-blue-100 text-blue-800'
+                              : resume.parsingStatus === 'SUSPICIOUS'
+                              ? 'bg-amber-100 text-amber-800'
+                              : resume.parsingStatus === 'FAILED'
+                              ? 'bg-rose-100 text-rose-800'
                               : 'bg-slate-100 text-slate-600'
                           }`}
                         >
@@ -374,6 +406,14 @@ export default function CandidateCV() {
                           ) : resume.parsingStatus === 'PARSING' ? (
                             <>
                               <Loader2 size={12} className="animate-spin" /> Đang phân tích...
+                            </>
+                          ) : resume.parsingStatus === 'SUSPICIOUS' ? (
+                            <>
+                              <AlertCircle size={12} /> Cảnh báo nghi vấn
+                            </>
+                          ) : resume.parsingStatus === 'FAILED' ? (
+                            <>
+                              <AlertCircle size={12} /> Phân tích lỗi
                             </>
                           ) : (
                             'Chưa phân tích'
@@ -430,11 +470,16 @@ export default function CandidateCV() {
 
                   <button
                     type="button"
-                    disabled={isAnyAiBusy}
+                    disabled={isAnyAiBusy || resume.parsingStatus === 'SUSPICIOUS'}
                     onClick={(event) => {
                       parseTrigger.current = event.currentTarget
                       handleParseCv(resume.id)
                     }}
+                    title={
+                      resume.parsingStatus === 'SUSPICIOUS'
+                        ? 'CV bị gắn cờ nghi vấn an toàn, không thể phân tích AI'
+                        : 'Phân tích nội dung CV bằng AI'
+                    }
                     className="btn-secondary py-2 px-3 text-sm text-purple-700 hover:bg-purple-50 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                   >
                     {parsingId === resume.id ? (
@@ -452,10 +497,14 @@ export default function CandidateCV() {
 
                   <button
                     type="button"
-                    disabled={isAnyAiBusy}
+                    disabled={isAnyAiBusy || resume.parsingStatus === 'SUSPICIOUS'}
                     onClick={() => handleAutoFillProfile(resume.id)}
                     className="btn-secondary py-2 px-3 text-sm text-jade-800 hover:bg-jade-100 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
-                    title="Tự động điền dữ liệu hồ sơ cá nhân từ CV này"
+                    title={
+                      resume.parsingStatus === 'SUSPICIOUS'
+                        ? 'CV bị gắn cờ nghi vấn an toàn, không thể tự động điền hồ sơ'
+                        : 'Tự động điền dữ liệu hồ sơ cá nhân từ CV này'
+                    }
                   >
                     {autofillingId === resume.id ? (
                       <>
@@ -579,8 +628,10 @@ export default function CandidateCV() {
                 <p className="font-bold text-ink">{parsedData.fullName || 'Chưa nhận diện'}</p>
               </div>
               <div>
-                <p className="font-semibold text-slate-500">Vị trí mong muốn</p>
-                <p className="font-bold text-ink">{parsedData.desiredPosition || 'Chưa nhận diện'}</p>
+                <p className="font-semibold text-slate-500">Vị trí / Chức danh</p>
+                <p className="font-bold text-ink">
+                  {parsedData.desiredPosition || parsedData.headline || 'Chưa nhận diện'}
+                </p>
               </div>
               <div>
                 <p className="font-semibold text-slate-500">Số năm kinh nghiệm</p>
