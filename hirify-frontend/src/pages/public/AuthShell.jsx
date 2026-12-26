@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowUpRight, BriefcaseBusiness, ShieldCheck, Compass, Eye, EyeOff, FileCheck2, MessagesSquare } from 'lucide-react'
 import { Link } from 'react-router'
 import AuthStats from '../../components/AuthStats'
-import Logo from '../../components/Logo'
+import BrandLogo from '../../components/BrandLogo'
 import './auth.css'
 
 const stories = {
@@ -37,7 +37,7 @@ export default function AuthShell({ mode = 'login', backTo = '/', backLabel = 'V
       <div className="auth-layout">
         <aside className="auth-showcase" aria-label="Giới thiệu Hirify">
           <div className="auth-showcase-top">
-            <Logo inverse />
+            <BrandLogo variant="full" tone="inverse" size="md" />
             <span className="auth-brand-caption">Nền tảng tuyển dụng</span>
           </div>
 
@@ -73,7 +73,7 @@ export default function AuthShell({ mode = 'login', backTo = '/', backLabel = 'V
 
         <main className="auth-main">
           <div className="auth-main-inner">
-            <div className="auth-mobile-brand"><Logo /></div>
+            <div className="auth-mobile-brand"><BrandLogo variant="full" tone="default" size="md" /></div>
             <div className="auth-back-row">
               <Link className="auth-back-link" to={backTo} viewTransition>
                 <ArrowLeft aria-hidden="true" size={18} />

@@ -988,8 +988,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .hybrid-stat-card,
-  .hybrid-score-fill,
-  .mod-risk-fill {
+  .hybrid-score-fill {
     transition: none;
   }
 }
@@ -1091,56 +1090,45 @@
   cursor: not-allowed;
 }
 
-/* AI Risk Score Gauge with Dynamic Threshold Marker */
-.mod-risk-gauge {
-  display: grid;
-  gap: 6px;
-  padding-top: 4px;
-}
-
-.mod-risk-track {
-  position: relative;
-  height: 8px;
-  width: 100%;
-  border-radius: 999px;
-  background: #e7ece4;
-}
-
-.mod-risk-fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 260ms var(--p26c-ease);
-}
-
-.mod-risk-fill.is-safe {
-  background: #2f6f44;
-}
-
-.mod-risk-fill.is-review {
-  background: #d97706;
-}
-
-.mod-risk-threshold-pin {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  width: 2px;
-  transform: translateX(-50%);
-  border-radius: 2px;
-  background: #18221c;
-  box-shadow: 0 0 0 1.5px #ffffff;
-  pointer-events: none;
-}
-
-.mod-risk-scale {
+/* ML-only Note, Rule Code & Distinct Security Scanner Alert */
+.mod-ml-only-note {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-start;
   gap: 8px;
-  font-size: 0.71875rem;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #f4d8a7;
+  background: #fff9ee;
+  color: #7c3f08;
+  font-size: 0.75rem;
   font-weight: 500;
-  color: var(--p26c-muted);
-  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+.mod-rule-code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid #dbe2d6;
+  background: #ffffff;
+  color: var(--p26c-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.mod-scanner-alert {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid #f4d8a7;
+  background: #fff9ee;
+  color: #6f3909;
+}
+
+.mod-scanner-alert[data-tone="danger"] {
+  border-color: #f3c8c5;
+  background: #fdf4f3;
+  color: #7d2520;
 }
 
 /* Signals & Checks Lists */

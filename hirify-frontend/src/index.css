@@ -336,3 +336,33 @@ a {
 .notification-delete:hover { color: var(--hirify-danger); background: var(--hirify-danger-bg); }
 .notification-delete:disabled { opacity: .55; cursor: wait; }
 .notification-error { padding: 8px 12px; color: var(--hirify-danger); background: var(--hirify-danger-bg); }
+
+/* Shared Hirify Brand Logo */
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  line-height: 0;
+  border-radius: 6px;
+}
+
+.brand-logo-img {
+  display: block;
+  width: auto;
+  max-width: none;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.brand-logo-img--full.brand-logo-img--sm { height: 28px; }
+.brand-logo-img--full.brand-logo-img--md { height: 34px; }
+.brand-logo-img--full.brand-logo-img--lg { height: 40px; }
+
+.brand-logo-img--icon.brand-logo-img--sm { height: 32px; width: 32px; }
+.brand-logo-img--icon.brand-logo-img--md { height: 36px; width: 36px; }
+.brand-logo-img--icon.brand-logo-img--lg { height: 44px; width: 44px; }
+
+@media (max-width: 480px) {
+  .brand-logo-img--full.brand-logo-img--md { height: 30px; }
+  .brand-logo-img--full.brand-logo-img--lg { height: 34px; }
+}

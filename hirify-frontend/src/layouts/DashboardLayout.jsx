@@ -31,6 +31,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import DashboardDialog from '../components/DashboardDialog'
+import BrandLogo from '../components/BrandLogo'
 import ErrorBoundary from '../components/ErrorBoundary'
 import NotificationDropdown from '../components/NotificationDropdown'
 import { useAuth } from '../context/AuthContext'
@@ -292,10 +293,13 @@ function DashboardShell({ companyState = null }) {
   const renderSidebar = (isDrawer = false) => (
     <>
       <div className="p26a-rail-head">
-        <Link viewTransition to="/" className="p26a-brand-link" aria-label="Hirify - Trang chủ">
-          <span className="p26a-brand-mark" aria-hidden="true">H</span>
-          <span className="p26a-brand-name">Hirify</span>
-        </Link>
+        <BrandLogo
+          variant={railCollapsed && !isDrawer ? 'icon' : 'full'}
+          tone="inverse"
+          size="sm"
+          className="p26a-brand-link"
+          title={railCollapsed && !isDrawer ? 'Hirify - Trang chủ' : undefined}
+        />
 
         {!isDrawer ? (
           <button

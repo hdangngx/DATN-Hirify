@@ -1,7 +1,7 @@
 import { ArrowUpRight, Menu, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import Logo from '../components/Logo'
+import BrandLogo from '../components/BrandLogo'
 import { useAuth } from '../context/AuthContext'
 import NotificationDropdown from '../components/NotificationDropdown'
 import './public-market.css'
@@ -56,7 +56,7 @@ export default function PublicLayout() {
         }}
       >
         <div className="container-page market-header-row">
-          <Logo />
+          <BrandLogo variant="full" tone="default" size="md" />
 
           <nav className="market-desktop-nav" aria-label="Điều hướng chính">
             {navItems.map((item) => (
@@ -134,7 +134,7 @@ export default function PublicLayout() {
       <footer className="border-t border-[#e1e5de] bg-[#252a24] text-white">
         <div className="container-page grid gap-10 py-14 md:grid-cols-[1.45fr_1fr_1fr_1fr]">
           <div>
-            <Logo inverse />
+            <BrandLogo variant="full" tone="inverse" size="md" loading="lazy" />
             <p className="mt-5 max-w-sm text-base leading-7 text-[#bdc4ba]">Nền tảng tuyển dụng giúp ứng viên và doanh nghiệp kết nối rõ ràng, thuận tiện và hiệu quả hơn.</p>
           </div>
           <FooterColumn

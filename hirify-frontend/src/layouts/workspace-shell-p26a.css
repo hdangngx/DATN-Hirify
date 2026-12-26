@@ -115,37 +115,9 @@
 .p26a-brand-link {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
   min-width: 0;
   color: #f4f7f2;
   text-decoration: none;
-}
-
-.p26a-brand-mark {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: linear-gradient(145deg, #d7e5d2 0%, #b5ceb0 100%);
-  color: #141f18;
-  display: grid;
-  place-items: center;
-  font-size: 0.9375rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-}
-
-.p26a-brand-name {
-  font-size: 1.0625rem;
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  color: #f5f8f3;
-  white-space: nowrap;
-}
-
-.p26a-shell.is-rail-collapsed .p26a-brand-name {
-  display: none;
 }
 
 .p26a-rail-toggle {

@@ -81,8 +81,6 @@
 
 .auth-showcase-top { justify-content: space-between; gap: 16px; }
 .auth-showcase .auth-showcase-top > a { flex-shrink: 0; }
-.auth-showcase .auth-showcase-top > a span { color: var(--auth-paper); }
-.auth-showcase .auth-showcase-top > a span:first-child { color: var(--auth-forest-deep); }
 .auth-brand-caption {
   max-width: 150px;
   color: var(--auth-light-text);
