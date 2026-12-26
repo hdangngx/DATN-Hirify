@@ -7,7 +7,7 @@ import Pagination from '../../components/Pagination'
 import jobService from '../../services/jobService'
 import { useCompany } from '../../context/CompanyContext'
 import CompanyApprovalGuard from '../../components/CompanyApprovalGuard'
-import { sanitizeJobActionError } from '../../utils/jobManagementHelpers'
+import { buildRecruiterJobApplicationsUrl, sanitizeJobActionError } from '../../utils/jobManagementHelpers'
 
 export default function RecruiterJobs() {
   const { company: selectedCompany, isApproved, reload } = useCompany()
@@ -176,7 +176,16 @@ export default function RecruiterJobs() {
                 <tbody className="divide-y text-slate-600">
                   {jobs.map((job) => (
                     <tr key={job.id} className="hover:bg-slate-50">
-                      <td className="p-4 font-semibold text-ink">{job.title}</td>
+                      <td className="p-4 font-semibold text-ink">
+                        <Link
+                          to={buildRecruiterJobApplicationsUrl(job.id)}
+                          state={{ jobTitle: job.title }}
+                          className="text-ink hover:text-jade-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade-500 rounded-sm"
+                          title="Xem danh sách ứng viên của tin tuyển dụng này"
+                        >
+                          {job.title}
+                        </Link>
+                      </td>
                       <td className="p-4">{job.location || '—'}</td>
                       <td className="p-4">{job.jobType || '—'}</td>
                       <td className="p-4">

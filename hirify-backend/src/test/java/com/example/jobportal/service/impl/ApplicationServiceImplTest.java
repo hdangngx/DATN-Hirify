@@ -190,4 +190,50 @@ class ApplicationServiceImplTest {
         assertThat(response.getStatus()).isEqualTo(ApplicationStatus.ACCEPTED);
         verify(notificationService).createNotification(eq(candidate), eq("Cập nhật hồ sơ ứng tuyển"), contains("ACCEPTED"), eq(NotificationType.JOB_STATUS), eq(60L), eq("/candidate/applications"));
     }
+
+    @Test
+    @DisplayName("Lấy danh sách ứng viên theo tin tuyển dụng thành công với phân trang")
+    void getApplicationsByJob_Success() {
+        when(userRepository.findByEmail("hr@fpt.vn")).thenReturn(Optional.of(recruiter));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(2L, 20L)).thenReturn(Optional.of(membership));
+        when(jobRepository.findById(40L)).thenReturn(Optional.of(job));
+        when(applicationRepository.findByJobId(eq(40L), any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(application)));
+
+        var page = applicationService.getApplicationsByJob("hr@fpt.vn", 20L, 40L, 0, 10);
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent().get(0).getJobId()).isEqualTo(40L);
+        assertThat(page.getContent().get(0).getCandidateName()).isEqualTo("Nguyễn Văn A");
+    }
+
+    @Test
+    @DisplayName("Lấy danh sách ứng viên theo tin tuyển dụng chưa có hồ sơ trả về trang rỗng")
+    void getApplicationsByJob_Empty_ReturnsEmptyPage() {
+        when(userRepository.findByEmail("hr@fpt.vn")).thenReturn(Optional.of(recruiter));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(2L, 20L)).thenReturn(Optional.of(membership));
+        when(jobRepository.findById(40L)).thenReturn(Optional.of(job));
+        when(applicationRepository.findByJobId(eq(40L), any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+
+        var page = applicationService.getApplicationsByJob("hr@fpt.vn", 20L, 40L, 0, 10);
+
+        assertThat(page.getContent()).isEmpty();
+        assertThat(page.getTotalElements()).isZero();
+    }
+
+    @Test
+    @DisplayName("Chặn xem danh sách ứng viên của tin thuộc công ty khác (UnauthorizedException / 403)")
+    void getApplicationsByJob_OtherCompanyJob_ThrowsUnauthorized() {
+        Company otherCompany = Company.builder().id(999L).name("Other Corp").status("APPROVED").build();
+        Job otherJob = Job.builder().id(41L).title("Other Job").company(otherCompany).build();
+
+        when(userRepository.findByEmail("hr@fpt.vn")).thenReturn(Optional.of(recruiter));
+        when(companyRecruiterRepository.findByRecruiter_IdAndCompany_Id(2L, 20L)).thenReturn(Optional.of(membership));
+        when(jobRepository.findById(41L)).thenReturn(Optional.of(otherJob));
+
+        assertThatThrownBy(() -> applicationService.getApplicationsByJob("hr@fpt.vn", 20L, 41L, 0, 10))
+                .isInstanceOf(UnauthorizedException.class)
+                .hasMessage("Tin tuyển dụng không thuộc công ty này!");
+    }
 }

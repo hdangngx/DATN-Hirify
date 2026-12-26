@@ -29,3 +29,18 @@ export function sanitizeJobActionError(err, fallback = 'Không thể thực hi�
 
   return fallback
 }
+
+export function parseJobIdParam(rawValue) {
+  if (rawValue == null || String(rawValue).trim() === '') {
+    return { jobId: null, isInvalid: false }
+  }
+  const normalized = String(rawValue).trim()
+  if (/^[1-9]\d*$/.test(normalized)) {
+    return { jobId: Number(normalized), isInvalid: false }
+  }
+  return { jobId: null, isInvalid: true }
+}
+
+export function buildRecruiterJobApplicationsUrl(jobId) {
+  return `/recruiter/applications?jobId=${jobId}`
+}

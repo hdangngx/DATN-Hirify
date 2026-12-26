@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import api from '../src/services/api.js'
 import adminApi from '../src/services/adminApi.js'
 import jobService from '../src/services/jobService.js'
+import applicationApi from '../src/services/applicationApi.js'
 import { extractResumeFileName, fetchResumePdfBlobUrl } from '../src/services/resumeFileService.js'
 
 test('adminApi company and chat-log endpoints preserve Axios response and routes', async (t) => {
@@ -148,4 +149,28 @@ test('resumeFileService normalizes filenames and creates PDF blob URLs from base
     fetchResumePdfBlobUrl('broken.pdf'),
     /Không thể tạo luồng xem trước tệp CV\./
   )
+})
+
+test('applicationApi.getJobApplications calls the company job applications endpoint with pagination', async (t) => {
+  const originalGet = api.get
+  const calls = []
+
+  t.after(() => {
+    api.get = originalGet
+  })
+
+  api.get = async (url, config) => {
+    calls.push({ url, config })
+    return {
+      data: {
+        success: true,
+        data: { content: [{ id: 1, jobId: 99 }], totalElements: 1, totalPages: 1 },
+      },
+    }
+  }
+
+  const page = await applicationApi.getJobApplications(7, 99, 2, 10)
+  assert.equal(page.totalElements, 1)
+  assert.equal(calls[0].url, '/applications/companies/7/jobs/99')
+  assert.deepEqual(calls[0].config.params, { page: 2, size: 10 })
 })

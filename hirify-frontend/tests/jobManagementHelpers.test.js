@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   JOB_DELETE_INTERVIEW_CONFLICT_MESSAGE,
+  buildRecruiterJobApplicationsUrl,
+  parseJobIdParam,
   sanitizeJobActionError,
 } from '../src/utils/jobManagementHelpers.js'
 
@@ -40,4 +42,14 @@ test('sanitizeJobActionError hides SQL/foreign-key errors and maps interviews FK
 test('sanitizeJobActionError uses HTTP 409 fallback when server message is empty', () => {
   assert.equal(sanitizeJobActionError({ response: { status: 409, data: {} } }, 'Fallback'), JOB_DELETE_INTERVIEW_CONFLICT_MESSAGE)
   assert.equal(sanitizeJobActionError({ message: '' }, 'Không thể xóa tin tuyển dụng.'), 'Không thể xóa tin tuyển dụng.')
+})
+
+test('parseJobIdParam and buildRecruiterJobApplicationsUrl handle valid, empty, and invalid ids', () => {
+  assert.deepEqual(parseJobIdParam(null), { jobId: null, isInvalid: false })
+  assert.deepEqual(parseJobIdParam(''), { jobId: null, isInvalid: false })
+  assert.deepEqual(parseJobIdParam('42'), { jobId: 42, isInvalid: false })
+  assert.deepEqual(parseJobIdParam('0'), { jobId: null, isInvalid: true })
+  assert.deepEqual(parseJobIdParam('-5'), { jobId: null, isInvalid: true })
+  assert.deepEqual(parseJobIdParam('abc'), { jobId: null, isInvalid: true })
+  assert.equal(buildRecruiterJobApplicationsUrl(42), '/recruiter/applications?jobId=42')
 })
