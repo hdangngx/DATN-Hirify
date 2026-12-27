@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import api from '../src/services/api.js'
 import adminApi from '../src/services/adminApi.js'
 
@@ -63,14 +64,40 @@ test('adminApi hybrid endpoints call expected routes and unwrap ApiResponse payl
   assert.equal(calls[4].method, 'POST')
   assert.equal(calls[4].url, '/admin/moderation/jobs/12/hybrid')
   assert.equal(triggered.automation.state, 'PENDING')
+})
 
-  const verified = await adminApi.getJobCompanyVerification(12)
-  assert.equal(calls[5].method, 'GET')
-  assert.equal(calls[5].url, '/admin/moderation/jobs/12/company-verification')
-  assert.equal(verified.jobId, 12)
+test('company verification UI, helpers, and API wrappers are removed from job moderation drawer', () => {
+  assert.equal(adminApi.getJobCompanyVerification, undefined)
+  assert.equal(adminApi.refreshJobCompanyVerification, undefined)
 
-  const refreshed = await adminApi.refreshJobCompanyVerification(12)
-  assert.equal(calls[6].method, 'POST')
-  assert.equal(calls[6].url, '/admin/moderation/jobs/12/company-verification/refresh')
-  assert.equal(refreshed.jobId, 12)
+  const drawerSource = readFileSync(
+    new URL('../src/pages/admin/JobModerationDrawer.jsx', import.meta.url),
+    'utf8'
+  )
+
+  for (const forbidden of [
+    'CompanyVerificationSection',
+    'companyVerification',
+    'Xác minh doanh nghiệp',
+    'Kiểm tra lại',
+    'R07',
+    'R08',
+  ]) {
+    assert.ok(
+      !drawerSource.includes(forbidden),
+      `Expected JobModerationDrawer.jsx not to contain "${forbidden}"`
+    )
+  }
+
+  for (const required of [
+    'Phân tích bằng AI',
+    'Kiểm tra theo quy tắc',
+    'Bộ quy tắc nội dung (R01–R06)',
+    'Bộ quét bảo mật nội dung',
+  ]) {
+    assert.ok(
+      drawerSource.includes(required),
+      `Expected JobModerationDrawer.jsx to still contain "${required}"`
+    )
+  }
 })

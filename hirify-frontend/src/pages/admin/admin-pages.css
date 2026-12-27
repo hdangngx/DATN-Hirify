@@ -1024,31 +1024,6 @@
   gap: 6px;
 }
 
-.mod-mini-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 8px;
-  border: 1px solid #d7dfd2;
-  background: #ffffff;
-  color: var(--admin-ui-ink);
-  font-size: 0.75rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 150ms var(--admin-ui-ease), border-color 150ms var(--admin-ui-ease);
-}
-
-.mod-mini-btn:hover:not(:disabled) {
-  background: #f2f6ef;
-  border-color: #bdcbb5;
-}
-
-.mod-mini-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
 /* ML-only Note, Rule Code & Distinct Security Scanner Alert */
 .mod-ml-only-note {
   display: flex;
@@ -1090,9 +1065,8 @@
   color: #7d2520;
 }
 
-/* Signals & Checks Lists */
-.mod-signal-list,
-.mod-check-list {
+/* Signals List */
+.mod-signal-list {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1105,26 +1079,6 @@
   border-radius: 8px;
   border: 1px solid #e6ebe2;
   background: #fafaf7;
-}
-
-.mod-check-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: #fafaf7;
-  border: 1px solid #e6ebe2;
-}
-
-.mod-check-item[data-severity="HIGH"] {
-  background: #fdf4f3;
-  border-color: #f3c8c5;
-}
-
-.mod-check-item[data-severity="MEDIUM"] {
-  background: #fff9ee;
-  border-color: #f4d8a7;
 }
 
 .mod-disclaimer-bar {

@@ -160,19 +160,6 @@ const adminApi = {
   getChatLogs: async (params) => {
     return api.get('/admin/chat-logs', { params })
   },
-
-  // ==========================================
-  // 8. XÁC MINH DOANH NGHIỆP (Step 9.7 R07/R08)
-  // ==========================================
-  getJobCompanyVerification: async (jobId, config = {}) => {
-    const response = await api.get(`/admin/moderation/jobs/${jobId}/company-verification`, config)
-    return response.data?.data ?? response.data
-  },
-
-  refreshJobCompanyVerification: async (jobId, config = {}) => {
-    const response = await api.post(`/admin/moderation/jobs/${jobId}/company-verification/refresh`, {}, config)
-    return response.data?.data ?? response.data
-  },
 }
 
 export default adminApi

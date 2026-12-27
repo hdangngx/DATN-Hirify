@@ -408,17 +408,6 @@ export function formatCategory(category) {
   return CATEGORY_LABELS[category] || category || 'Khác'
 }
 
-export function formatCompanyStatus(status) {
-  switch (status) {
-    case 'APPROVED':
-      return { label: 'Hồ sơ DN đã duyệt nội bộ', tone: 'positive' }
-    case 'REJECTED':
-      return { label: 'Doanh nghiệp bị từ chối', tone: 'danger' }
-    default:
-      return { label: 'Doanh nghiệp chờ duyệt', tone: 'warning' }
-  }
-}
-
 export function sanitizeErrorMessage(message) {
   if (!message || typeof message !== 'string') return ''
   const singleLine = message.replace(/\s+/g, ' ').trim()
