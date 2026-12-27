@@ -24,13 +24,6 @@ import DashboardDialog from '../../components/DashboardDialog'
 import StatusBadge from '../../components/StatusBadge'
 import adminApi from '../../services/adminApi'
 import {
-  findRuleResult,
-  formatVerificationSourceLabel,
-  getCompanyVerificationStatusMeta,
-  getFindingSeverityMeta,
-  getMembershipStatusLabel,
-} from '../../utils/companyVerification'
-import {
   formatCategory,
   formatDateTime,
   formatJobType,
@@ -46,7 +39,6 @@ import {
   sanitizeErrorMessage,
   shouldPollHybridView,
 } from '../../utils/hybridModeration'
-import CompanyVerificationSection from './CompanyVerificationSection'
 
 const POLL_INTERVAL_MS = 2500
 
@@ -80,17 +72,10 @@ export default function JobModerationDrawer({
   const [analyzing, setAnalyzing] = useState(false)
   const [actionFeedback, setActionFeedback] = useState('')
 
-  const [companyVerification, setCompanyVerification] = useState(null)
-  const [loadingVerification, setLoadingVerification] = useState(true)
-  const [refreshingVerification, setRefreshingVerification] = useState(false)
-  const [verificationError, setVerificationError] = useState('')
-
   const requestSeq = useRef(0)
-  const verificationSeq = useRef(0)
   const activeJobId = useRef(job?.id ?? null)
   const currentJobRef = useRef(job)
   const abortRef = useRef(null)
-  const verificationAbortRef = useRef(null)
 
   useEffect(() => {
     setCurrentJob(job)
@@ -146,47 +131,16 @@ export default function JobModerationDrawer({
     [onJobUpdated]
   )
 
-  const fetchCompanyVerification = useCallback(async () => {
-    const targetId = activeJobId.current
-    if (!targetId) return
-
-    verificationAbortRef.current?.abort()
-    const controller = new AbortController()
-    verificationAbortRef.current = controller
-    const seq = ++verificationSeq.current
-
-    setLoadingVerification(true)
-    setVerificationError('')
-    try {
-      const res = await adminApi.getJobCompanyVerification(targetId, { signal: controller.signal })
-      if (seq !== verificationSeq.current || activeJobId.current !== targetId) return
-      setCompanyVerification(res || null)
-    } catch (err) {
-      if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') return
-      if (seq !== verificationSeq.current || activeJobId.current !== targetId) return
-      setVerificationError(sanitizeErrorMessage(err?.response?.data?.message || err?.message))
-    } finally {
-      if (seq === verificationSeq.current && activeJobId.current === targetId) {
-        setLoadingVerification(false)
-      }
-    }
-  }, [])
-
   useEffect(() => {
     setHybridView(null)
-    setCompanyVerification(null)
     setActionFeedback('')
     setHybridError('')
-    setVerificationError('')
     fetchHybridState({ silent: false })
-    fetchCompanyVerification()
     return () => {
       requestSeq.current++
-      verificationSeq.current++
       abortRef.current?.abort()
-      verificationAbortRef.current?.abort()
     }
-  }, [job?.id, fetchHybridState, fetchCompanyVerification])
+  }, [job?.id, fetchHybridState])
 
   // Bounded polling ONLY while task is active and page is visible.
   const shouldPoll = shouldPollHybridView(hybridView, currentJob?.status)
@@ -232,24 +186,17 @@ export default function JobModerationDrawer({
     const targetId = activeJobId.current
     if (!targetId) return
     const seq = ++requestSeq.current
-    const vSeq = ++verificationSeq.current
     setLoadingHybrid(true)
-    setLoadingVerification(true)
     setHybridError('')
-    setVerificationError('')
     try {
-      const [detail, view, verification] = await Promise.all([
+      const [detail, view] = await Promise.all([
         adminApi.getHybridModerationJobDetail(targetId),
         adminApi.getJobHybridModeration(targetId),
-        adminApi.getJobCompanyVerification(targetId).catch(() => null),
       ])
       if (seq !== requestSeq.current || activeJobId.current !== targetId) return
       setCurrentJob(detail)
       currentJobRef.current = detail
       setHybridView(view)
-      if (vSeq === verificationSeq.current && verification) {
-        setCompanyVerification(verification)
-      }
       onJobUpdated?.()
     } catch (err) {
       if (seq !== requestSeq.current || activeJobId.current !== targetId) return
@@ -261,27 +208,6 @@ export default function JobModerationDrawer({
     } finally {
       if (seq === requestSeq.current && activeJobId.current === targetId) {
         setLoadingHybrid(false)
-        setLoadingVerification(false)
-      }
-    }
-  }
-
-  const handleRefreshVerification = async () => {
-    const targetId = activeJobId.current
-    if (!targetId || refreshingVerification) return
-    setRefreshingVerification(true)
-    setVerificationError('')
-    const seq = ++verificationSeq.current
-    try {
-      const res = await adminApi.refreshJobCompanyVerification(targetId)
-      if (seq !== verificationSeq.current || activeJobId.current !== targetId) return
-      setCompanyVerification(res || null)
-    } catch (err) {
-      if (seq !== verificationSeq.current || activeJobId.current !== targetId) return
-      setVerificationError(sanitizeErrorMessage(err?.response?.data?.message || err?.message))
-    } finally {
-      if (activeJobId.current === targetId) {
-        setRefreshingVerification(false)
       }
     }
   }
@@ -354,10 +280,6 @@ export default function JobModerationDrawer({
     currentJob.status === 'PENDING_APPROVAL' &&
     !analyzing &&
     !analysisMeta.active
-
-  const r07 = findRuleResult(companyVerification, 'R07')
-  const r08 = findRuleResult(companyVerification, 'R08')
-  const companyProfile = companyVerification?.companyProfile
 
   return (
     <DashboardDialog
@@ -542,17 +464,6 @@ export default function JobModerationDrawer({
                 )}
               </div>
             </div>
-
-            {/* 2C. Xác minh doanh nghiệp */}
-            <CompanyVerificationSection
-              embedded
-              jobId={currentJob.id}
-              data={companyVerification}
-              loading={loadingVerification}
-              refreshing={refreshingVerification}
-              error={verificationError}
-              onRefresh={handleRefreshVerification}
-            />
 
             {/* Lưu ý ngắn gọn về quyền quyết định */}
             <div className="mod-disclaimer-bar">
@@ -752,110 +663,6 @@ export default function JobModerationDrawer({
                   </ul>
                 ) : (
                   <p className="m-0 text-xs text-muted">Không khớp quy tắc R01–R06 nào.</p>
-                )}
-              </div>
-
-              {/* Xác minh doanh nghiệp R07-R08 */}
-              <div className="space-y-2 border-t border-[#e5ebe1] pt-3">
-                <div className="text-xs font-semibold text-ink">Quy tắc xác minh doanh nghiệp (R07–R08)</div>
-                {companyVerification ? (
-                  <div className="space-y-2">
-                    <dl className="hybrid-kv-grid">
-                      <div>
-                        <dt className="hybrid-kv-label">R07 (Nhất quán)</dt>
-                        <dd className="hybrid-kv-val font-mono text-xs">
-                          {r07 ? `${r07.status} (${r07.ruleVersion || '—'})` : '—'}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="hybrid-kv-label">R08 (Mạo danh)</dt>
-                        <dd className="hybrid-kv-val font-mono text-xs">
-                          {r08 ? `${r08.status} (${r08.ruleVersion || '—'})` : '—'}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="hybrid-kv-label">Nguồn đối chiếu</dt>
-                        <dd className="hybrid-kv-val text-xs">
-                          {formatVerificationSourceLabel(companyVerification.referenceSource)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="hybrid-kv-label">Context fingerprint</dt>
-                        <dd className="hybrid-kv-val font-mono text-[11px]">
-                          {companyVerification.contextFingerprint
-                            ? `${companyVerification.contextFingerprint.slice(0, 16)}…`
-                            : '—'}
-                        </dd>
-                      </div>
-                    </dl>
-
-                    {[r07, r08]
-                      .filter(Boolean)
-                      .flatMap((rule) =>
-                        (rule.findings || []).map((f, idx) => ({
-                          ruleId: rule.ruleId,
-                          finding: f,
-                          idx,
-                        }))
-                      ).length > 0 && (
-                      <ul className="m-0 grid list-none gap-1.5 p-0 text-[11px]">
-                        {[r07, r08]
-                          .filter(Boolean)
-                          .flatMap((rule) =>
-                            (rule.findings || []).map((f, idx) => ({
-                              ruleId: rule.ruleId,
-                              finding: f,
-                              idx,
-                            }))
-                          )
-                          .map(({ ruleId, finding, idx }) => {
-                            const sev = getFindingSeverityMeta(finding.severity)
-                            const metaStatus = getCompanyVerificationStatusMeta(
-                              ruleId === 'R07' ? r07?.status : r08?.status
-                            )
-                            return (
-                              <li
-                                key={`${ruleId}-${finding.code || idx}`}
-                                className="rounded-lg border border-[#e5ebe1] bg-white px-2.5 py-1.5"
-                              >
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <span className="font-mono font-semibold text-ink">
-                                    {ruleId} · {finding.code}
-                                  </span>
-                                  <span className="text-muted">
-                                    {sev.label} · {metaStatus.shortLabel}
-                                  </span>
-                                </div>
-                                <p className="mt-1 mb-0 text-ink">{finding.summary}</p>
-                              </li>
-                            )
-                          })}
-                      </ul>
-                    )}
-
-                    {Array.isArray(companyProfile?.recruiterContacts) &&
-                      companyProfile.recruiterContacts.length > 0 && (
-                        <ul className="m-0 grid list-none gap-1 p-0 text-[11px]">
-                          {companyProfile.recruiterContacts.map((member, idx) => (
-                            <li
-                              key={`${member.userId || idx}`}
-                              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#e5ebe1] bg-white px-2.5 py-1"
-                            >
-                              <span className="text-ink">
-                                <strong>{member.fullName || `HR #${member.userId}`}</strong> ({member.role})
-                                {member.emailDomain ? ` · @${member.emailDomain}` : ''}
-                              </span>
-                              <span className="text-muted">
-                                {getMembershipStatusLabel(member.membershipStatus)}
-                                {!member.active ? ' · Khóa' : ''}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                  </div>
-                ) : (
-                  <p className="m-0 text-xs text-muted">Chưa có dữ liệu R07–R08.</p>
                 )}
               </div>
 
