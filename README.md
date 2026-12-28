@@ -13,6 +13,8 @@
 ![PyTorch](https://img.shields.io/badge/PyTorch-2.8-ee4c2c?logo=pytorch&logoColor=white)
 ![Docker Compose](https://img.shields.io/badge/Docker_Compose-Full_Stack-2496ed?logo=docker&logoColor=white)
 
+**Cập nhật tài liệu: 29/12/2026** — đối chiếu với nhánh `main` tại commit `82c771a`.
+
 ## Mục lục
 
 - [1. Giới thiệu dự án](#1-giới-thiệu-dự-án)
@@ -73,7 +75,7 @@
 - **Kiểm duyệt Tin tuyển dụng thông minh:**
   - Hàng đợi kiểm duyệt đồng bộ bộ đếm thống kê, bộ lọc và sắp xếp theo hai mức kết quả rõ ràng: **An toàn** (màu xanh lá — chưa phát hiện tín hiệu rủi ro) và **Cần xem xét** (màu vàng cam — có tín hiệu rủi ro từ mô hình hoặc quy tắc).
   - Xử lý tách biệt các trạng thái chưa phân tích, đang xử lý trong hàng đợi hoặc phân tích thất bại; tuyệt đối không mặc định các trạng thái này là **An toàn**.
-  - Ngăn chi tiết bài đăng hiển thị đầy đủ thông tin phân tích chuyên sâu (tín hiệu mô hình, độ phủ nội dung toàn văn, các quy tắc rủi ro khớp được kèm hướng dẫn rà soát, kiểm tra tính nhất quán doanh nghiệp) và lưu ý rõ ràng rằng kết quả AI chỉ mang tính tham khảo hỗ trợ quyết định thủ công.
+  - Ngăn chi tiết bài đăng hiển thị đầy đủ thông tin phân tích chuyên sâu (tín hiệu mô hình, độ phủ nội dung toàn văn, các quy tắc rủi ro khớp được kèm hướng dẫn rà soát, bộ quét bảo mật nội dung) và lưu ý rõ ràng rằng kết quả AI chỉ mang tính tham khảo hỗ trợ quyết định thủ công.
 
 ---
 
@@ -142,7 +144,7 @@ DATN-Hirify/
 │   ├── nginx.conf                   # Cấu hình SPA fallback, reverse proxy & SSE streaming
 │   ├── public/                      # Logo thương hiệu, H-mark & favicons
 │   ├── src/                         # Mã nguồn giao diện theo từng vai trò
-│   ├── tests/                       # 10 file unit test bằng Node.js test runner (39 test)
+│   ├── tests/                       # Unit test bằng Node.js test runner
 │   └── e2e/                         # Kiểm thử đầu-cuối Playwright
 ├── hirify-backend/                  # Dịch vụ REST API Spring Boot 3.5.6 (Java 17)
 │   ├── Dockerfile                   # Multi-stage build Maven 3.9 -> Eclipse Temurin JRE 17
@@ -159,7 +161,7 @@ DATN-Hirify/
 │       │   ├── security/            # JWT Filter, TokenProvider, UserPrincipal
 │       │   └── service/             # Nghiệp vụ, AI integrations & Moderation worker
 │       ├── main/resources/          # application.yml, application-dev.yml, schema.sql, data.sql
-│       └── test/                    # 63 file kiểm thử JUnit 5, Mockito & MockMvc
+│       └── test/                    # Kiểm thử JUnit 5, Mockito & MockMvc
 ├── hirify-ml-v6/                    # Dịch vụ kiểm duyệt tin rủi ro Hybrid V6 (FastAPI + PyTorch)
 │   ├── Dockerfile                   # Build image Python 3.11 (PyTorch 2.8 CPU / CUDA)
 │   ├── app.py                       # FastAPI service (/health, /v6/analyze, threshold = 0.23)
@@ -188,7 +190,7 @@ DATN-Hirify/
 | **Chatbot Tư vấn AI** | Google Gemini API (fallback model chain & OpenAI API), truyền phát **Server-Sent Events (SSE)** | Ngữ cảnh theo vai trò, *sliding window* 8 tin nhắn, Redis rate limit (fallback in-memory), chặn XML/prompt injection |
 | **Phân tích CV Tự động** | Trích xuất văn bản bằng **Apache PDFBox** & **Apache Tika**, bóc tách JSON có cấu trúc qua **Google Gemini API** | Bộ nhớ đệm theo mã băm nội dung CV; trả về DTO rỗng an toàn nếu thiếu API key |
 | **Gợi ý Việc làm & Xếp hạng Ứng viên** | Chấm điểm định lượng có trọng số **5 tiêu chí** kết hợp phân tích bổ trợ từ **Google Gemini API** | `BoundedTtlCache` (tối đa 5.000 mục, TTL 3 giờ), tự xóa cache khi sửa hồ sơ/tin; thoái lui về chấm điểm heuristic |
-| **Phát hiện Tin tuyển dụng có dấu hiệu rủi ro** | Mô hình **XLM-RoBERTa** toàn văn (*sliding window* + *learned attention pooling*, ngưỡng `0.23`) kết hợp bộ quy tắc tiếng Việt `R01–R06` và kiểm tra doanh nghiệp `R07–R08` | Chỉ hỗ trợ cảnh báo (không tự động duyệt/từ chối tin); lưu hàng đợi bất đồng bộ kèm retry và bảo vệ trạng thái chưa phân tích |
+| **Phát hiện Tin tuyển dụng có dấu hiệu rủi ro** | Mô hình **XLM-RoBERTa** toàn văn (*sliding window* + *learned attention pooling*, ngưỡng `0.23`) kết hợp bộ quy tắc tiếng Việt `R01–R06` | Chỉ hỗ trợ cảnh báo (không tự động duyệt/từ chối tin); lưu hàng đợi bất đồng bộ kèm retry và bảo vệ trạng thái chưa phân tích |
 
 ### Chi tiết phương pháp triển khai
 1. **Chatbot tư vấn nghề nghiệp và tuyển dụng (`GeminiChatService`):**
@@ -203,7 +205,6 @@ DATN-Hirify/
 4. **Phát hiện tin tuyển dụng có dấu hiệu rủi ro (`hirify-ml-v6`, `HybridModerationService`, `CompanyVerificationService`):**
    - **Mô hình học sâu toàn văn (XLM-RoBERTa):** Chia toàn bộ nội dung bài đăng đã chuẩn hóa thành các cửa sổ trượt dài tối đa 512 token với độ chồng lấp 128 token (tối đa 128 cửa sổ, không cắt xén phần cuối văn bản), tổng hợp vector biểu diễn các cửa sổ bằng tầng *learned attention pooling* để tính điểm tín hiệu rủi ro chưa hiệu chỉnh, đối chiếu với ngưỡng phân loại `0.23`.
    - **Bộ quy tắc dấu hiệu rủi ro tiếng Việt (`R01–R06`):** Quét biểu thức chính quy có kiểm tra phủ định cục bộ đối với các hành vi: yêu cầu đóng phí tuyển dụng (`R01`), yêu cầu đặt cọc/ký quỹ (`R02`), yêu cầu cung cấp OTP/mật khẩu (`R03`), nạp tiền làm nhiệm vụ (`R04`), hứa hẹn việc nhẹ lương cao (`R05`) và ép chỉ liên hệ qua ứng dụng nhắn tin (`R06`).
-   - **Kiểm tra doanh nghiệp độc lập (`R07–R08`):** Đánh giá tính nhất quán giữa hồ sơ doanh nghiệp, tên miền email nhà tuyển dụng và nguy cơ mạo danh thương hiệu trực tiếp trên PostgreSQL, tách biệt hoàn toàn với điểm số học máy.
    - **Nguyên tắc trình bày & kiểm duyệt:** Giao diện quản trị hợp nhất thành hai mức **An toàn** và **Cần xem xét**, giải thích rõ nhãn **An toàn** chỉ thể hiện hệ thống chưa phát hiện dấu hiệu rủi ro chứ không phải kết luận chắc chắn hợp lệ; quyền duyệt hoặc từ chối luôn thuộc về quản trị viên.
 
 ---
@@ -389,7 +390,7 @@ Khi hệ thống đang chạy, tài liệu OpenAPI 3 và giao diện thử nghi�
 | `/api/v1/chat/**` | Mọi vai trò đã đăng nhập | Phiên chat, gửi tin nhắn đồng bộ, streaming SSE (`/stream`), lịch sử hội thoại và đánh giá phản hồi |
 | `/api/v1/notifications/**` | Mọi vai trò đã đăng nhập | Danh sách thông báo, đếm chưa đọc và đánh dấu đã đọc |
 | `/api/v1/admin/**`, `/api/v1/admin/categories/**` | `ROLE_ADMIN` | Dashboard thống kê, quản lý người dùng, duyệt công ty/tin đăng, CRUD kỹ năng, nhật ký chatbot |
-| `/api/v1/admin/moderation/**` | `ROLE_ADMIN` | Hàng đợi kiểm duyệt AI, tóm tắt thống kê, kích hoạt phân tích lại và kiểm tra nhất quán doanh nghiệp (`R07`/`R08`) |
+| `/api/v1/admin/moderation/**` | `ROLE_ADMIN` | Hàng đợi kiểm duyệt AI, tóm tắt thống kê, kích hoạt phân tích lại |
 | `/actuator/health` | Công khai (Healthcheck) | Kiểm tra trạng thái sống của container Spring Boot |
 
 ---
@@ -406,10 +407,10 @@ Khi hệ thống đang chạy, tài liệu OpenAPI 3 và giao diện thử nghi�
 
 ```bash
 # 1. Kiểm thử Backend (Unit & MockMvc tests trên profile dev)
-cd hirify-backend && mvn test
+(cd hirify-backend && mvn test)
 
 # 2. Kiểm thử Frontend (Unit tests & Production Build)
-cd hirify-frontend && npm test && npm run build
+(cd hirify-frontend && npm test && npm run build)
 
 # 3. Kiểm thử Dịch vụ ML
 pytest -v hirify-ml-v6/tests/test_hybrid_v6.py
@@ -419,7 +420,9 @@ bash scripts/e2e/run.sh
 # Hoặc chế độ native host: E2E_MODE=native bash scripts/e2e/run.sh
 ```
 
-### Kết quả kiểm thử thực tế đã xác minh
+### Kết quả kiểm thử lịch sử
+
+Các số liệu dưới đây thuộc đợt kiểm thử đã ghi nhận trước đó, không phải kết quả chạy lại trên commit hiện tại. Cần chạy lại bộ kiểm thử sau các thay đổi giao diện kiểm duyệt.
 
 Chi tiết tổng hợp kiểm thử toàn hệ thống, hồi quy và trạng thái lỗi xem tại [`docs/TEST_SUMMARY_REPORT.md`](docs/TEST_SUMMARY_REPORT.md).
 
@@ -445,7 +448,7 @@ Chi tiết tổng hợp kiểm thử toàn hệ thống, hồi quy và trạng t
 3. **Bảo vệ tệp tin & Hạ tầng:**
    - Tải lên CV giới hạn tối đa **5 MB**, bắt buộc đuôi `.pdf`, kiểm tra phần mở rộng/content-type và xác thực **Magic Bytes `%PDF-`** nhằm chặn tệp thực thi giả mạo PDF.
    - Các container ứng dụng (`backend`, `ml-hybrid-v6`) chạy bằng người dùng không đặc quyền (*non-root user*); dịch vụ ML chỉ chấp nhận host nội bộ hợp lệ qua allowlist (`ml-hybrid-v6`, `hirify-ml-v6`, `localhost`, `127.0.0.1`) và gắn trọng số ở chế độ chỉ đọc (`:ro`).
-   - `.gitignore` chặn tuyệt đối việc đẩy `.env`, `.env.local` và các tệp trọng số mô hình lên GitHub.
+   - `.gitignore` giúp tránh vô tình đưa `.env`, `.env.local` và các tệp trọng số mô hình lên GitHub.
 4. **Kiểm duyệt nội dung & An toàn AI:**
    - `SecurityTransformerScannerService` quét đa lớp đối với nội dung tải lên và tin nhắn nhằm phát hiện XSS/script nhúng, SQL/Command Injection, chuỗi Base64 nghi vấn và Prompt Injection / Role Hijacking.
    - `GeminiChatService` lọc các thẻ XML giả lập chỉ thị hệ thống và áp dụng giới hạn tần suất gọi API trên Redis theo từng người dùng và địa chỉ IP.
@@ -457,7 +460,7 @@ Chi tiết tổng hợp kiểm thử toàn hệ thống, hồi quy và trạng t
 
 ### Giới hạn hiện tại
 - **Phạm vi đánh giá mô hình tiếng Việt:** Điểm rủi ro từ mô hình XLM-RoBERTa là điểm tín hiệu chưa hiệu chỉnh (*uncalibrated risk score*) được phát triển và kiểm tra trên tập dữ liệu nghiên cứu/mở rộng nội bộ; chưa có kiểm chứng diện rộng trên dữ liệu thực tế ngoài hệ thống.
-- **Xác minh doanh nghiệp:** Các kiểm tra nhất quán và nguy cơ mạo danh doanh nghiệp (`R07–R08`) hoạt động dựa trên dữ liệu nội bộ trong PostgreSQL và tập đối chiếu cấu hình sẵn, không thay thế xác minh pháp lý từ cơ quan đăng ký kinh doanh.
+- **Xác minh doanh nghiệp:** Giao diện kiểm duyệt tin tuyển dụng không còn hiển thị kiểm tra doanh nghiệp R07–R08. Việc quản lý hồ sơ doanh nghiệp là nghiệp vụ riêng và không thay thế xác minh pháp lý chính thức.
 - **Phụ thuộc dịch vụ AI bên ngoài:** Chức năng Chatbot và phân tích CV phụ thuộc vào API key, hạn mức (*quota*) của Google Gemini / OpenAI và kết nối mạng ra ngoài; tính năng gửi email OTP thực tế yêu cầu cấu hình tài khoản SMTP hợp lệ.
 - **Vận hành môi trường Production:** Hạ tầng Docker Compose hiện tại phục vụ triển khai nhanh và kiểm thử toàn trình; khi đưa lên môi trường công khai thực tế cần bổ sung HTTPS/TLS (reverse proxy cấp chứng chỉ), quản lý bí mật tập trung, sao lưu định kỳ và hệ thống thu thập log/metrics tập trung.
 
